@@ -14,6 +14,7 @@ const eslintConfig = defineConfig([
     'generated/**',
     'prisma/contract.d.ts',
     'prisma/generated/**',
+    'prisma/migrations/**',
     '.agents/**',
     '.claude/**',
     '.cursor/**',

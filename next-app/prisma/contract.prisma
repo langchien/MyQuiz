@@ -4,3 +4,121 @@ capabilities {
   +postgres16
   +postgresDriver
 }
+
+enum QuestionType {
+  @@type("pg/text@1")
+  SINGLE_CHOICE = "SINGLE_CHOICE"
+}
+
+enum AttemptSourceType {
+  @@type("pg/text@1")
+  QUIZ_SET        = "QUIZ_SET"
+  CUSTOM_PRACTICE = "CUSTOM_PRACTICE"
+  MISTAKE_REVIEW  = "MISTAKE_REVIEW"
+}
+
+model Folder {
+  id        Uuid               @id @onCreate(uuid(7))
+  name      String
+  parentId  Uuid?              @map("parent_id")
+  position  Int                @default(0)
+  createdAt temporal.CreatedAt @default(now()) @map("created_at")
+  updatedAt temporal.UpdatedAt @default(now()) @map("updated_at")
+
+  parent   Folder?   @relation("FolderHierarchy", fields: [parentId], references: [id], onDelete: Restrict)
+  children Folder[]  @relation("FolderHierarchy")
+  quizSets QuizSet[]
+
+  @@index([parentId, position])
+  @@map("folders")
+}
+
+model QuizSet {
+  id          Uuid               @id @onCreate(uuid(7))
+  folderId    Uuid               @map("folder_id")
+  title       String
+  description String?
+  createdAt   temporal.CreatedAt @default(now()) @map("created_at")
+  updatedAt   temporal.UpdatedAt @default(now()) @map("updated_at")
+
+  folder    Folder        @relation(fields: [folderId], references: [id], onDelete: Restrict)
+  questions Question[]
+  attempts  QuizAttempt[]
+
+  @@index([folderId, sort(updatedAt, Desc)])
+  @@map("quiz_sets")
+}
+
+model Question {
+  id                  Uuid               @id @onCreate(uuid(7))
+  quizSetId           Uuid               @map("quiz_set_id")
+  type                QuestionType       @default(SINGLE_CHOICE)
+  content             String
+  hint                String?
+  explanation         String?
+  imageUrl            String?            @map("image_url")
+  explanationImageUrl String?            @map("explanation_image_url")
+  position            Int                @default(0)
+  createdAt           temporal.CreatedAt @default(now()) @map("created_at")
+  updatedAt           temporal.UpdatedAt @default(now()) @map("updated_at")
+
+  quizSet        QuizSet          @relation(fields: [quizSetId], references: [id], onDelete: Cascade)
+  options        QuestionOption[]
+  attemptAnswers AttemptAnswer[]
+
+  @@index([quizSetId, position])
+  @@map("questions")
+}
+
+model QuestionOption {
+  id          Uuid    @id @onCreate(uuid(7))
+  questionId  Uuid    @map("question_id")
+  text        String
+  isCorrect   Boolean @default(false) @map("is_correct")
+  explanation String?
+  position    Int     @default(0)
+
+  question Question @relation(fields: [questionId], references: [id], onDelete: Cascade)
+
+  @@index([questionId, position])
+  @@map("question_options")
+}
+
+model QuizAttempt {
+  id                      Uuid               @id @onCreate(uuid(7))
+  quizSetId               Uuid?              @map("quiz_set_id")
+  sourceType              AttemptSourceType  @default(QUIZ_SET) @map("source_type")
+  sourceTitle             String             @map("source_title")
+  totalQuestions          Int                @map("total_questions")
+  correctWithoutHintCount Int                @map("correct_without_hint_count")
+  correctWithHintCount    Int                @map("correct_with_hint_count")
+  wrongCount              Int                @map("wrong_count")
+  completedAt             DateTime           @default(now()) @map("completed_at")
+  createdAt               temporal.CreatedAt @default(now()) @map("created_at")
+
+  quizSet QuizSet?        @relation(fields: [quizSetId], references: [id], onDelete: SetNull)
+  answers AttemptAnswer[]
+
+  @@check(expression: sql`total_questions >= 0 AND correct_without_hint_count >= 0 AND correct_with_hint_count >= 0 AND wrong_count >= 0 AND (correct_without_hint_count + correct_with_hint_count + wrong_count) = total_questions`, name: "quiz_attempts_counts_valid")
+  @@index([quizSetId, sort(completedAt, Desc)])
+  @@index([sort(completedAt, Desc)])
+  @@map("quiz_attempts")
+}
+
+model AttemptAnswer {
+  id                Uuid     @id @onCreate(uuid(7))
+  attemptId         Uuid     @map("attempt_id")
+  questionId        Uuid?    @map("question_id")
+  selectedOptionIds Uuid[]   @map("selected_option_ids")
+  submittedText     String?  @map("submitted_text")
+  isCorrect         Boolean  @map("is_correct")
+  usedHint          Boolean  @default(false) @map("used_hint")
+  answeredAt        DateTime @default(now()) @map("answered_at")
+
+  attempt  QuizAttempt @relation(fields: [attemptId], references: [id], onDelete: Cascade)
+  question Question?   @relation(fields: [questionId], references: [id], onDelete: SetNull)
+
+  @@index([attemptId])
+  @@index([questionId])
+  @@map("attempt_answers")
+}

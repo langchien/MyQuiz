@@ -1,0 +1,1314 @@
+[
+  {
+    "id": "schema.public",
+    "label": "Create schema \"public\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres"
+    },
+    "precheck": [],
+    "execute": [
+      {
+        "description": "Create schema \"public\"",
+        "sql": "CREATE SCHEMA IF NOT EXISTS \"public\"",
+        "params": []
+      }
+    ],
+    "postcheck": []
+  },
+  {
+    "id": "table.attempt_answers",
+    "label": "Create table \"attempt_answers\"",
+    "summary": "Creates table \"attempt_answers\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "table",
+        "name": "attempt_answers"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure table \"attempt_answers\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"attempt_answers\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "table \"attempt_answers\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "create table \"attempt_answers\"",
+        "sql": "CREATE TABLE \"public\".\"attempt_answers\" (\n  \"answered_at\" timestamptz(3) DEFAULT (now()) NOT NULL,\n  \"attempt_id\" uuid NOT NULL,\n  \"id\" uuid NOT NULL,\n  \"is_correct\" bool NOT NULL,\n  \"question_id\" uuid,\n  \"selected_option_ids\" uuid[] NOT NULL,\n  \"submitted_text\" text,\n  \"used_hint\" bool DEFAULT false NOT NULL,\n  PRIMARY KEY (\"id\"),\n  CONSTRAINT \"attempt_answers_selected_option_ids_elem_not_null_39858330\" CHECK (array_position(\"selected_option_ids\", NULL) IS NULL)\n)",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify table \"attempt_answers\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" WHERE (\"c\".\"oid\" = to_regclass($1) AND (\"c\".\"relkind\" = $2 OR \"c\".\"relkind\" = $3))) AS \"result\"",
+        "params": [
+          "\"public\".\"attempt_answers\"",
+          "r",
+          "p"
+        ],
+        "expectation": {
+          "expects": "present",
+          "object": "table \"attempt_answers\""
+        }
+      }
+    ]
+  },
+  {
+    "id": "table.folders",
+    "label": "Create table \"folders\"",
+    "summary": "Creates table \"folders\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "table",
+        "name": "folders"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure table \"folders\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"folders\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "table \"folders\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "create table \"folders\"",
+        "sql": "CREATE TABLE \"public\".\"folders\" (\n  \"created_at\" timestamptz(3) DEFAULT (now()) NOT NULL,\n  \"id\" uuid NOT NULL,\n  \"name\" text NOT NULL,\n  \"parent_id\" uuid,\n  \"position\" int4 DEFAULT 0 NOT NULL,\n  \"updated_at\" timestamptz(3) DEFAULT (now()) NOT NULL,\n  PRIMARY KEY (\"id\")\n)",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify table \"folders\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" WHERE (\"c\".\"oid\" = to_regclass($1) AND (\"c\".\"relkind\" = $2 OR \"c\".\"relkind\" = $3))) AS \"result\"",
+        "params": [
+          "\"public\".\"folders\"",
+          "r",
+          "p"
+        ],
+        "expectation": {
+          "expects": "present",
+          "object": "table \"folders\""
+        }
+      }
+    ]
+  },
+  {
+    "id": "table.question_options",
+    "label": "Create table \"question_options\"",
+    "summary": "Creates table \"question_options\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "table",
+        "name": "question_options"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure table \"question_options\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"question_options\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "table \"question_options\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "create table \"question_options\"",
+        "sql": "CREATE TABLE \"public\".\"question_options\" (\n  \"explanation\" text,\n  \"id\" uuid NOT NULL,\n  \"is_correct\" bool DEFAULT false NOT NULL,\n  \"position\" int4 DEFAULT 0 NOT NULL,\n  \"question_id\" uuid NOT NULL,\n  \"text\" text NOT NULL,\n  PRIMARY KEY (\"id\")\n)",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify table \"question_options\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" WHERE (\"c\".\"oid\" = to_regclass($1) AND (\"c\".\"relkind\" = $2 OR \"c\".\"relkind\" = $3))) AS \"result\"",
+        "params": [
+          "\"public\".\"question_options\"",
+          "r",
+          "p"
+        ],
+        "expectation": {
+          "expects": "present",
+          "object": "table \"question_options\""
+        }
+      }
+    ]
+  },
+  {
+    "id": "table.questions",
+    "label": "Create table \"questions\"",
+    "summary": "Creates table \"questions\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "table",
+        "name": "questions"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure table \"questions\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"questions\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "table \"questions\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "create table \"questions\"",
+        "sql": "CREATE TABLE \"public\".\"questions\" (\n  \"content\" text NOT NULL,\n  \"created_at\" timestamptz(3) DEFAULT (now()) NOT NULL,\n  \"explanation\" text,\n  \"explanation_image_url\" text,\n  \"hint\" text,\n  \"id\" uuid NOT NULL,\n  \"image_url\" text,\n  \"position\" int4 DEFAULT 0 NOT NULL,\n  \"quiz_set_id\" uuid NOT NULL,\n  \"type\" text DEFAULT 'SINGLE_CHOICE' NOT NULL,\n  \"updated_at\" timestamptz(3) DEFAULT (now()) NOT NULL,\n  PRIMARY KEY (\"id\"),\n  CONSTRAINT \"questions_type_check_d535d7f2\" CHECK (\"type\" IN ('SINGLE_CHOICE'))\n)",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify table \"questions\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" WHERE (\"c\".\"oid\" = to_regclass($1) AND (\"c\".\"relkind\" = $2 OR \"c\".\"relkind\" = $3))) AS \"result\"",
+        "params": [
+          "\"public\".\"questions\"",
+          "r",
+          "p"
+        ],
+        "expectation": {
+          "expects": "present",
+          "object": "table \"questions\""
+        }
+      }
+    ]
+  },
+  {
+    "id": "table.quiz_attempts",
+    "label": "Create table \"quiz_attempts\"",
+    "summary": "Creates table \"quiz_attempts\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "table",
+        "name": "quiz_attempts"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure table \"quiz_attempts\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"quiz_attempts\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "table \"quiz_attempts\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "create table \"quiz_attempts\"",
+        "sql": "CREATE TABLE \"public\".\"quiz_attempts\" (\n  \"completed_at\" timestamptz(3) DEFAULT (now()) NOT NULL,\n  \"correct_with_hint_count\" int4 NOT NULL,\n  \"correct_without_hint_count\" int4 NOT NULL,\n  \"created_at\" timestamptz(3) DEFAULT (now()) NOT NULL,\n  \"id\" uuid NOT NULL,\n  \"quiz_set_id\" uuid,\n  \"source_title\" text NOT NULL,\n  \"source_type\" text DEFAULT 'QUIZ_SET' NOT NULL,\n  \"total_questions\" int4 NOT NULL,\n  \"wrong_count\" int4 NOT NULL,\n  PRIMARY KEY (\"id\"),\n  CONSTRAINT \"quiz_attempts_counts_valid_a2fcb894\" CHECK (total_questions >= 0 AND correct_without_hint_count >= 0 AND correct_with_hint_count >= 0 AND wrong_count >= 0 AND (correct_without_hint_count + correct_with_hint_count + wrong_count) = total_questions),\n  CONSTRAINT \"quiz_attempts_source_type_check_844ab749\" CHECK (\"source_type\" IN ('QUIZ_SET', 'CUSTOM_PRACTICE', 'MISTAKE_REVIEW'))\n)",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify table \"quiz_attempts\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" WHERE (\"c\".\"oid\" = to_regclass($1) AND (\"c\".\"relkind\" = $2 OR \"c\".\"relkind\" = $3))) AS \"result\"",
+        "params": [
+          "\"public\".\"quiz_attempts\"",
+          "r",
+          "p"
+        ],
+        "expectation": {
+          "expects": "present",
+          "object": "table \"quiz_attempts\""
+        }
+      }
+    ]
+  },
+  {
+    "id": "table.quiz_sets",
+    "label": "Create table \"quiz_sets\"",
+    "summary": "Creates table \"quiz_sets\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "table",
+        "name": "quiz_sets"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure table \"quiz_sets\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"quiz_sets\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "table \"quiz_sets\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "create table \"quiz_sets\"",
+        "sql": "CREATE TABLE \"public\".\"quiz_sets\" (\n  \"created_at\" timestamptz(3) DEFAULT (now()) NOT NULL,\n  \"description\" text,\n  \"folder_id\" uuid NOT NULL,\n  \"id\" uuid NOT NULL,\n  \"title\" text NOT NULL,\n  \"updated_at\" timestamptz(3) DEFAULT (now()) NOT NULL,\n  PRIMARY KEY (\"id\")\n)",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify table \"quiz_sets\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" WHERE (\"c\".\"oid\" = to_regclass($1) AND (\"c\".\"relkind\" = $2 OR \"c\".\"relkind\" = $3))) AS \"result\"",
+        "params": [
+          "\"public\".\"quiz_sets\"",
+          "r",
+          "p"
+        ],
+        "expectation": {
+          "expects": "present",
+          "object": "table \"quiz_sets\""
+        }
+      }
+    ]
+  },
+  {
+    "id": "index.attempt_answers.attempt_answers_attempt_id_idx_c03213e6",
+    "label": "Create index \"attempt_answers_attempt_id_idx_c03213e6\" on \"attempt_answers\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "index",
+        "name": "attempt_answers_attempt_id_idx_c03213e6",
+        "table": "attempt_answers"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure index \"attempt_answers_attempt_id_idx_c03213e6\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"attempt_answers_attempt_id_idx_c03213e6\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "index \"attempt_answers_attempt_id_idx_c03213e6\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "create index \"attempt_answers_attempt_id_idx_c03213e6\"",
+        "sql": "CREATE INDEX \"attempt_answers_attempt_id_idx_c03213e6\" ON \"public\".\"attempt_answers\" (\"attempt_id\")",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify index \"attempt_answers_attempt_id_idx_c03213e6\" exists on \"attempt_answers\" with the planned definition",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" INNER JOIN \"pg_index\" AS \"i\" ON \"i\".\"indexrelid\" = \"c\".\"oid\" INNER JOIN \"pg_am\" AS \"m\" ON \"m\".\"oid\" = \"c\".\"relam\" WHERE (\"c\".\"oid\" = to_regclass($1) AND (\"c\".\"relkind\" = $2 OR \"c\".\"relkind\" = $3) AND \"i\".\"indrelid\" = to_regclass($4) AND NOT (\"i\".\"indisunique\") AND \"m\".\"amname\" = $5 AND ((\"i\".\"indexprs\" IS NULL AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"i\".\"indkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"i\".\"indrelid\" AND key_attribute.attnum = key_column.attnum) = ($6)::jsonb) AND (SELECT coalesce(jsonb_agg(key_option.option ORDER BY key_option.position), '[]'::jsonb) FROM unnest(\"i\".\"indoption\"::int2[]) WITH ORDINALITY AS key_option(option, position)) = ($7)::jsonb) AND \"i\".\"indpred\" IS NULL)) AS \"result\"",
+        "params": [
+          "\"public\".\"attempt_answers_attempt_id_idx_c03213e6\"",
+          "i",
+          "I",
+          "\"public\".\"attempt_answers\"",
+          "btree",
+          "[\"attempt_id\"]",
+          "[0]"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "index.attempt_answers.attempt_answers_question_id_idx_fcfb223c",
+    "label": "Create index \"attempt_answers_question_id_idx_fcfb223c\" on \"attempt_answers\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "index",
+        "name": "attempt_answers_question_id_idx_fcfb223c",
+        "table": "attempt_answers"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure index \"attempt_answers_question_id_idx_fcfb223c\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"attempt_answers_question_id_idx_fcfb223c\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "index \"attempt_answers_question_id_idx_fcfb223c\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "create index \"attempt_answers_question_id_idx_fcfb223c\"",
+        "sql": "CREATE INDEX \"attempt_answers_question_id_idx_fcfb223c\" ON \"public\".\"attempt_answers\" (\"question_id\")",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify index \"attempt_answers_question_id_idx_fcfb223c\" exists on \"attempt_answers\" with the planned definition",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" INNER JOIN \"pg_index\" AS \"i\" ON \"i\".\"indexrelid\" = \"c\".\"oid\" INNER JOIN \"pg_am\" AS \"m\" ON \"m\".\"oid\" = \"c\".\"relam\" WHERE (\"c\".\"oid\" = to_regclass($1) AND (\"c\".\"relkind\" = $2 OR \"c\".\"relkind\" = $3) AND \"i\".\"indrelid\" = to_regclass($4) AND NOT (\"i\".\"indisunique\") AND \"m\".\"amname\" = $5 AND ((\"i\".\"indexprs\" IS NULL AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"i\".\"indkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"i\".\"indrelid\" AND key_attribute.attnum = key_column.attnum) = ($6)::jsonb) AND (SELECT coalesce(jsonb_agg(key_option.option ORDER BY key_option.position), '[]'::jsonb) FROM unnest(\"i\".\"indoption\"::int2[]) WITH ORDINALITY AS key_option(option, position)) = ($7)::jsonb) AND \"i\".\"indpred\" IS NULL)) AS \"result\"",
+        "params": [
+          "\"public\".\"attempt_answers_question_id_idx_fcfb223c\"",
+          "i",
+          "I",
+          "\"public\".\"attempt_answers\"",
+          "btree",
+          "[\"question_id\"]",
+          "[0]"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "index.folders.folders_parent_id_idx_ab33b399",
+    "label": "Create index \"folders_parent_id_idx_ab33b399\" on \"folders\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "index",
+        "name": "folders_parent_id_idx_ab33b399",
+        "table": "folders"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure index \"folders_parent_id_idx_ab33b399\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"folders_parent_id_idx_ab33b399\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "index \"folders_parent_id_idx_ab33b399\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "create index \"folders_parent_id_idx_ab33b399\"",
+        "sql": "CREATE INDEX \"folders_parent_id_idx_ab33b399\" ON \"public\".\"folders\" (\"parent_id\")",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify index \"folders_parent_id_idx_ab33b399\" exists on \"folders\" with the planned definition",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" INNER JOIN \"pg_index\" AS \"i\" ON \"i\".\"indexrelid\" = \"c\".\"oid\" INNER JOIN \"pg_am\" AS \"m\" ON \"m\".\"oid\" = \"c\".\"relam\" WHERE (\"c\".\"oid\" = to_regclass($1) AND (\"c\".\"relkind\" = $2 OR \"c\".\"relkind\" = $3) AND \"i\".\"indrelid\" = to_regclass($4) AND NOT (\"i\".\"indisunique\") AND \"m\".\"amname\" = $5 AND ((\"i\".\"indexprs\" IS NULL AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"i\".\"indkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"i\".\"indrelid\" AND key_attribute.attnum = key_column.attnum) = ($6)::jsonb) AND (SELECT coalesce(jsonb_agg(key_option.option ORDER BY key_option.position), '[]'::jsonb) FROM unnest(\"i\".\"indoption\"::int2[]) WITH ORDINALITY AS key_option(option, position)) = ($7)::jsonb) AND \"i\".\"indpred\" IS NULL)) AS \"result\"",
+        "params": [
+          "\"public\".\"folders_parent_id_idx_ab33b399\"",
+          "i",
+          "I",
+          "\"public\".\"folders\"",
+          "btree",
+          "[\"parent_id\"]",
+          "[0]"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "index.folders.folders_parent_id_position_idx_f79cd3a2",
+    "label": "Create index \"folders_parent_id_position_idx_f79cd3a2\" on \"folders\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "index",
+        "name": "folders_parent_id_position_idx_f79cd3a2",
+        "table": "folders"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure index \"folders_parent_id_position_idx_f79cd3a2\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"folders_parent_id_position_idx_f79cd3a2\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "index \"folders_parent_id_position_idx_f79cd3a2\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "create index \"folders_parent_id_position_idx_f79cd3a2\"",
+        "sql": "CREATE INDEX \"folders_parent_id_position_idx_f79cd3a2\" ON \"public\".\"folders\" (\"parent_id\", \"position\")",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify index \"folders_parent_id_position_idx_f79cd3a2\" exists on \"folders\" with the planned definition",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" INNER JOIN \"pg_index\" AS \"i\" ON \"i\".\"indexrelid\" = \"c\".\"oid\" INNER JOIN \"pg_am\" AS \"m\" ON \"m\".\"oid\" = \"c\".\"relam\" WHERE (\"c\".\"oid\" = to_regclass($1) AND (\"c\".\"relkind\" = $2 OR \"c\".\"relkind\" = $3) AND \"i\".\"indrelid\" = to_regclass($4) AND NOT (\"i\".\"indisunique\") AND \"m\".\"amname\" = $5 AND ((\"i\".\"indexprs\" IS NULL AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"i\".\"indkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"i\".\"indrelid\" AND key_attribute.attnum = key_column.attnum) = ($6)::jsonb) AND (SELECT coalesce(jsonb_agg(key_option.option ORDER BY key_option.position), '[]'::jsonb) FROM unnest(\"i\".\"indoption\"::int2[]) WITH ORDINALITY AS key_option(option, position)) = ($7)::jsonb) AND \"i\".\"indpred\" IS NULL)) AS \"result\"",
+        "params": [
+          "\"public\".\"folders_parent_id_position_idx_f79cd3a2\"",
+          "i",
+          "I",
+          "\"public\".\"folders\"",
+          "btree",
+          "[\"parent_id\",\"position\"]",
+          "[0,0]"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "index.question_options.question_options_question_id_idx_fcfb223c",
+    "label": "Create index \"question_options_question_id_idx_fcfb223c\" on \"question_options\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "index",
+        "name": "question_options_question_id_idx_fcfb223c",
+        "table": "question_options"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure index \"question_options_question_id_idx_fcfb223c\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"question_options_question_id_idx_fcfb223c\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "index \"question_options_question_id_idx_fcfb223c\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "create index \"question_options_question_id_idx_fcfb223c\"",
+        "sql": "CREATE INDEX \"question_options_question_id_idx_fcfb223c\" ON \"public\".\"question_options\" (\"question_id\")",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify index \"question_options_question_id_idx_fcfb223c\" exists on \"question_options\" with the planned definition",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" INNER JOIN \"pg_index\" AS \"i\" ON \"i\".\"indexrelid\" = \"c\".\"oid\" INNER JOIN \"pg_am\" AS \"m\" ON \"m\".\"oid\" = \"c\".\"relam\" WHERE (\"c\".\"oid\" = to_regclass($1) AND (\"c\".\"relkind\" = $2 OR \"c\".\"relkind\" = $3) AND \"i\".\"indrelid\" = to_regclass($4) AND NOT (\"i\".\"indisunique\") AND \"m\".\"amname\" = $5 AND ((\"i\".\"indexprs\" IS NULL AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"i\".\"indkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"i\".\"indrelid\" AND key_attribute.attnum = key_column.attnum) = ($6)::jsonb) AND (SELECT coalesce(jsonb_agg(key_option.option ORDER BY key_option.position), '[]'::jsonb) FROM unnest(\"i\".\"indoption\"::int2[]) WITH ORDINALITY AS key_option(option, position)) = ($7)::jsonb) AND \"i\".\"indpred\" IS NULL)) AS \"result\"",
+        "params": [
+          "\"public\".\"question_options_question_id_idx_fcfb223c\"",
+          "i",
+          "I",
+          "\"public\".\"question_options\"",
+          "btree",
+          "[\"question_id\"]",
+          "[0]"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "index.question_options.question_options_question_id_position_idx_4e5c961f",
+    "label": "Create index \"question_options_question_id_position_idx_4e5c961f\" on \"question_options\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "index",
+        "name": "question_options_question_id_position_idx_4e5c961f",
+        "table": "question_options"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure index \"question_options_question_id_position_idx_4e5c961f\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"question_options_question_id_position_idx_4e5c961f\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "index \"question_options_question_id_position_idx_4e5c961f\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "create index \"question_options_question_id_position_idx_4e5c961f\"",
+        "sql": "CREATE INDEX \"question_options_question_id_position_idx_4e5c961f\" ON \"public\".\"question_options\" (\"question_id\", \"position\")",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify index \"question_options_question_id_position_idx_4e5c961f\" exists on \"question_options\" with the planned definition",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" INNER JOIN \"pg_index\" AS \"i\" ON \"i\".\"indexrelid\" = \"c\".\"oid\" INNER JOIN \"pg_am\" AS \"m\" ON \"m\".\"oid\" = \"c\".\"relam\" WHERE (\"c\".\"oid\" = to_regclass($1) AND (\"c\".\"relkind\" = $2 OR \"c\".\"relkind\" = $3) AND \"i\".\"indrelid\" = to_regclass($4) AND NOT (\"i\".\"indisunique\") AND \"m\".\"amname\" = $5 AND ((\"i\".\"indexprs\" IS NULL AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"i\".\"indkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"i\".\"indrelid\" AND key_attribute.attnum = key_column.attnum) = ($6)::jsonb) AND (SELECT coalesce(jsonb_agg(key_option.option ORDER BY key_option.position), '[]'::jsonb) FROM unnest(\"i\".\"indoption\"::int2[]) WITH ORDINALITY AS key_option(option, position)) = ($7)::jsonb) AND \"i\".\"indpred\" IS NULL)) AS \"result\"",
+        "params": [
+          "\"public\".\"question_options_question_id_position_idx_4e5c961f\"",
+          "i",
+          "I",
+          "\"public\".\"question_options\"",
+          "btree",
+          "[\"question_id\",\"position\"]",
+          "[0,0]"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "index.questions.questions_quiz_set_id_idx_d5519c81",
+    "label": "Create index \"questions_quiz_set_id_idx_d5519c81\" on \"questions\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "index",
+        "name": "questions_quiz_set_id_idx_d5519c81",
+        "table": "questions"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure index \"questions_quiz_set_id_idx_d5519c81\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"questions_quiz_set_id_idx_d5519c81\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "index \"questions_quiz_set_id_idx_d5519c81\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "create index \"questions_quiz_set_id_idx_d5519c81\"",
+        "sql": "CREATE INDEX \"questions_quiz_set_id_idx_d5519c81\" ON \"public\".\"questions\" (\"quiz_set_id\")",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify index \"questions_quiz_set_id_idx_d5519c81\" exists on \"questions\" with the planned definition",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" INNER JOIN \"pg_index\" AS \"i\" ON \"i\".\"indexrelid\" = \"c\".\"oid\" INNER JOIN \"pg_am\" AS \"m\" ON \"m\".\"oid\" = \"c\".\"relam\" WHERE (\"c\".\"oid\" = to_regclass($1) AND (\"c\".\"relkind\" = $2 OR \"c\".\"relkind\" = $3) AND \"i\".\"indrelid\" = to_regclass($4) AND NOT (\"i\".\"indisunique\") AND \"m\".\"amname\" = $5 AND ((\"i\".\"indexprs\" IS NULL AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"i\".\"indkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"i\".\"indrelid\" AND key_attribute.attnum = key_column.attnum) = ($6)::jsonb) AND (SELECT coalesce(jsonb_agg(key_option.option ORDER BY key_option.position), '[]'::jsonb) FROM unnest(\"i\".\"indoption\"::int2[]) WITH ORDINALITY AS key_option(option, position)) = ($7)::jsonb) AND \"i\".\"indpred\" IS NULL)) AS \"result\"",
+        "params": [
+          "\"public\".\"questions_quiz_set_id_idx_d5519c81\"",
+          "i",
+          "I",
+          "\"public\".\"questions\"",
+          "btree",
+          "[\"quiz_set_id\"]",
+          "[0]"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "index.questions.questions_quiz_set_id_position_idx_1e4eb984",
+    "label": "Create index \"questions_quiz_set_id_position_idx_1e4eb984\" on \"questions\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "index",
+        "name": "questions_quiz_set_id_position_idx_1e4eb984",
+        "table": "questions"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure index \"questions_quiz_set_id_position_idx_1e4eb984\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"questions_quiz_set_id_position_idx_1e4eb984\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "index \"questions_quiz_set_id_position_idx_1e4eb984\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "create index \"questions_quiz_set_id_position_idx_1e4eb984\"",
+        "sql": "CREATE INDEX \"questions_quiz_set_id_position_idx_1e4eb984\" ON \"public\".\"questions\" (\"quiz_set_id\", \"position\")",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify index \"questions_quiz_set_id_position_idx_1e4eb984\" exists on \"questions\" with the planned definition",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" INNER JOIN \"pg_index\" AS \"i\" ON \"i\".\"indexrelid\" = \"c\".\"oid\" INNER JOIN \"pg_am\" AS \"m\" ON \"m\".\"oid\" = \"c\".\"relam\" WHERE (\"c\".\"oid\" = to_regclass($1) AND (\"c\".\"relkind\" = $2 OR \"c\".\"relkind\" = $3) AND \"i\".\"indrelid\" = to_regclass($4) AND NOT (\"i\".\"indisunique\") AND \"m\".\"amname\" = $5 AND ((\"i\".\"indexprs\" IS NULL AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"i\".\"indkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"i\".\"indrelid\" AND key_attribute.attnum = key_column.attnum) = ($6)::jsonb) AND (SELECT coalesce(jsonb_agg(key_option.option ORDER BY key_option.position), '[]'::jsonb) FROM unnest(\"i\".\"indoption\"::int2[]) WITH ORDINALITY AS key_option(option, position)) = ($7)::jsonb) AND \"i\".\"indpred\" IS NULL)) AS \"result\"",
+        "params": [
+          "\"public\".\"questions_quiz_set_id_position_idx_1e4eb984\"",
+          "i",
+          "I",
+          "\"public\".\"questions\"",
+          "btree",
+          "[\"quiz_set_id\",\"position\"]",
+          "[0,0]"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "index.quiz_attempts.quiz_attempts_completed_at_idx_86b0ba0a",
+    "label": "Create index \"quiz_attempts_completed_at_idx_86b0ba0a\" on \"quiz_attempts\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "index",
+        "name": "quiz_attempts_completed_at_idx_86b0ba0a",
+        "table": "quiz_attempts"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure index \"quiz_attempts_completed_at_idx_86b0ba0a\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"quiz_attempts_completed_at_idx_86b0ba0a\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "index \"quiz_attempts_completed_at_idx_86b0ba0a\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "create index \"quiz_attempts_completed_at_idx_86b0ba0a\"",
+        "sql": "CREATE INDEX \"quiz_attempts_completed_at_idx_86b0ba0a\" ON \"public\".\"quiz_attempts\" (\"completed_at\" DESC)",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify index \"quiz_attempts_completed_at_idx_86b0ba0a\" exists on \"quiz_attempts\" with the planned definition",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" INNER JOIN \"pg_index\" AS \"i\" ON \"i\".\"indexrelid\" = \"c\".\"oid\" INNER JOIN \"pg_am\" AS \"m\" ON \"m\".\"oid\" = \"c\".\"relam\" WHERE (\"c\".\"oid\" = to_regclass($1) AND (\"c\".\"relkind\" = $2 OR \"c\".\"relkind\" = $3) AND \"i\".\"indrelid\" = to_regclass($4) AND NOT (\"i\".\"indisunique\") AND \"m\".\"amname\" = $5 AND ((\"i\".\"indexprs\" IS NULL AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"i\".\"indkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"i\".\"indrelid\" AND key_attribute.attnum = key_column.attnum) = ($6)::jsonb) AND (SELECT coalesce(jsonb_agg(key_option.option ORDER BY key_option.position), '[]'::jsonb) FROM unnest(\"i\".\"indoption\"::int2[]) WITH ORDINALITY AS key_option(option, position)) = ($7)::jsonb) AND \"i\".\"indpred\" IS NULL)) AS \"result\"",
+        "params": [
+          "\"public\".\"quiz_attempts_completed_at_idx_86b0ba0a\"",
+          "i",
+          "I",
+          "\"public\".\"quiz_attempts\"",
+          "btree",
+          "[\"completed_at\"]",
+          "[3]"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "index.quiz_attempts.quiz_attempts_quiz_set_id_completed_at_idx_b56c9669",
+    "label": "Create index \"quiz_attempts_quiz_set_id_completed_at_idx_b56c9669\" on \"quiz_attempts\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "index",
+        "name": "quiz_attempts_quiz_set_id_completed_at_idx_b56c9669",
+        "table": "quiz_attempts"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure index \"quiz_attempts_quiz_set_id_completed_at_idx_b56c9669\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"quiz_attempts_quiz_set_id_completed_at_idx_b56c9669\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "index \"quiz_attempts_quiz_set_id_completed_at_idx_b56c9669\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "create index \"quiz_attempts_quiz_set_id_completed_at_idx_b56c9669\"",
+        "sql": "CREATE INDEX \"quiz_attempts_quiz_set_id_completed_at_idx_b56c9669\" ON \"public\".\"quiz_attempts\" (\"quiz_set_id\", \"completed_at\" DESC)",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify index \"quiz_attempts_quiz_set_id_completed_at_idx_b56c9669\" exists on \"quiz_attempts\" with the planned definition",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" INNER JOIN \"pg_index\" AS \"i\" ON \"i\".\"indexrelid\" = \"c\".\"oid\" INNER JOIN \"pg_am\" AS \"m\" ON \"m\".\"oid\" = \"c\".\"relam\" WHERE (\"c\".\"oid\" = to_regclass($1) AND (\"c\".\"relkind\" = $2 OR \"c\".\"relkind\" = $3) AND \"i\".\"indrelid\" = to_regclass($4) AND NOT (\"i\".\"indisunique\") AND \"m\".\"amname\" = $5 AND ((\"i\".\"indexprs\" IS NULL AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"i\".\"indkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"i\".\"indrelid\" AND key_attribute.attnum = key_column.attnum) = ($6)::jsonb) AND (SELECT coalesce(jsonb_agg(key_option.option ORDER BY key_option.position), '[]'::jsonb) FROM unnest(\"i\".\"indoption\"::int2[]) WITH ORDINALITY AS key_option(option, position)) = ($7)::jsonb) AND \"i\".\"indpred\" IS NULL)) AS \"result\"",
+        "params": [
+          "\"public\".\"quiz_attempts_quiz_set_id_completed_at_idx_b56c9669\"",
+          "i",
+          "I",
+          "\"public\".\"quiz_attempts\"",
+          "btree",
+          "[\"quiz_set_id\",\"completed_at\"]",
+          "[0,3]"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "index.quiz_attempts.quiz_attempts_quiz_set_id_idx_d5519c81",
+    "label": "Create index \"quiz_attempts_quiz_set_id_idx_d5519c81\" on \"quiz_attempts\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "index",
+        "name": "quiz_attempts_quiz_set_id_idx_d5519c81",
+        "table": "quiz_attempts"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure index \"quiz_attempts_quiz_set_id_idx_d5519c81\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"quiz_attempts_quiz_set_id_idx_d5519c81\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "index \"quiz_attempts_quiz_set_id_idx_d5519c81\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "create index \"quiz_attempts_quiz_set_id_idx_d5519c81\"",
+        "sql": "CREATE INDEX \"quiz_attempts_quiz_set_id_idx_d5519c81\" ON \"public\".\"quiz_attempts\" (\"quiz_set_id\")",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify index \"quiz_attempts_quiz_set_id_idx_d5519c81\" exists on \"quiz_attempts\" with the planned definition",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" INNER JOIN \"pg_index\" AS \"i\" ON \"i\".\"indexrelid\" = \"c\".\"oid\" INNER JOIN \"pg_am\" AS \"m\" ON \"m\".\"oid\" = \"c\".\"relam\" WHERE (\"c\".\"oid\" = to_regclass($1) AND (\"c\".\"relkind\" = $2 OR \"c\".\"relkind\" = $3) AND \"i\".\"indrelid\" = to_regclass($4) AND NOT (\"i\".\"indisunique\") AND \"m\".\"amname\" = $5 AND ((\"i\".\"indexprs\" IS NULL AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"i\".\"indkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"i\".\"indrelid\" AND key_attribute.attnum = key_column.attnum) = ($6)::jsonb) AND (SELECT coalesce(jsonb_agg(key_option.option ORDER BY key_option.position), '[]'::jsonb) FROM unnest(\"i\".\"indoption\"::int2[]) WITH ORDINALITY AS key_option(option, position)) = ($7)::jsonb) AND \"i\".\"indpred\" IS NULL)) AS \"result\"",
+        "params": [
+          "\"public\".\"quiz_attempts_quiz_set_id_idx_d5519c81\"",
+          "i",
+          "I",
+          "\"public\".\"quiz_attempts\"",
+          "btree",
+          "[\"quiz_set_id\"]",
+          "[0]"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "index.quiz_sets.quiz_sets_folder_id_idx_61252c35",
+    "label": "Create index \"quiz_sets_folder_id_idx_61252c35\" on \"quiz_sets\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "index",
+        "name": "quiz_sets_folder_id_idx_61252c35",
+        "table": "quiz_sets"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure index \"quiz_sets_folder_id_idx_61252c35\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"quiz_sets_folder_id_idx_61252c35\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "index \"quiz_sets_folder_id_idx_61252c35\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "create index \"quiz_sets_folder_id_idx_61252c35\"",
+        "sql": "CREATE INDEX \"quiz_sets_folder_id_idx_61252c35\" ON \"public\".\"quiz_sets\" (\"folder_id\")",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify index \"quiz_sets_folder_id_idx_61252c35\" exists on \"quiz_sets\" with the planned definition",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" INNER JOIN \"pg_index\" AS \"i\" ON \"i\".\"indexrelid\" = \"c\".\"oid\" INNER JOIN \"pg_am\" AS \"m\" ON \"m\".\"oid\" = \"c\".\"relam\" WHERE (\"c\".\"oid\" = to_regclass($1) AND (\"c\".\"relkind\" = $2 OR \"c\".\"relkind\" = $3) AND \"i\".\"indrelid\" = to_regclass($4) AND NOT (\"i\".\"indisunique\") AND \"m\".\"amname\" = $5 AND ((\"i\".\"indexprs\" IS NULL AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"i\".\"indkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"i\".\"indrelid\" AND key_attribute.attnum = key_column.attnum) = ($6)::jsonb) AND (SELECT coalesce(jsonb_agg(key_option.option ORDER BY key_option.position), '[]'::jsonb) FROM unnest(\"i\".\"indoption\"::int2[]) WITH ORDINALITY AS key_option(option, position)) = ($7)::jsonb) AND \"i\".\"indpred\" IS NULL)) AS \"result\"",
+        "params": [
+          "\"public\".\"quiz_sets_folder_id_idx_61252c35\"",
+          "i",
+          "I",
+          "\"public\".\"quiz_sets\"",
+          "btree",
+          "[\"folder_id\"]",
+          "[0]"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "index.quiz_sets.quiz_sets_folder_id_updated_at_idx_5a07aafa",
+    "label": "Create index \"quiz_sets_folder_id_updated_at_idx_5a07aafa\" on \"quiz_sets\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "index",
+        "name": "quiz_sets_folder_id_updated_at_idx_5a07aafa",
+        "table": "quiz_sets"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure index \"quiz_sets_folder_id_updated_at_idx_5a07aafa\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"quiz_sets_folder_id_updated_at_idx_5a07aafa\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "index \"quiz_sets_folder_id_updated_at_idx_5a07aafa\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "create index \"quiz_sets_folder_id_updated_at_idx_5a07aafa\"",
+        "sql": "CREATE INDEX \"quiz_sets_folder_id_updated_at_idx_5a07aafa\" ON \"public\".\"quiz_sets\" (\"folder_id\", \"updated_at\" DESC)",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify index \"quiz_sets_folder_id_updated_at_idx_5a07aafa\" exists on \"quiz_sets\" with the planned definition",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" INNER JOIN \"pg_index\" AS \"i\" ON \"i\".\"indexrelid\" = \"c\".\"oid\" INNER JOIN \"pg_am\" AS \"m\" ON \"m\".\"oid\" = \"c\".\"relam\" WHERE (\"c\".\"oid\" = to_regclass($1) AND (\"c\".\"relkind\" = $2 OR \"c\".\"relkind\" = $3) AND \"i\".\"indrelid\" = to_regclass($4) AND NOT (\"i\".\"indisunique\") AND \"m\".\"amname\" = $5 AND ((\"i\".\"indexprs\" IS NULL AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"i\".\"indkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"i\".\"indrelid\" AND key_attribute.attnum = key_column.attnum) = ($6)::jsonb) AND (SELECT coalesce(jsonb_agg(key_option.option ORDER BY key_option.position), '[]'::jsonb) FROM unnest(\"i\".\"indoption\"::int2[]) WITH ORDINALITY AS key_option(option, position)) = ($7)::jsonb) AND \"i\".\"indpred\" IS NULL)) AS \"result\"",
+        "params": [
+          "\"public\".\"quiz_sets_folder_id_updated_at_idx_5a07aafa\"",
+          "i",
+          "I",
+          "\"public\".\"quiz_sets\"",
+          "btree",
+          "[\"folder_id\",\"updated_at\"]",
+          "[0,3]"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "foreignKey.attempt_answers.attempt_answers_attempt_id_fkey",
+    "label": "Add foreign key \"attempt_answers_attempt_id_fkey\" on \"attempt_answers\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "foreignKey",
+        "name": "attempt_answers_attempt_id_fkey",
+        "table": "attempt_answers"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure FK \"attempt_answers_attempt_id_fkey\" does not exist",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "attempt_answers_attempt_id_fkey",
+          "public",
+          "\"public\".\"attempt_answers\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "FK \"attempt_answers_attempt_id_fkey\" on \"attempt_answers\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "add FK \"attempt_answers_attempt_id_fkey\"",
+        "sql": "ALTER TABLE \"public\".\"attempt_answers\"\nADD CONSTRAINT \"attempt_answers_attempt_id_fkey\"\nFOREIGN KEY (\"attempt_id\")\nREFERENCES \"public\".\"quiz_attempts\" (\"id\")\nON DELETE CASCADE"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify FK \"attempt_answers_attempt_id_fkey\" exists with the planned columns, referenced table and actions",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3) AND \"c\".\"contype\" = $4 AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"c\".\"conkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"c\".\"conrelid\" AND key_attribute.attnum = key_column.attnum) = ($5)::jsonb AND \"c\".\"confrelid\" = to_regclass($6) AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"c\".\"confkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"c\".\"confrelid\" AND key_attribute.attnum = key_column.attnum) = ($7)::jsonb AND \"c\".\"confdeltype\" = $8 AND \"c\".\"confupdtype\" = $9)) AS \"result\"",
+        "params": [
+          "attempt_answers_attempt_id_fkey",
+          "public",
+          "\"public\".\"attempt_answers\"",
+          "f",
+          "[\"attempt_id\"]",
+          "\"public\".\"quiz_attempts\"",
+          "[\"id\"]",
+          "c",
+          "a"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "foreignKey.attempt_answers.attempt_answers_question_id_fkey",
+    "label": "Add foreign key \"attempt_answers_question_id_fkey\" on \"attempt_answers\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "foreignKey",
+        "name": "attempt_answers_question_id_fkey",
+        "table": "attempt_answers"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure FK \"attempt_answers_question_id_fkey\" does not exist",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "attempt_answers_question_id_fkey",
+          "public",
+          "\"public\".\"attempt_answers\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "FK \"attempt_answers_question_id_fkey\" on \"attempt_answers\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "add FK \"attempt_answers_question_id_fkey\"",
+        "sql": "ALTER TABLE \"public\".\"attempt_answers\"\nADD CONSTRAINT \"attempt_answers_question_id_fkey\"\nFOREIGN KEY (\"question_id\")\nREFERENCES \"public\".\"questions\" (\"id\")\nON DELETE SET NULL"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify FK \"attempt_answers_question_id_fkey\" exists with the planned columns, referenced table and actions",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3) AND \"c\".\"contype\" = $4 AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"c\".\"conkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"c\".\"conrelid\" AND key_attribute.attnum = key_column.attnum) = ($5)::jsonb AND \"c\".\"confrelid\" = to_regclass($6) AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"c\".\"confkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"c\".\"confrelid\" AND key_attribute.attnum = key_column.attnum) = ($7)::jsonb AND \"c\".\"confdeltype\" = $8 AND \"c\".\"confupdtype\" = $9)) AS \"result\"",
+        "params": [
+          "attempt_answers_question_id_fkey",
+          "public",
+          "\"public\".\"attempt_answers\"",
+          "f",
+          "[\"question_id\"]",
+          "\"public\".\"questions\"",
+          "[\"id\"]",
+          "n",
+          "a"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "foreignKey.folders.folders_parent_id_fkey",
+    "label": "Add foreign key \"folders_parent_id_fkey\" on \"folders\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "foreignKey",
+        "name": "folders_parent_id_fkey",
+        "table": "folders"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure FK \"folders_parent_id_fkey\" does not exist",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "folders_parent_id_fkey",
+          "public",
+          "\"public\".\"folders\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "FK \"folders_parent_id_fkey\" on \"folders\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "add FK \"folders_parent_id_fkey\"",
+        "sql": "ALTER TABLE \"public\".\"folders\"\nADD CONSTRAINT \"folders_parent_id_fkey\"\nFOREIGN KEY (\"parent_id\")\nREFERENCES \"public\".\"folders\" (\"id\")\nON DELETE RESTRICT"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify FK \"folders_parent_id_fkey\" exists with the planned columns, referenced table and actions",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3) AND \"c\".\"contype\" = $4 AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"c\".\"conkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"c\".\"conrelid\" AND key_attribute.attnum = key_column.attnum) = ($5)::jsonb AND \"c\".\"confrelid\" = to_regclass($6) AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"c\".\"confkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"c\".\"confrelid\" AND key_attribute.attnum = key_column.attnum) = ($7)::jsonb AND \"c\".\"confdeltype\" = $8 AND \"c\".\"confupdtype\" = $9)) AS \"result\"",
+        "params": [
+          "folders_parent_id_fkey",
+          "public",
+          "\"public\".\"folders\"",
+          "f",
+          "[\"parent_id\"]",
+          "\"public\".\"folders\"",
+          "[\"id\"]",
+          "r",
+          "a"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "foreignKey.question_options.question_options_question_id_fkey",
+    "label": "Add foreign key \"question_options_question_id_fkey\" on \"question_options\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "foreignKey",
+        "name": "question_options_question_id_fkey",
+        "table": "question_options"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure FK \"question_options_question_id_fkey\" does not exist",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "question_options_question_id_fkey",
+          "public",
+          "\"public\".\"question_options\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "FK \"question_options_question_id_fkey\" on \"question_options\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "add FK \"question_options_question_id_fkey\"",
+        "sql": "ALTER TABLE \"public\".\"question_options\"\nADD CONSTRAINT \"question_options_question_id_fkey\"\nFOREIGN KEY (\"question_id\")\nREFERENCES \"public\".\"questions\" (\"id\")\nON DELETE CASCADE"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify FK \"question_options_question_id_fkey\" exists with the planned columns, referenced table and actions",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3) AND \"c\".\"contype\" = $4 AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"c\".\"conkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"c\".\"conrelid\" AND key_attribute.attnum = key_column.attnum) = ($5)::jsonb AND \"c\".\"confrelid\" = to_regclass($6) AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"c\".\"confkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"c\".\"confrelid\" AND key_attribute.attnum = key_column.attnum) = ($7)::jsonb AND \"c\".\"confdeltype\" = $8 AND \"c\".\"confupdtype\" = $9)) AS \"result\"",
+        "params": [
+          "question_options_question_id_fkey",
+          "public",
+          "\"public\".\"question_options\"",
+          "f",
+          "[\"question_id\"]",
+          "\"public\".\"questions\"",
+          "[\"id\"]",
+          "c",
+          "a"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "foreignKey.questions.questions_quiz_set_id_fkey",
+    "label": "Add foreign key \"questions_quiz_set_id_fkey\" on \"questions\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "foreignKey",
+        "name": "questions_quiz_set_id_fkey",
+        "table": "questions"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure FK \"questions_quiz_set_id_fkey\" does not exist",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "questions_quiz_set_id_fkey",
+          "public",
+          "\"public\".\"questions\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "FK \"questions_quiz_set_id_fkey\" on \"questions\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "add FK \"questions_quiz_set_id_fkey\"",
+        "sql": "ALTER TABLE \"public\".\"questions\"\nADD CONSTRAINT \"questions_quiz_set_id_fkey\"\nFOREIGN KEY (\"quiz_set_id\")\nREFERENCES \"public\".\"quiz_sets\" (\"id\")\nON DELETE CASCADE"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify FK \"questions_quiz_set_id_fkey\" exists with the planned columns, referenced table and actions",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3) AND \"c\".\"contype\" = $4 AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"c\".\"conkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"c\".\"conrelid\" AND key_attribute.attnum = key_column.attnum) = ($5)::jsonb AND \"c\".\"confrelid\" = to_regclass($6) AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"c\".\"confkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"c\".\"confrelid\" AND key_attribute.attnum = key_column.attnum) = ($7)::jsonb AND \"c\".\"confdeltype\" = $8 AND \"c\".\"confupdtype\" = $9)) AS \"result\"",
+        "params": [
+          "questions_quiz_set_id_fkey",
+          "public",
+          "\"public\".\"questions\"",
+          "f",
+          "[\"quiz_set_id\"]",
+          "\"public\".\"quiz_sets\"",
+          "[\"id\"]",
+          "c",
+          "a"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "foreignKey.quiz_attempts.quiz_attempts_quiz_set_id_fkey",
+    "label": "Add foreign key \"quiz_attempts_quiz_set_id_fkey\" on \"quiz_attempts\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "foreignKey",
+        "name": "quiz_attempts_quiz_set_id_fkey",
+        "table": "quiz_attempts"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure FK \"quiz_attempts_quiz_set_id_fkey\" does not exist",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "quiz_attempts_quiz_set_id_fkey",
+          "public",
+          "\"public\".\"quiz_attempts\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "FK \"quiz_attempts_quiz_set_id_fkey\" on \"quiz_attempts\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "add FK \"quiz_attempts_quiz_set_id_fkey\"",
+        "sql": "ALTER TABLE \"public\".\"quiz_attempts\"\nADD CONSTRAINT \"quiz_attempts_quiz_set_id_fkey\"\nFOREIGN KEY (\"quiz_set_id\")\nREFERENCES \"public\".\"quiz_sets\" (\"id\")\nON DELETE SET NULL"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify FK \"quiz_attempts_quiz_set_id_fkey\" exists with the planned columns, referenced table and actions",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3) AND \"c\".\"contype\" = $4 AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"c\".\"conkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"c\".\"conrelid\" AND key_attribute.attnum = key_column.attnum) = ($5)::jsonb AND \"c\".\"confrelid\" = to_regclass($6) AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"c\".\"confkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"c\".\"confrelid\" AND key_attribute.attnum = key_column.attnum) = ($7)::jsonb AND \"c\".\"confdeltype\" = $8 AND \"c\".\"confupdtype\" = $9)) AS \"result\"",
+        "params": [
+          "quiz_attempts_quiz_set_id_fkey",
+          "public",
+          "\"public\".\"quiz_attempts\"",
+          "f",
+          "[\"quiz_set_id\"]",
+          "\"public\".\"quiz_sets\"",
+          "[\"id\"]",
+          "n",
+          "a"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "foreignKey.quiz_sets.quiz_sets_folder_id_fkey",
+    "label": "Add foreign key \"quiz_sets_folder_id_fkey\" on \"quiz_sets\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "foreignKey",
+        "name": "quiz_sets_folder_id_fkey",
+        "table": "quiz_sets"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure FK \"quiz_sets_folder_id_fkey\" does not exist",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "quiz_sets_folder_id_fkey",
+          "public",
+          "\"public\".\"quiz_sets\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "FK \"quiz_sets_folder_id_fkey\" on \"quiz_sets\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "add FK \"quiz_sets_folder_id_fkey\"",
+        "sql": "ALTER TABLE \"public\".\"quiz_sets\"\nADD CONSTRAINT \"quiz_sets_folder_id_fkey\"\nFOREIGN KEY (\"folder_id\")\nREFERENCES \"public\".\"folders\" (\"id\")\nON DELETE RESTRICT"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify FK \"quiz_sets_folder_id_fkey\" exists with the planned columns, referenced table and actions",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3) AND \"c\".\"contype\" = $4 AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"c\".\"conkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"c\".\"conrelid\" AND key_attribute.attnum = key_column.attnum) = ($5)::jsonb AND \"c\".\"confrelid\" = to_regclass($6) AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"c\".\"confkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"c\".\"confrelid\" AND key_attribute.attnum = key_column.attnum) = ($7)::jsonb AND \"c\".\"confdeltype\" = $8 AND \"c\".\"confupdtype\" = $9)) AS \"result\"",
+        "params": [
+          "quiz_sets_folder_id_fkey",
+          "public",
+          "\"public\".\"quiz_sets\"",
+          "f",
+          "[\"folder_id\"]",
+          "\"public\".\"folders\"",
+          "[\"id\"]",
+          "r",
+          "a"
+        ]
+      }
+    ]
+  }
+]

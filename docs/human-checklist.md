@@ -34,7 +34,7 @@ và docs/human-checklist.md xem có thiếu sót, mock thừa hoặc vi phạm n
 | Giai đoạn                  |  Mã   | Tên Milestone                                                   | Trạng thái |
 | :------------------------- | :---: | :-------------------------------------------------------------- | :--------: |
 | **GĐ 0: Nền tảng**         | `M0`  | Khởi tạo `next-app/`, Docker, Prisma 8 & Cổng kiểm tra (R1–R10) |   `[x]`    |
-| **GĐ 1: MVP**              | `M1`  | Database Contract (MVP), chuẩn JSON Import & Prompt mẫu         |   `[ ]`    |
+| **GĐ 1: MVP**              | `M1`  | Database Contract (MVP), chuẩn JSON Import & Prompt mẫu         |   `[x]`    |
 |                            | `M2`  | Quản lý Cây thư mục đa cấp                                      |   `[ ]`    |
 |                            | `M3`  | Import JSON (dán/tải file), Copy Prompt mẫu & Preview kiểm lỗi  |   `[ ]`    |
 |                            | `M4`  | Trải nghiệm làm bài trắc nghiệm chuẩn Gemini                    |   `[ ]`    |
@@ -79,14 +79,14 @@ và docs/human-checklist.md xem có thiếu sót, mock thừa hoặc vi phạm n
 > _Mục tiêu: Chốt cấu trúc DB bền vững, cấu trúc JSON gọn gàng và Prompt mẫu mà Gemini sinh ra đúng ngay từ lần đầu._
 
 - **Quyết định & thử nghiệm thực tế của bạn:**
-  - [ ] Đã xem và đồng ý với đề xuất Schema DB (có sẵn `type`, `imageUrl`, `id` cố định, tách riêng Đề gốc và Lịch sử).
-  - [ ] Đã copy **Prompt mẫu** đem thử sang Gemini với 1 chủ đề tiếng Nhật và 1 chủ đề CNTT — thấy Gemini xuất JSON dễ đọc, đầy đủ giải thích từng phương án và gợi ý.
+  - [x] Đã xem và đồng ý với đề xuất Schema DB (có sẵn `type`, `imageUrl`, `id` cố định, tách riêng Đề gốc và Lịch sử).
+  - [x] Đã copy **Prompt mẫu** đem thử sang Gemini với 1 chủ đề tiếng Nhật và 1 chủ đề CNTT — thấy Gemini xuất JSON dễ đọc, đầy đủ giải thích từng phương án và gợi ý.
 - **Xác nhận từ AI:**
-  - [ ] Migration DB đầu tiên chạy sạch không lỗi.
-  - [ ] Unit test bộ kiểm lỗi JSON pass 100% (cả trường hợp hợp lệ, thiếu trường bắt buộc và thiếu trường tùy chọn).
-  - [ ] `pnpm check` **0 lỗi**.
+  - [x] Migration DB đầu tiên chạy sạch không lỗi.
+  - [x] Unit test bộ kiểm lỗi JSON pass 100% (cả trường hợp hợp lệ, thiếu trường bắt buộc và thiếu trường tùy chọn).
+  - [x] `pnpm check` **0 lỗi**.
 - **Chốt Milestone:**
-  - [ ] **ĐÃ DUYỆT `M1`** — Sẵn sàng chuyển sang `M2`.
+  - [x] **ĐÃ DUYỆT `M1`** — Sẵn sàng chuyển sang `M2`.
 
 ### `M2` — Quản lý Cây Thư mục Đa cấp
 
@@ -300,4 +300,4 @@ và docs/human-checklist.md xem có thiếu sót, mock thừa hoặc vi phạm n
 | Ngày       | Milestone | Nội dung quyết định đã chốt / Lỗi cần AI chỉnh lại                                                                                                                                                                        | Trạng thái |
 | :--------- | :-------: | :------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | :--------: |
 | 2026-12-30 |   Chung   | Chốt stack PostgreSQL (Docker `15433`) + **Prisma ORM 8** + Next.js 16 (`next-app/`) + Base UI `toast` + Markdown + Font Việt/Nhật/Mono + Rule cứng `AGENTS.md` & `check-rules.mjs` (R1–R6, R8–R10 `ERROR`; R7 `WARNING`) |  Đã chốt   |
-|            |           |                                                                                                                                                                                                                           |            |
+| 2026-12-30 |   `M1`    | Chốt 6 bảng MVP (`Folder`, `QuizSet`, `Question`, `QuestionOption`, `QuizAttempt`, `AttemptAnswer`) dùng `Uuid` (`uuid(7)`), `onDelete: SetNull` cho lịch sử, `selectedOptionIds Uuid[]` + `submittedText`, JSON Object bắt buộc `title`, 3 preset Prompt mẫu (`general`/`japanese`/`it`) |  Đã chốt   |

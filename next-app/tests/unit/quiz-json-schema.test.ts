@@ -1,0 +1,357 @@
+import assert from 'node:assert/strict'
+import { describe, it } from 'node:test'
+import {
+  isValidImageUrl,
+  isValidUuid,
+  stripJsonCodeFence,
+  validateQuizImportJson,
+} from '../../lib/quiz-json-schema'
+
+const VALID_UUID_1 = '0194f3a2-7b1c-7000-8000-000000000001'
+const VALID_UUID_2 = '0194f3a2-7b1c-7000-8000-000000000002'
+
+function buildValidPayload(overrides?: Record<string, unknown>) {
+  return {
+    title: '  Kanji N4 — Từ ghép phổ biến  ',
+    description: '  Bộ câu hỏi ôn tập N4  ',
+    questions: [
+      {
+        id: VALID_UUID_1,
+        type: 'SINGLE_CHOICE',
+        question: 'Cách đọc đúng của **出発** là gì?',
+        imageUrl: 'https://example.com/kanji.png',
+        explanationImageUrl: '/api/uploads/kanji-note.webp',
+        hint: 'Chú ý biến âm hàng は sau âm ngắt っ.',
+        explanation: '出発（しゅっぱつ）nghĩa là xuất phát.',
+        options: [
+          { text: 'しゅっぱつ', isCorrect: true, explanation: 'Đúng, biến âm chuẩn.' },
+          { text: 'しゅつはつ', isCorrect: false, explanation: 'Sai, thiếu biến âm.' },
+          { text: 'しゅっはつ', isCorrect: false, explanation: 'Sai, chưa đổi は thành ぱ.' },
+          { text: 'でぱつ', isCorrect: false, explanation: 'Sai, ghép sai âm Kun.' },
+        ],
+      },
+    ],
+    ...overrides,
+  }
+}
+
+describe('stripJsonCodeFence & helpers', () => {
+  it('strips ```json and generic ``` code fences with whitespace and BOM', () => {
+    const fenced = '\uFEFF  ```json\n{"title":"A","questions":[]}\n```  '
+    assert.equal(stripJsonCodeFence(fenced), '{"title":"A","questions":[]}')
+
+    const generic = '```\r\n{"title":"B","questions":[]}\r\n```'
+    assert.equal(stripJsonCodeFence(generic), '{"title":"B","questions":[]}')
+  })
+
+  it('extracts JSON block when AI adds short intro/outro outside fence even when JSON strings contain nested markdown fences', () => {
+    const innerJson = JSON.stringify({
+      title: 'IT Nested Fence',
+      questions: [
+        {
+          question: 'Kết quả đoạn mã sau là gì?\n```ts\nconst x = 1\n```',
+          hint: 'Xem kiểu dữ liệu',
+          options: [
+            { text: '1', isCorrect: true, explanation: 'Đúng' },
+            { text: '2', isCorrect: false, explanation: 'Sai' },
+            { text: '3', isCorrect: false, explanation: 'Sai' },
+            { text: '4', isCorrect: false, explanation: 'Sai' },
+          ],
+        },
+      ],
+    })
+    const withChatter = `Đây là bộ đề JSON của bạn:\n\`\`\`json\n${innerJson}\n\`\`\`\nChúc bạn học tốt!`
+    assert.equal(stripJsonCodeFence(withChatter), innerJson)
+
+    const result = validateQuizImportJson(withChatter)
+    assert.equal(result.valid, true)
+    assert.equal(result.errors.length, 0)
+    assert.equal(result.warnings.length, 0)
+  })
+
+  it('preserves raw JSON that contains nested markdown code fences inside strings', () => {
+    const nested = JSON.stringify({
+      title: 'IT Markdown',
+      questions: [
+        {
+          question: 'Đoạn mã sau in ra gì?\n```json\n{"a": 1}\n```',
+          options: [],
+        },
+      ],
+    })
+    assert.equal(stripJsonCodeFence(nested), nested)
+  })
+
+  it('validates UUID and image URL formats safely', () => {
+    assert.equal(isValidUuid(VALID_UUID_1), true)
+    assert.equal(isValidUuid(VALID_UUID_1.toUpperCase()), true)
+    assert.equal(isValidUuid('q-1'), false)
+
+    assert.equal(isValidImageUrl('https://cdn.example.com/diagram.png'), true)
+    assert.equal(isValidImageUrl('http://localhost:3000/img.jpg'), true)
+    assert.equal(isValidImageUrl('/api/uploads/2026/diagram.png'), true)
+    assert.equal(isValidImageUrl('/api/uploads/../secret.png'), false)
+    assert.equal(isValidImageUrl('javascript:alert(1)'), false)
+    assert.equal(isValidImageUrl('data:image/png;base64,AAA'), false)
+    assert.equal(isValidImageUrl('not a url'), false)
+  })
+})
+
+describe('validateQuizImportJson — happy path & backward compatibility', () => {
+  it('accepts a complete valid payload with zero errors and zero warnings', () => {
+    const raw = JSON.stringify(buildValidPayload())
+    const result = validateQuizImportJson(raw)
+
+    assert.equal(result.valid, true)
+    assert.equal(result.errors.length, 0)
+    assert.equal(result.warnings.length, 0)
+    assert.equal(result.summary.totalQuestions, 1)
+    assert.equal(result.summary.validQuestions, 1)
+    assert.ok(result.data)
+    assert.equal(result.data.title, 'Kanji N4 — Từ ghép phổ biến')
+    assert.equal(result.data.description, 'Bộ câu hỏi ôn tập N4')
+    assert.equal(result.data.questions[0].id, VALID_UUID_1)
+    assert.equal(result.data.questions[0].type, 'SINGLE_CHOICE')
+    assert.equal(result.data.questions[0].imageUrl, 'https://example.com/kanji.png')
+    assert.equal(result.data.questions[0].explanationImageUrl, '/api/uploads/kanji-note.webp')
+  })
+
+  it('accepts valid JSON wrapped in ```json code fence', () => {
+    const raw = `\`\`\`json\n${JSON.stringify(buildValidPayload(), null, 2)}\n\`\`\``
+    const result = validateQuizImportJson(raw)
+    assert.equal(result.valid, true)
+    assert.equal(result.errors.length, 0)
+    assert.equal(result.warnings.length, 0)
+  })
+
+  it('keeps backward compatibility when type, id, description, imageUrl are omitted', () => {
+    const legacy = {
+      title: 'Đề cũ không có type và imageUrl',
+      questions: [
+        {
+          question: 'HTTP mặc định dùng cổng nào?',
+          hint: 'Cổng chuẩn trước khi có HTTPS (443).',
+          options: [
+            { text: '80', isCorrect: true, explanation: 'HTTP chuẩn dùng TCP port 80.' },
+            { text: '443', isCorrect: false, explanation: '443 dùng cho HTTPS.' },
+            { text: '22', isCorrect: false, explanation: '22 dùng cho SSH.' },
+            { text: '5432', isCorrect: false, explanation: '5432 dùng cho PostgreSQL.' },
+          ],
+        },
+      ],
+    }
+
+    const result = validateQuizImportJson(JSON.stringify(legacy))
+    assert.equal(result.valid, true)
+    assert.equal(result.errors.length, 0)
+    assert.equal(result.warnings.length, 0)
+    assert.ok(result.data)
+    assert.equal(result.data.description, null)
+    assert.equal(result.data.questions[0].id, null)
+    assert.equal(result.data.questions[0].type, 'SINGLE_CHOICE')
+    assert.equal(result.data.questions[0].imageUrl, null)
+    assert.equal(result.data.questions[0].explanationImageUrl, null)
+  })
+})
+
+describe('validateQuizImportJson — blocking errors', () => {
+  it('blocks empty input and malformed JSON syntax', () => {
+    const emptyRes = validateQuizImportJson('   ')
+    assert.equal(emptyRes.valid, false)
+    assert.equal(emptyRes.errors[0]?.code, 'EMPTY_INPUT')
+
+    const syntaxRes = validateQuizImportJson('{ "title": "Broken", ')
+    assert.equal(syntaxRes.valid, false)
+    assert.equal(syntaxRes.errors[0]?.code, 'INVALID_JSON')
+  })
+
+  it('blocks root arrays and non-object roots', () => {
+    const arrayRes = validateQuizImportJson('[{"question":"Q1"}]')
+    assert.equal(arrayRes.valid, false)
+    assert.equal(arrayRes.errors[0]?.code, 'INVALID_ROOT_TYPE')
+
+    const nullRes = validateQuizImportJson('null')
+    assert.equal(nullRes.valid, false)
+    assert.equal(nullRes.errors[0]?.code, 'INVALID_ROOT_TYPE')
+  })
+
+  it('blocks missing/empty title and missing/empty questions', () => {
+    const noTitle = validateQuizImportJson(JSON.stringify(buildValidPayload({ title: '   ' })))
+    assert.equal(noTitle.valid, false)
+    assert.ok(noTitle.errors.some((e) => e.code === 'MISSING_TITLE'))
+
+    const emptyQuestions = validateQuizImportJson(
+      JSON.stringify(buildValidPayload({ questions: [] })),
+    )
+    assert.equal(emptyQuestions.valid, false)
+    assert.ok(emptyQuestions.errors.some((e) => e.code === 'EMPTY_QUESTIONS'))
+
+    const missingQuestions = validateQuizImportJson(
+      JSON.stringify({ title: 'Bộ đề thiếu câu hỏi' }),
+    )
+    assert.equal(missingQuestions.valid, false)
+    assert.ok(missingQuestions.errors.some((e) => e.code === 'MISSING_QUESTIONS'))
+  })
+
+  it('blocks invalid question content, unsupported type, and invalid option counts', () => {
+    const payload = {
+      title: 'Bộ đề nhiều lỗi',
+      questions: [
+        {
+          type: 'FILL_BLANK',
+          question: '   ',
+          hint: 'Gợi ý',
+          options: [{ text: 'Chỉ 1 đáp án', isCorrect: true, explanation: 'OK' }],
+        },
+        {
+          type: 'SINGLE_CHOICE',
+          question: 'Quá nhiều phương án',
+          hint: 'Gợi ý',
+          options: Array.from({ length: 9 }, (_, i) => ({
+            text: `Opt ${i + 1}`,
+            isCorrect: i === 0,
+            explanation: 'Giải thích',
+          })),
+        },
+      ],
+    }
+
+    const res = validateQuizImportJson(JSON.stringify(payload))
+    assert.equal(res.valid, false)
+    assert.equal(res.data, null)
+    assert.equal(res.summary.totalQuestions, 2)
+    assert.equal(res.summary.validQuestions, 0)
+    assert.ok(
+      res.errors.some((e) => e.code === 'UNSUPPORTED_QUESTION_TYPE' && e.questionNumber === 1),
+    )
+    assert.ok(
+      res.errors.some((e) => e.code === 'MISSING_QUESTION_CONTENT' && e.questionNumber === 1),
+    )
+    assert.ok(res.errors.some((e) => e.code === 'TOO_FEW_OPTIONS' && e.questionNumber === 1))
+    assert.ok(res.errors.some((e) => e.code === 'TOO_MANY_OPTIONS' && e.questionNumber === 2))
+  })
+
+  it('blocks 0 correct options, multiple correct options, empty option text, and non-boolean isCorrect', () => {
+    const payload = {
+      title: 'Lỗi phương án',
+      questions: [
+        {
+          question: 'Không có đáp án đúng',
+          hint: 'Gợi ý',
+          options: [
+            { text: 'A', isCorrect: false, explanation: 'Sai' },
+            { text: 'B', isCorrect: false, explanation: 'Sai' },
+          ],
+        },
+        {
+          question: 'Có 2 đáp án đúng',
+          hint: 'Gợi ý',
+          options: [
+            { text: 'A', isCorrect: true, explanation: 'Đúng' },
+            { text: 'B', isCorrect: true, explanation: 'Cũng đúng' },
+          ],
+        },
+        {
+          question: 'Phương án lỗi kiểu và rỗng text',
+          hint: 'Gợi ý',
+          options: [
+            { text: '', isCorrect: 'yes', explanation: 'Lỗi' },
+            { text: 'B', isCorrect: false, explanation: 'Sai' },
+          ],
+        },
+      ],
+    }
+
+    const res = validateQuizImportJson(JSON.stringify(payload))
+    assert.equal(res.valid, false)
+    assert.ok(res.errors.some((e) => e.code === 'MISSING_CORRECT_OPTION' && e.questionNumber === 1))
+    assert.ok(
+      res.errors.some((e) => e.code === 'MULTIPLE_CORRECT_OPTIONS' && e.questionNumber === 2),
+    )
+    assert.ok(
+      res.errors.some(
+        (e) => e.code === 'MISSING_OPTION_TEXT' && e.questionNumber === 3 && e.optionNumber === 1,
+      ),
+    )
+    assert.ok(
+      res.errors.some(
+        (e) =>
+          e.code === 'INVALID_OPTION_IS_CORRECT' && e.questionNumber === 3 && e.optionNumber === 1,
+      ),
+    )
+  })
+
+  it('blocks duplicate valid UUID ids across questions in the same import', () => {
+    const base = buildValidPayload()
+    const payload = {
+      title: base.title,
+      questions: [
+        base.questions[0],
+        {
+          ...base.questions[0],
+          id: VALID_UUID_1.toUpperCase(),
+          question: 'Câu 2 trùng UUID với câu 1',
+        },
+      ],
+    }
+
+    const res = validateQuizImportJson(JSON.stringify(payload))
+    assert.equal(res.valid, false)
+    assert.ok(res.errors.some((e) => e.code === 'DUPLICATE_QUESTION_ID' && e.questionNumber === 2))
+    assert.equal(res.summary.validQuestions, 1)
+  })
+})
+
+describe('validateQuizImportJson — non-blocking warnings', () => {
+  it('warns on missing hint, missing option explanations, non-standard option count, duplicate option text, non-UUID id, and invalid image URLs while keeping valid=true', () => {
+    const payload = {
+      title: 'Bộ đề nhiều cảnh báo nhưng vẫn lưu được',
+      questions: [
+        {
+          id: 'custom-non-uuid-1',
+          question: 'Câu hỏi thiếu hint và giải thích',
+          imageUrl: 'javascript:alert(1)',
+          explanationImageUrl: '/api/uploads/../escape.png',
+          options: [
+            { text: 'Đáp án A', isCorrect: true },
+            { text: 'đáp án   a', isCorrect: false, explanation: '' },
+            { text: 'Đáp án C', isCorrect: false },
+          ],
+        },
+        {
+          id: VALID_UUID_2,
+          question: 'Câu 2 đầy đủ chuẩn',
+          hint: 'Có gợi ý',
+          options: [
+            { text: '1', isCorrect: true, explanation: 'Đúng' },
+            { text: '2', isCorrect: false, explanation: 'Sai' },
+            { text: '3', isCorrect: false, explanation: 'Sai' },
+            { text: '4', isCorrect: false, explanation: 'Sai' },
+          ],
+        },
+      ],
+    }
+
+    const res = validateQuizImportJson(JSON.stringify(payload))
+    assert.equal(res.valid, true)
+    assert.equal(res.errors.length, 0)
+    assert.ok(res.data)
+    assert.equal(res.summary.totalQuestions, 2)
+    assert.equal(res.summary.validQuestions, 2)
+
+    // Normalized fallbacks for invalid optional fields
+    assert.equal(res.data.questions[0].id, null)
+    assert.equal(res.data.questions[0].hint, null)
+    assert.equal(res.data.questions[0].imageUrl, null)
+    assert.equal(res.data.questions[0].explanationImageUrl, null)
+    assert.equal(res.data.questions[1].id, VALID_UUID_2)
+
+    const warningCodes = res.warnings.map((w) => w.code)
+    assert.ok(warningCodes.includes('INVALID_QUESTION_ID'))
+    assert.ok(warningCodes.includes('MISSING_HINT'))
+    assert.ok(warningCodes.includes('INVALID_IMAGE_URL'))
+    assert.ok(warningCodes.includes('NON_STANDARD_OPTION_COUNT'))
+    assert.ok(warningCodes.includes('DUPLICATE_OPTION_TEXT'))
+    assert.ok(warningCodes.includes('MISSING_OPTION_EXPLANATION'))
+  })
+})
