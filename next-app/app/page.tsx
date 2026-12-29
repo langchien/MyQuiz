@@ -1,4 +1,12 @@
-import { CheckCircle2Icon, DatabaseIcon, XCircleIcon } from 'lucide-react'
+import Link from 'next/link'
+import {
+  AlertCircleIcon,
+  ArrowRightIcon,
+  FileTextIcon,
+  FolderIcon,
+  FolderTreeIcon,
+} from 'lucide-react'
+import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert'
 import { Badge } from '@/components/ui/badge'
 import {
   Card,
@@ -8,107 +16,137 @@ import {
   CardHeader,
   CardTitle,
 } from '@/components/ui/card'
-import { Separator } from '@/components/ui/separator'
-import { WelcomeToastDemo } from '@/components/welcome-toast-demo'
-import { checkDatabaseHealth } from '@/lib/prisma'
+import {
+  Empty,
+  EmptyContent,
+  EmptyDescription,
+  EmptyHeader,
+  EmptyMedia,
+  EmptyTitle,
+} from '@/components/ui/empty'
+import { HomeCreateFolderButton } from '@/features/folders/components/home-workspace-actions'
+import { getSidebarFolderTree } from '@/features/folders/queries'
+import { computeSubtreeStats } from '@/features/folders/tree'
 
 export const dynamic = 'force-dynamic'
 
 export default async function HomePage() {
-  const dbHealth = await checkDatabaseHealth()
+  const sidebarData = await getSidebarFolderTree()
 
   return (
     <div className="flex flex-col gap-6">
-      <section className="flex flex-col gap-2">
-        <div className="flex flex-wrap items-center gap-2">
-          <Badge variant="secondary">Milestone M0</Badge>
-          <Badge variant="outline">Next.js 16 · React 19 · Prisma ORM 8</Badge>
+      <section className="flex flex-wrap items-start justify-between gap-4">
+        <div className="flex flex-col gap-1.5">
+          <h1 className="text-2xl font-semibold tracking-tight lg:text-3xl">Kho đề trắc nghiệm</h1>
+          <p className="text-muted-foreground max-w-2xl text-sm lg:text-base">
+            Tổ chức bài ôn tập tiếng Nhật và CNTT theo cây thư mục đa cấp giống máy tính.
+          </p>
         </div>
-        <h1 className="text-2xl font-semibold tracking-tight lg:text-3xl">
-          Chào mừng đến với GeminiQuiz
-        </h1>
-        <p className="max-w-2xl text-sm text-muted-foreground lg:text-base">
-          Nền tảng trắc nghiệm tự học cá nhân chạy local, tối ưu cho văn bản tiếng Việt, tiếng
-          Nhật và lý thuyết CNTT.
-        </p>
+
+        <HomeCreateFolderButton disabled={!sidebarData.ok} />
       </section>
 
-      <div className="grid gap-4 md:grid-cols-2">
-        <Card>
-          <CardHeader>
-            <CardTitle className="flex items-center gap-2 text-base">
-              <DatabaseIcon className="size-4 text-muted-foreground" aria-hidden="true" />
-              Kết nối PostgreSQL (Prisma ORM 8)
-            </CardTitle>
-            <CardDescription>
-              Kiểm chứng trực tiếp client Prisma 8 tới container Docker local (port 15433).
-            </CardDescription>
-          </CardHeader>
-          <CardContent className="flex flex-col gap-3">
-            {dbHealth.ok ? (
-              <div className="flex items-center gap-2 rounded-lg border border-border bg-muted/50 px-3 py-2 text-sm">
-                <CheckCircle2Icon className="size-4 shrink-0 text-success" aria-hidden="true" />
-                <span>
-                  Đã kết nối thành công ({dbHealth.latencyMs}ms)
-                </span>
-              </div>
+      {!sidebarData.ok ? (
+        <Alert variant="destructive">
+          <AlertCircleIcon />
+          <AlertTitle>Chưa kết nối được PostgreSQL</AlertTitle>
+          <AlertDescription>
+            {sidebarData.error ??
+              'Hãy kiểm tra container PostgreSQL local (cổng 15433) và DATABASE_URL.'}
+          </AlertDescription>
+        </Alert>
+      ) : (
+        <>
+          <div className="grid gap-4 sm:grid-cols-2">
+            <Card>
+              <CardHeader className="pb-2">
+                <CardDescription>Tổng số thư mục</CardDescription>
+                <CardTitle className="flex items-center gap-2 text-2xl">
+                  <FolderTreeIcon className="text-muted-foreground size-5" aria-hidden="true" />
+                  <span>{sidebarData.totalFolders}</span>
+                </CardTitle>
+              </CardHeader>
+              <CardContent className="text-muted-foreground text-xs">
+                Gồm {sidebarData.tree.length} thư mục gốc, hỗ trợ lồng cấp không giới hạn.
+              </CardContent>
+            </Card>
+
+            <Card>
+              <CardHeader className="pb-2">
+                <CardDescription>Tổng số bộ đề</CardDescription>
+                <CardTitle className="flex items-center gap-2 text-2xl">
+                  <FileTextIcon className="text-muted-foreground size-5" aria-hidden="true" />
+                  <span>{sidebarData.totalQuizSets}</span>
+                </CardTitle>
+              </CardHeader>
+              <CardContent className="text-muted-foreground text-xs">
+                Mỗi bộ đề nằm gọn trong một thư mục duy nhất và sẵn sàng Import JSON ở M3.
+              </CardContent>
+            </Card>
+          </div>
+
+          <section aria-label="Thư mục gốc" className="flex flex-col gap-3">
+            <div className="flex items-center justify-between gap-2">
+              <h2 className="text-base font-semibold tracking-tight">Thư mục cấp gốc</h2>
+              {sidebarData.tree.length > 0 ? (
+                <Badge variant="secondary">{sidebarData.tree.length} thư mục</Badge>
+              ) : null}
+            </div>
+
+            {sidebarData.tree.length === 0 ? (
+              <Empty className="border-border bg-card/50 border border-dashed p-10">
+                <EmptyHeader>
+                  <EmptyMedia variant="icon">
+                    <FolderTreeIcon />
+                  </EmptyMedia>
+                  <EmptyTitle>Kho đề chưa có thư mục nào</EmptyTitle>
+                  <EmptyDescription>
+                    Bắt đầu bằng cách tạo thư mục gốc như &ldquo;Tiếng Nhật&rdquo; hoặc &ldquo;Mạng
+                    máy tính&rdquo;, sau đó lồng các thư mục con bên trong.
+                  </EmptyDescription>
+                </EmptyHeader>
+                <EmptyContent>
+                  <HomeCreateFolderButton label="Tạo thư mục đầu tiên" />
+                </EmptyContent>
+              </Empty>
             ) : (
-              <div className="flex items-start gap-2 rounded-lg border border-destructive/40 bg-destructive/10 px-3 py-2 text-sm text-destructive">
-                <XCircleIcon className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
-                <span>Chưa kết nối được DB: {dbHealth.error}</span>
+              <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+                {sidebarData.tree.map((rootFolder) => {
+                  const stats = computeSubtreeStats(rootFolder)
+                  return (
+                    <Link
+                      key={rootFolder.id}
+                      href={`/folders/${rootFolder.id}`}
+                      className="group focus-visible:ring-ring rounded-2xl outline-none focus-visible:ring-2"
+                    >
+                      <Card className="group-hover:border-foreground/25 group-hover:bg-accent/30 h-full transition-colors">
+                        <CardHeader>
+                          <CardTitle className="flex items-center gap-2 text-base">
+                            <FolderIcon
+                              className="text-muted-foreground size-4 shrink-0"
+                              aria-hidden="true"
+                            />
+                            <span className="truncate">{rootFolder.name}</span>
+                          </CardTitle>
+                          <CardDescription>
+                            {stats.subfolderCount} thư mục con · {stats.quizSetCount} bộ đề
+                          </CardDescription>
+                        </CardHeader>
+                        <CardFooter className="text-muted-foreground text-xs">
+                          <span className="group-hover:text-foreground inline-flex items-center gap-1 transition-colors">
+                            Mở thư mục
+                            <ArrowRightIcon className="size-3.5" aria-hidden="true" />
+                          </span>
+                        </CardFooter>
+                      </Card>
+                    </Link>
+                  )
+                })}
               </div>
             )}
-          </CardContent>
-          <CardFooter className="flex flex-wrap items-center justify-between gap-2">
-            <span className="font-mono text-xs text-muted-foreground">
-              postgres:16-alpine · +postgres16
-            </span>
-            <WelcomeToastDemo />
-          </CardFooter>
-        </Card>
-
-        <Card>
-          <CardHeader>
-            <CardTitle className="text-base">Kiểm chứng Typography & Semantic Tokens</CardTitle>
-            <CardDescription>
-              Bộ 3 font Noto Sans, Noto Sans JP và Geist Mono cùng màu ngữ nghĩa Sáng / Tối.
-            </CardDescription>
-          </CardHeader>
-          <CardContent className="flex flex-col gap-3 text-sm">
-            <div className="flex flex-col gap-1">
-              <span className="text-xs font-medium text-muted-foreground">Tiếng Việt (Noto Sans)</span>
-              <p>Ôn tập trắc nghiệm hiệu quả với giải thích chi tiết từng phương án.</p>
-            </div>
-            <Separator />
-            <div className="flex flex-col gap-1">
-              <span className="text-xs font-medium text-muted-foreground">
-                Tiếng Nhật (Noto Sans JP)
-              </span>
-              <p lang="ja">毎日少しずつ日本語の漢字と文法を復習しましょう。</p>
-            </div>
-            <Separator />
-            <div className="flex flex-col gap-1">
-              <span className="text-xs font-medium text-muted-foreground">
-                Mã nguồn CNTT (Geist Mono)
-              </span>
-              <code className="rounded-md bg-muted px-2.5 py-1.5 font-mono text-xs">
-                SELECT id, type FROM questions WHERE set_id = $1;
-              </code>
-            </div>
-          </CardContent>
-          <CardFooter className="flex flex-wrap gap-2">
-            <span className="rounded-md bg-success/15 px-2 py-0.5 text-xs font-medium text-success">
-              Đúng hoàn toàn
-            </span>
-            <span className="rounded-md bg-warning/20 px-2 py-0.5 text-xs font-medium text-warning">
-              Có dùng gợi ý
-            </span>
-            <span className="rounded-md bg-destructive/15 px-2 py-0.5 text-xs font-medium text-destructive">
-              Làm sai
-            </span>
-          </CardFooter>
-        </Card>
-      </div>
+          </section>
+        </>
+      )}
     </div>
   )
 }

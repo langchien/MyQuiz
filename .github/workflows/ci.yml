@@ -66,6 +66,10 @@ jobs:
         env:
           DATABASE_URL: postgresql://gemini_quiz:gemini_quiz_dev@localhost:5432/gemini_quiz?schema=public
         run: pnpm check:prisma
+      - name: Apply Prisma 8 migrations
+        env:
+          DATABASE_URL: postgresql://gemini_quiz:gemini_quiz_dev@localhost:5432/gemini_quiz?schema=public
+        run: pnpm exec prisma db migrate --no-advance-ref
       - name: Build Next.js production
         env:
           DATABASE_URL: postgresql://gemini_quiz:gemini_quiz_dev@localhost:5432/gemini_quiz?schema=public

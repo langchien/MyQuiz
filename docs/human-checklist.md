@@ -35,7 +35,7 @@ và docs/human-checklist.md xem có thiếu sót, mock thừa hoặc vi phạm n
 | :------------------------- | :---: | :-------------------------------------------------------------- | :--------: |
 | **GĐ 0: Nền tảng**         | `M0`  | Khởi tạo `next-app/`, Docker, Prisma 8 & Cổng kiểm tra (R1–R10) |   `[x]`    |
 | **GĐ 1: MVP**              | `M1`  | Database Contract (MVP), chuẩn JSON Import & Prompt mẫu         |   `[x]`    |
-|                            | `M2`  | Quản lý Cây thư mục đa cấp                                      |   `[ ]`    |
+|                            | `M2`  | Quản lý Cây thư mục đa cấp                                      |   `[x]`    |
 |                            | `M3`  | Import JSON (dán/tải file), Copy Prompt mẫu & Preview kiểm lỗi  |   `[ ]`    |
 |                            | `M4`  | Trải nghiệm làm bài trắc nghiệm chuẩn Gemini                    |   `[ ]`    |
 |                            | `M5`  | Màn hình Tổng kết, làm lại nhanh, lưu lịch sử & Chốt MVP        |   `[ ]`    |
@@ -297,7 +297,7 @@ và docs/human-checklist.md xem có thiếu sót, mock thừa hoặc vi phạm n
 
 ## Nhật ký Quyết định & Ghi chú Cần sửa
 
-| Ngày       | Milestone | Nội dung quyết định đã chốt / Lỗi cần AI chỉnh lại                                                                                                                                                                        | Trạng thái |
-| :--------- | :-------: | :------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | :--------: |
-| 2026-12-30 |   Chung   | Chốt stack PostgreSQL (Docker `15433`) + **Prisma ORM 8** + Next.js 16 (`next-app/`) + Base UI `toast` + Markdown + Font Việt/Nhật/Mono + Rule cứng `AGENTS.md` & `check-rules.mjs` (R1–R6, R8–R10 `ERROR`; R7 `WARNING`) |  Đã chốt   |
+| Ngày       | Milestone | Nội dung quyết định đã chốt / Lỗi cần AI chỉnh lại                                                                                                                                                                                                                                        | Trạng thái |
+| :--------- | :-------: | :---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | :--------: |
+| 2026-12-30 |   Chung   | Chốt stack PostgreSQL (Docker `15433`) + **Prisma ORM 8** + Next.js 16 (`next-app/`) + Base UI `toast` + Markdown + Font Việt/Nhật/Mono + Rule cứng `AGENTS.md` & `check-rules.mjs` (R1–R6, R8–R10 `ERROR`; R7 `WARNING`)                                                                 |  Đã chốt   |
 | 2026-12-30 |   `M1`    | Chốt 6 bảng MVP (`Folder`, `QuizSet`, `Question`, `QuestionOption`, `QuizAttempt`, `AttemptAnswer`) dùng `Uuid` (`uuid(7)`), `onDelete: SetNull` cho lịch sử, `selectedOptionIds Uuid[]` + `submittedText`, JSON Object bắt buộc `title`, 3 preset Prompt mẫu (`general`/`japanese`/`it`) |  Đã chốt   |

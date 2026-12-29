@@ -1,0 +1,150 @@
+import * as React from 'react'
+import Link from 'next/link'
+import { notFound } from 'next/navigation'
+import { FileTextIcon, HelpCircleIcon, LightbulbIcon } from 'lucide-react'
+import { Badge } from '@/components/ui/badge'
+import {
+  Breadcrumb,
+  BreadcrumbItem,
+  BreadcrumbList,
+  BreadcrumbPage,
+  BreadcrumbSeparator,
+} from '@/components/ui/breadcrumb'
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
+import { Empty, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from '@/components/ui/empty'
+import { Separator } from '@/components/ui/separator'
+import { QuizSetDetailActions } from '@/features/folders/components/quiz-set-detail-actions'
+import { getQuizSetDetail, getSidebarFolderTree } from '@/features/folders/queries'
+
+export const dynamic = 'force-dynamic'
+
+const dateTimeFormatter = new Intl.DateTimeFormat('vi-VN', {
+  dateStyle: 'medium',
+  timeStyle: 'short',
+})
+
+export default async function QuizSetDetailPage({ params }: { params: Promise<{ id: string }> }) {
+  const { id } = await params
+  const [detail, sidebarData] = await Promise.all([getQuizSetDetail(id), getSidebarFolderTree()])
+
+  if (!detail) {
+    notFound()
+  }
+
+  return (
+    <div className="flex flex-col gap-6">
+      <div className="flex flex-col gap-3">
+        <Breadcrumb>
+          <BreadcrumbList>
+            <BreadcrumbItem>
+              <Link href="/" className="hover:text-foreground transition-colors">
+                Kho đề
+              </Link>
+            </BreadcrumbItem>
+            {detail.ancestors.map((item) => (
+              <React.Fragment key={item.id}>
+                <BreadcrumbSeparator />
+                <BreadcrumbItem>
+                  <Link
+                    href={`/folders/${item.id}`}
+                    className="hover:text-foreground transition-colors"
+                  >
+                    {item.name}
+                  </Link>
+                </BreadcrumbItem>
+              </React.Fragment>
+            ))}
+            <BreadcrumbSeparator />
+            <BreadcrumbItem>
+              <BreadcrumbPage>{detail.quizSet.title}</BreadcrumbPage>
+            </BreadcrumbItem>
+          </BreadcrumbList>
+        </Breadcrumb>
+
+        <div className="flex flex-wrap items-start justify-between gap-4">
+          <div className="flex min-w-0 flex-col gap-2">
+            <div className="flex flex-wrap items-center gap-2">
+              <FileTextIcon className="text-muted-foreground size-6 shrink-0" aria-hidden="true" />
+              <h1 className="text-2xl font-semibold tracking-tight lg:text-3xl">
+                {detail.quizSet.title}
+              </h1>
+            </div>
+            {detail.quizSet.description ? (
+              <p className="text-muted-foreground max-w-2xl text-sm">
+                {detail.quizSet.description}
+              </p>
+            ) : null}
+            <div className="text-muted-foreground flex flex-wrap items-center gap-2 text-xs">
+              <Badge variant="secondary">{detail.quizSet.questionCount} câu hỏi</Badge>
+              <span>·</span>
+              <span>
+                Cập nhật lần cuối: {dateTimeFormatter.format(new Date(detail.quizSet.updatedAt))}
+              </span>
+            </div>
+          </div>
+
+          <QuizSetDetailActions
+            quizSet={{
+              id: detail.quizSet.id,
+              title: detail.quizSet.title,
+              folderId: detail.quizSet.folderId,
+              questionCount: detail.quizSet.questionCount,
+            }}
+            tree={sidebarData.tree}
+          />
+        </div>
+      </div>
+
+      <Separator />
+
+      <section aria-label="Danh sách câu hỏi" className="flex flex-col gap-3">
+        <div className="flex items-center justify-between gap-2">
+          <h2 className="text-base font-semibold tracking-tight">Tổng quan câu hỏi</h2>
+          <Badge variant="outline">{detail.questions.length} câu</Badge>
+        </div>
+
+        {detail.questions.length === 0 ? (
+          <Empty className="border-border bg-card/50 border border-dashed p-10">
+            <EmptyHeader>
+              <EmptyMedia variant="icon">
+                <HelpCircleIcon />
+              </EmptyMedia>
+              <EmptyTitle>Bộ đề chưa có câu hỏi</EmptyTitle>
+              <EmptyDescription>
+                Bộ đề này hiện chưa có câu hỏi nào. Tính năng Import JSON (M3) và Chỉnh sửa câu hỏi
+                (M6) sẽ giúp bạn thêm nội dung nhanh chóng.
+              </EmptyDescription>
+            </EmptyHeader>
+          </Empty>
+        ) : (
+          <div className="flex flex-col gap-3">
+            {detail.questions.map((question, index) => (
+              <Card key={question.id}>
+                <CardHeader className="pb-2">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <CardTitle className="text-sm font-medium">Câu {index + 1}</CardTitle>
+                    <div className="flex items-center gap-1.5">
+                      <Badge variant="outline">{question.optionCount} phương án</Badge>
+                      {question.hasHint ? (
+                        <Badge variant="secondary" className="gap-1">
+                          <LightbulbIcon className="size-3" aria-hidden="true" />
+                          Có gợi ý
+                        </Badge>
+                      ) : null}
+                    </div>
+                  </div>
+                  <CardDescription className="text-foreground/90 line-clamp-3">
+                    {question.content}
+                  </CardDescription>
+                </CardHeader>
+                <CardContent className="text-muted-foreground pt-0 text-xs">
+                  Loại: <span className="font-mono">{question.type}</span>
+                </CardContent>
+              </Card>
+            ))}
+          </div>
+        )}
+      </section>
+    </div>
+  )
+}

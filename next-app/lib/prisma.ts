@@ -5,14 +5,14 @@ import contractJson from '@/prisma/contract.json' with { type: 'json' }
 
 export const contract = contractFromJson<Contract>(contractJson)
 
-type PrismaDb = ReturnType<typeof createDbClient>
-
-function createDbClient() {
+export function createDbClient(url: string | undefined = process.env['DATABASE_URL']) {
   return postgres({
     contract,
-    url: process.env['DATABASE_URL'],
+    url,
   })
 }
+
+export type PrismaDb = ReturnType<typeof createDbClient>
 
 const globalForPrisma = globalThis as unknown as {
   geminiQuizDb?: PrismaDb
@@ -24,9 +24,7 @@ if (process.env.NODE_ENV !== 'production') {
   globalForPrisma.geminiQuizDb = db
 }
 
-export type DatabaseHealthResult =
-  | { ok: true; latencyMs: number }
-  | { ok: false; error: string }
+export type DatabaseHealthResult = { ok: true; latencyMs: number } | { ok: false; error: string }
 
 export async function checkDatabaseHealth(): Promise<DatabaseHealthResult> {
   const startedAt = Date.now()
@@ -37,7 +35,10 @@ export async function checkDatabaseHealth(): Promise<DatabaseHealthResult> {
       rows.push(row)
     }
     if (rows[0]?.ok !== 1) {
-      return { ok: false, error: 'Truy vấn kiểm tra kết nối PostgreSQL không trả về kết quả hợp lệ.' }
+      return {
+        ok: false,
+        error: 'Truy vấn kiểm tra kết nối PostgreSQL không trả về kết quả hợp lệ.',
+      }
     }
     return { ok: true, latencyMs: Date.now() - startedAt }
   } catch (error) {

@@ -4,7 +4,10 @@ import { AppShell } from '@/components/app-shell'
 import { ThemeProvider } from '@/components/theme-provider'
 import { Toaster } from '@/components/ui/toast'
 import { TooltipProvider } from '@/components/ui/tooltip'
+import { getSidebarFolderTree } from '@/features/folders/queries'
 import './globals.css'
+
+export const dynamic = 'force-dynamic'
 
 const notoSans = Noto_Sans({
   subsets: ['latin', 'vietnamese'],
@@ -32,11 +35,13 @@ export const metadata: Metadata = {
     'Ứng dụng luyện tập trắc nghiệm cá nhân chạy local với cây thư mục đa cấp, Tag và quy trình Import/Export JSON từ AI.',
 }
 
-export default function RootLayout({
+export default async function RootLayout({
   children,
 }: Readonly<{
   children: React.ReactNode
 }>) {
+  const sidebarData = await getSidebarFolderTree()
+
   return (
     <html
       lang="vi"
@@ -52,7 +57,7 @@ export default function RootLayout({
         >
           <TooltipProvider>
             <Toaster>
-              <AppShell>{children}</AppShell>
+              <AppShell sidebarData={sidebarData}>{children}</AppShell>
             </Toaster>
           </TooltipProvider>
         </ThemeProvider>

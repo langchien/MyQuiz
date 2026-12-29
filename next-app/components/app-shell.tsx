@@ -13,38 +13,45 @@ import {
   SheetTitle,
   SheetTrigger,
 } from '@/components/ui/sheet'
+import type { SidebarFolderData } from '@/features/folders/schemas'
 
-export function AppShell({ children }: { children: React.ReactNode }) {
+export function AppShell({
+  sidebarData,
+  children,
+}: {
+  sidebarData: SidebarFolderData
+  children: React.ReactNode
+}) {
+  const [mobileOpen, setMobileOpen] = React.useState(false)
+
   return (
-    <div className="flex min-h-screen bg-background text-foreground">
-      <aside className="hidden w-65 shrink-0 border-r border-sidebar-border lg:block">
+    <div className="bg-background text-foreground flex min-h-screen">
+      <aside className="border-sidebar-border hidden w-65 shrink-0 border-r lg:block">
         <div className="sticky top-0 h-screen">
-          <AppSidebar />
+          <AppSidebar data={sidebarData} />
         </div>
       </aside>
 
       <div className="flex min-w-0 flex-1 flex-col">
-        <header className="sticky top-0 z-20 flex h-14 items-center justify-between border-b border-border bg-background/95 px-4 backdrop-blur-xs lg:px-6">
+        <header className="border-border bg-background/95 sticky top-0 z-20 flex h-14 items-center justify-between border-b px-4 backdrop-blur-xs lg:px-6">
           <div className="flex items-center gap-2">
             <div className="lg:hidden">
-              <Sheet>
+              <Sheet open={mobileOpen} onOpenChange={setMobileOpen}>
                 <SheetTrigger
-                  render={
-                    <Button variant="ghost" size="icon" aria-label="Mở thanh điều hướng" />
-                  }
+                  render={<Button variant="ghost" size="icon" aria-label="Mở thanh điều hướng" />}
                 >
                   <MenuIcon />
                 </SheetTrigger>
-                <SheetContent side="left" className="w-70 p-0">
+                <SheetContent side="left" className="w-72 p-0">
                   <SheetHeader className="sr-only">
                     <SheetTitle>Điều hướng GeminiQuiz</SheetTitle>
                     <SheetDescription>Danh sách Thư mục và Tag</SheetDescription>
                   </SheetHeader>
-                  <AppSidebar />
+                  <AppSidebar data={sidebarData} onNavigate={() => setMobileOpen(false)} />
                 </SheetContent>
               </Sheet>
             </div>
-            <span className="text-sm font-medium text-muted-foreground">
+            <span className="text-muted-foreground text-sm font-medium">
               Không gian tự học cá nhân
             </span>
           </div>

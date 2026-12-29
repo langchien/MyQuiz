@@ -1,56 +1,45 @@
-import { FolderTreeIcon, SparklesIcon, TagIcon } from 'lucide-react'
-import { Badge } from '@/components/ui/badge'
-import {
-  Empty,
-  EmptyDescription,
-  EmptyHeader,
-  EmptyMedia,
-  EmptyTitle,
-} from '@/components/ui/empty'
-import { Separator } from '@/components/ui/separator'
+'use client'
 
-export function AppSidebar() {
+import Link from 'next/link'
+import { SparklesIcon, TagIcon } from 'lucide-react'
+import { Badge } from '@/components/ui/badge'
+import { Empty, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from '@/components/ui/empty'
+import { Separator } from '@/components/ui/separator'
+import { FolderTreeSidebar } from '@/features/folders/components/folder-tree-sidebar'
+import type { SidebarFolderData } from '@/features/folders/schemas'
+
+export interface AppSidebarProps {
+  data: SidebarFolderData
+  onNavigate?: () => void
+}
+
+export function AppSidebar({ data, onNavigate }: AppSidebarProps) {
   return (
-    <div className="flex h-full flex-col bg-sidebar text-sidebar-foreground">
-      <div className="flex h-14 items-center justify-between border-b border-sidebar-border px-4">
-        <div className="flex items-center gap-2 font-semibold tracking-tight">
-          <SparklesIcon className="size-4 text-primary" aria-hidden="true" />
+    <div className="bg-sidebar text-sidebar-foreground flex h-full flex-col">
+      <div className="border-sidebar-border flex h-14 items-center justify-between border-b px-4">
+        <Link
+          href="/"
+          onClick={onNavigate}
+          className="focus-visible:ring-sidebar-ring flex items-center gap-2 rounded-lg font-semibold tracking-tight outline-none focus-visible:ring-2"
+        >
+          <SparklesIcon className="text-primary size-4" aria-hidden="true" />
           <span>GeminiQuiz</span>
-        </div>
-        <Badge variant="secondary">M0</Badge>
+        </Link>
       </div>
 
-      <div className="flex flex-1 flex-col gap-5 overflow-y-auto p-4">
-        <section aria-label="Cây thư mục" className="flex flex-col gap-2">
-          <div className="flex items-center justify-between">
-            <span className="text-xs font-medium tracking-wide text-muted-foreground uppercase">
-              Thư mục
-            </span>
-            <Badge variant="outline">M2</Badge>
-          </div>
-          <Empty className="border border-dashed border-sidebar-border bg-background/50 p-4">
-            <EmptyHeader>
-              <EmptyMedia variant="icon">
-                <FolderTreeIcon />
-              </EmptyMedia>
-              <EmptyTitle className="text-sm">Chưa có thư mục</EmptyTitle>
-              <EmptyDescription className="text-xs">
-                Cây thư mục đa cấp sẽ được triển khai ở M2.
-              </EmptyDescription>
-            </EmptyHeader>
-          </Empty>
-        </section>
+      <div className="flex flex-1 flex-col gap-5 overflow-y-auto p-3.5">
+        <FolderTreeSidebar data={data} onNavigate={onNavigate} />
 
         <Separator />
 
         <section aria-label="Danh sách Tag" className="flex flex-col gap-2">
           <div className="flex items-center justify-between">
-            <span className="text-xs font-medium tracking-wide text-muted-foreground uppercase">
+            <span className="text-muted-foreground text-xs font-medium tracking-wide uppercase">
               Thẻ (Tag)
             </span>
             <Badge variant="outline">M7</Badge>
           </div>
-          <Empty className="border border-dashed border-sidebar-border bg-background/50 p-4">
+          <Empty className="border-sidebar-border bg-background/50 border border-dashed p-4">
             <EmptyHeader>
               <EmptyMedia variant="icon">
                 <TagIcon />
