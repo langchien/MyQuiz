@@ -1,0 +1,62 @@
+import type { Metadata } from 'next'
+import { Geist_Mono, Noto_Sans, Noto_Sans_JP } from 'next/font/google'
+import { AppShell } from '@/components/app-shell'
+import { ThemeProvider } from '@/components/theme-provider'
+import { Toaster } from '@/components/ui/toast'
+import { TooltipProvider } from '@/components/ui/tooltip'
+import './globals.css'
+
+const notoSans = Noto_Sans({
+  subsets: ['latin', 'vietnamese'],
+  weight: ['400', '500', '600', '700'],
+  variable: '--font-noto-sans',
+  display: 'swap',
+})
+
+const notoSansJp = Noto_Sans_JP({
+  subsets: ['latin'],
+  weight: ['400', '500', '700'],
+  variable: '--font-noto-sans-jp',
+  display: 'swap',
+})
+
+const geistMono = Geist_Mono({
+  subsets: ['latin'],
+  variable: '--font-geist-mono',
+  display: 'swap',
+})
+
+export const metadata: Metadata = {
+  title: 'GeminiQuiz — Trắc nghiệm Tự học Cá nhân',
+  description:
+    'Ứng dụng luyện tập trắc nghiệm cá nhân chạy local với cây thư mục đa cấp, Tag và quy trình Import/Export JSON từ AI.',
+}
+
+export default function RootLayout({
+  children,
+}: Readonly<{
+  children: React.ReactNode
+}>) {
+  return (
+    <html
+      lang="vi"
+      suppressHydrationWarning
+      className={`${notoSans.variable} ${notoSansJp.variable} ${geistMono.variable}`}
+    >
+      <body className="font-sans antialiased">
+        <ThemeProvider
+          attribute="class"
+          defaultTheme="system"
+          enableSystem
+          disableTransitionOnChange
+        >
+          <TooltipProvider>
+            <Toaster>
+              <AppShell>{children}</AppShell>
+            </Toaster>
+          </TooltipProvider>
+        </ThemeProvider>
+      </body>
+    </html>
+  )
+}

@@ -31,30 +31,31 @@ và docs/human-checklist.md xem có thiếu sót, mock thừa hoặc vi phạm n
 
 ## Bảng Tổng quan Tiến độ
 
-| Giai đoạn | Mã | Tên Milestone | Trạng thái |
-| :--- | :---: | :--- | :---: |
-| **GĐ 0: Nền tảng** | `M0` | Khởi tạo `next-app/`, Docker, Prisma 8 & Cổng kiểm tra (R1–R10) | `[ ]` Chưa bắt đầu |
-| **GĐ 1: MVP** | `M1` | Database Contract (MVP), chuẩn JSON Import & Prompt mẫu | `[ ]` Chưa bắt đầu |
-| | `M2` | Quản lý Cây thư mục đa cấp | `[ ]` Chưa bắt đầu |
-| | `M3` | Import JSON (dán/tải file), Copy Prompt mẫu & Preview kiểm lỗi | `[ ]` Chưa bắt đầu |
-| | `M4` | Trải nghiệm làm bài trắc nghiệm chuẩn Gemini | `[ ]` Chưa bắt đầu |
-| | `M5` | Màn hình Tổng kết, làm lại nhanh, lưu lịch sử & Chốt MVP | `[ ]` Chưa bắt đầu |
-| **GĐ 2: Dùng hằng ngày** | `M6` | Chỉnh sửa trực tiếp câu hỏi/đáp án/giải thích | `[ ]` Chưa bắt đầu |
-| | `M7` | Hệ thống Tag & Sidebar 2 phân khu song song | `[ ]` Chưa bắt đầu |
-| | `M8` | Tìm kiếm nhanh (`cmdk`) & Làm bài tổng hợp | `[ ]` Chưa bắt đầu |
-| | `M9` | Export JSON 3 cấp độ & Sao lưu / Khôi phục | `[ ]` Chưa bắt đầu |
-| **GĐ 3: Thông minh & Ảnh** | `M10` | Kho câu sai & Luồng ôn tập tập trung | `[ ]` Chưa bắt đầu |
-| | `M11` | Đính kèm & hiển thị hình ảnh minh họa | `[ ]` Chưa bắt đầu |
-| | `M12` | Thống kê học tập cơ bản từ dữ liệu lịch sử | `[ ]` Chưa bắt đầu |
-| **GĐ 4: Mở rộng** | `M13` | Mở rộng dạng bài (Nhiều đáp án, Điền từ, Đúng/Sai) | `[ ]` Chưa bắt đầu |
-| | `M14` | Phân khu Flashcard độc lập & Nghiệm thu toàn hệ thống | `[ ]` Chưa bắt đầu |
+| Giai đoạn                  |  Mã   | Tên Milestone                                                   | Trạng thái |
+| :------------------------- | :---: | :-------------------------------------------------------------- | :--------: |
+| **GĐ 0: Nền tảng**         | `M0`  | Khởi tạo `next-app/`, Docker, Prisma 8 & Cổng kiểm tra (R1–R10) |   `[x]`    |
+| **GĐ 1: MVP**              | `M1`  | Database Contract (MVP), chuẩn JSON Import & Prompt mẫu         |   `[ ]`    |
+|                            | `M2`  | Quản lý Cây thư mục đa cấp                                      |   `[ ]`    |
+|                            | `M3`  | Import JSON (dán/tải file), Copy Prompt mẫu & Preview kiểm lỗi  |   `[ ]`    |
+|                            | `M4`  | Trải nghiệm làm bài trắc nghiệm chuẩn Gemini                    |   `[ ]`    |
+|                            | `M5`  | Màn hình Tổng kết, làm lại nhanh, lưu lịch sử & Chốt MVP        |   `[ ]`    |
+| **GĐ 2: Dùng hằng ngày**   | `M6`  | Chỉnh sửa trực tiếp câu hỏi/đáp án/giải thích                   |   `[ ]`    |
+|                            | `M7`  | Hệ thống Tag & Sidebar 2 phân khu song song                     |   `[ ]`    |
+|                            | `M8`  | Tìm kiếm nhanh (`cmdk`) & Làm bài tổng hợp                      |   `[ ]`    |
+|                            | `M9`  | Export JSON 3 cấp độ & Sao lưu / Khôi phục                      |   `[ ]`    |
+| **GĐ 3: Thông minh & Ảnh** | `M10` | Kho câu sai & Luồng ôn tập tập trung                            |   `[ ]`    |
+|                            | `M11` | Đính kèm & hiển thị hình ảnh minh họa                           |   `[ ]`    |
+|                            | `M12` | Thống kê học tập cơ bản từ dữ liệu lịch sử                      |   `[ ]`    |
+| **GĐ 4: Mở rộng**          | `M13` | Mở rộng dạng bài (Nhiều đáp án, Điền từ, Đúng/Sai)              |   `[ ]`    |
+|                            | `M14` | Phân khu Flashcard độc lập & Nghiệm thu toàn hệ thống           |   `[ ]`    |
 
 ---
 
 ## Giai đoạn 0: Khởi tạo Nền tảng & Hạ tầng
 
 ### `M0` — Khởi tạo Dự án `next-app/`, Docker, Prisma 8 & Cổng Kiểm tra
-> *Mục tiêu: Máy local bật được DB riêng cho GeminiQuiz, đồng bộ skill `prisma-8`, chạy được khung web cơ bản và lệnh kiểm tra chất lượng (R1–R10) pass 100%.*
+
+> _Mục tiêu: Máy local bật được DB riêng cho GeminiQuiz, đồng bộ skill `prisma-8`, chạy được khung web cơ bản và lệnh kiểm tra chất lượng (R1–R10) pass 100%._
 
 - **Chuẩn bị của bạn:**
   - [ ] Đã bật Docker Desktop trên máy local.
@@ -74,7 +75,8 @@ và docs/human-checklist.md xem có thiếu sót, mock thừa hoặc vi phạm n
 ## Giai đoạn 1: Xương sống & Làm bài Cốt lõi (MVP)
 
 ### `M1` — Database Contract (MVP), Chuẩn JSON Import & Prompt mẫu
-> *Mục tiêu: Chốt cấu trúc DB bền vững, cấu trúc JSON gọn gàng và Prompt mẫu mà Gemini sinh ra đúng ngay từ lần đầu.*
+
+> _Mục tiêu: Chốt cấu trúc DB bền vững, cấu trúc JSON gọn gàng và Prompt mẫu mà Gemini sinh ra đúng ngay từ lần đầu._
 
 - **Quyết định & thử nghiệm thực tế của bạn:**
   - [ ] Đã xem và đồng ý với đề xuất Schema DB (có sẵn `type`, `imageUrl`, `id` cố định, tách riêng Đề gốc và Lịch sử).
@@ -87,7 +89,8 @@ và docs/human-checklist.md xem có thiếu sót, mock thừa hoặc vi phạm n
   - [ ] **ĐÃ DUYỆT `M1`** — Sẵn sàng chuyển sang `M2`.
 
 ### `M2` — Quản lý Cây Thư mục Đa cấp
-> *Mục tiêu: Tạo và sắp xếp cây thư mục đa cấp trên Sidebar giống máy tính, gọn mắt, dễ thao tác.*
+
+> _Mục tiêu: Tạo và sắp xếp cây thư mục đa cấp trên Sidebar giống máy tính, gọn mắt, dễ thao tác._
 
 - **Quyết định của bạn (khi AI hỏi):**
   - [ ] Đã chốt hành vi khi xóa thư mục đang chứa thư mục con hoặc bộ đề (chặn xóa hay xóa kèm xác nhận mạnh).
@@ -102,11 +105,12 @@ và docs/human-checklist.md xem có thiếu sót, mock thừa hoặc vi phạm n
   - [ ] **ĐÃ DUYỆT `M2`** — Sẵn sàng chuyển sang `M3`.
 
 ### `M3` — Import JSON, Copy Prompt mẫu & Màn hình Preview Kiểm lỗi
-> *Mục tiêu: Đưa đề từ Gemini vào app trơn tru qua cả dán mã lẫn file `.json`, phát hiện lỗi rõ ràng trước khi lưu.*
+
+> _Mục tiêu: Đưa đề từ Gemini vào app trơn tru qua cả dán mã lẫn file `.json`, phát hiện lỗi rõ ràng trước khi lưu._
 
 - **Tự kiểm tra thực tế:**
   - [ ] Nút **"Copy Prompt mẫu"** nằm ngay trong màn hình Import; bấm vào copy được nội dung chuẩn kèm thông báo toast rõ ràng.
-  - [ ] Thử **dán trực tiếp JSON từ Gemini** (kể cả khi còn dính ```` ```json ````) -> hệ thống đọc được và mở màn hình Preview.
+  - [ ] Thử **dán trực tiếp JSON từ Gemini** (kể cả khi còn dính ` ```json `) -> hệ thống đọc được và mở màn hình Preview.
   - [ ] Thử **tải file `.json` từ máy tính** -> mở màn hình Preview bình thường.
   - [ ] Thử cố tình làm thiếu đáp án đúng (trường bắt buộc) -> Preview chỉ rõ câu số mấy bị lỗi gì và **chặn không cho lưu**.
   - [ ] Thử bỏ trống gợi ý hoặc giải thích (trường tùy chọn) -> Preview hiện cảnh báo nhẹ nhưng **vẫn cho lưu**.
@@ -117,7 +121,8 @@ và docs/human-checklist.md xem có thiếu sót, mock thừa hoặc vi phạm n
   - [ ] **ĐÃ DUYỆT `M3`** — Sẵn sàng chuyển sang `M4`.
 
 ### `M4` — Trải nghiệm Làm bài Trắc nghiệm chuẩn Gemini
-> *Mục tiêu: Cảm giác làm bài tập trung, phản hồi ngay lập tức, khóa câu khi sai, có gợi ý và giải thích chi tiết.*
+
+> _Mục tiêu: Cảm giác làm bài tập trung, phản hồi ngay lập tức, khóa câu khi sai, có gợi ý và giải thích chi tiết._
 
 - **Tự kiểm tra thực tế:**
   - [ ] Giao diện tập trung từng câu một kèm thanh tiến độ ở phía trên.
@@ -133,10 +138,11 @@ và docs/human-checklist.md xem có thiếu sót, mock thừa hoặc vi phạm n
   - [ ] **ĐÃ DUYỆT `M4`** — Sẵn sàng chuyển sang `M5`.
 
 ### `M5` — Màn hình Tổng kết, Làm lại nhanh, Lưu lịch sử & Chốt MVP
-> *Mục tiêu: Khép kín trọn vẹn MVP; bạn có thể bắt đầu dùng app tự học hằng ngày ngay sau mốc này.*
+
+> _Mục tiêu: Khép kín trọn vẹn MVP; bạn có thể bắt đầu dùng app tự học hằng ngày ngay sau mốc này._
 
 - **Tự kiểm tra thực tế:**
-  - [ ] Hoàn thành bài -> màn hình Tổng kết hiển thị rõ điểm số, tỷ lệ % và tách bạch 3 nhóm: *Đúng hoàn toàn*, *Đúng có dùng gợi ý*, *Làm sai*.
+  - [ ] Hoàn thành bài -> màn hình Tổng kết hiển thị rõ điểm số, tỷ lệ % và tách bạch 3 nhóm: _Đúng hoàn toàn_, _Đúng có dùng gợi ý_, _Làm sai_.
   - [ ] Kiểm tra đủ 3 nút hành động nhanh: **Chỉ làm lại câu sai**, **Làm lại câu sai + câu đã xem gợi ý**, **Làm lại toàn bộ** (tự ẩn/khóa nếu không có câu tương ứng).
   - [ ] Bấm làm lại câu sai -> chỉ ra đúng những câu vừa sai và vị trí đáp án được đảo mới.
   - [ ] Thoát ngang giữa chừng khi chưa làm xong -> không lưu rác vào lịch sử; làm xong bài -> lịch sử được lưu ngầm thành công trong DB.
@@ -150,7 +156,8 @@ và docs/human-checklist.md xem có thiếu sót, mock thừa hoặc vi phạm n
 ## Giai đoạn 2: Sửa bài, Tag, Tìm kiếm, Làm bài Tổng hợp & Export
 
 ### `M6` — Chỉnh sửa Trực tiếp Câu hỏi, Đáp án & Giải thích
-> *Mục tiêu: Phát hiện sai chính tả hoặc thiếu ý là sửa được ngay tại chỗ, kể cả khi đang làm bài.*
+
+> _Mục tiêu: Phát hiện sai chính tả hoặc thiếu ý là sửa được ngay tại chỗ, kể cả khi đang làm bài._
 
 - **Tự kiểm tra thực tế:**
   - [ ] Vào màn hình sửa bộ đề: sửa được nội dung câu hỏi, phương án, đáp án đúng, giải thích, gợi ý; thêm mới và xóa câu lẻ mượt mà.
@@ -162,7 +169,8 @@ và docs/human-checklist.md xem có thiếu sót, mock thừa hoặc vi phạm n
   - [ ] **ĐÃ DUYỆT `M6`** — Sẵn sàng chuyển sang `M7`.
 
 ### `M7` — Hệ thống Tag & Sidebar 2 Phân khu Song song
-> *Mục tiêu: Phân loại chéo bộ đề bằng nhiều Tag và lọc nhanh ngay trên Sidebar.*
+
+> _Mục tiêu: Phân loại chéo bộ đề bằng nhiều Tag và lọc nhanh ngay trên Sidebar._
 
 - **Tự kiểm tra thực tế:**
   - [ ] Tạo, đổi tên, xóa được Tag (xóa Tag không xóa mất bộ đề).
@@ -174,7 +182,8 @@ và docs/human-checklist.md xem có thiếu sót, mock thừa hoặc vi phạm n
   - [ ] **ĐÃ DUYỆT `M7`** — Sẵn sàng chuyển sang `M8`.
 
 ### `M8` — Tìm kiếm Nhanh (`cmdk`) & Làm bài Tổng hợp
-> *Mục tiêu: Tìm nhanh bộ đề/Tag trong tích tắc và tạo phiên ôn tổng hợp nhiều bộ đề theo ý muốn.*
+
+> _Mục tiêu: Tìm nhanh bộ đề/Tag trong tích tắc và tạo phiên ôn tổng hợp nhiều bộ đề theo ý muốn._
 
 - **Tự kiểm tra thực tế:**
   - [ ] Bấm ô tìm kiếm (hoặc `Ctrl+K`) gõ tên bộ đề tiếng Việt/tiếng Nhật hoặc tên Tag -> gợi ý ra ngay và nhảy thẳng tới đích.
@@ -189,7 +198,8 @@ và docs/human-checklist.md xem có thiếu sót, mock thừa hoặc vi phạm n
   - [ ] **ĐÃ DUYỆT `M8`** — Sẵn sàng chuyển sang `M9`.
 
 ### `M9` — Export JSON 3 Cấp độ & Sao lưu / Khôi phục
-> *Mục tiêu: Xuất đề chia sẻ, xuất nguyên nhánh thư mục và sao lưu định kỳ toàn bộ dữ liệu an toàn.*
+
+> _Mục tiêu: Xuất đề chia sẻ, xuất nguyên nhánh thư mục và sao lưu định kỳ toàn bộ dữ liệu an toàn._
 
 - **Tự kiểm tra thực tế:**
   - [ ] **Cấp 1 (1 bộ đề lẻ):** Xuất ra file `.json` đề trắng -> đem Import lại vào một thư mục khác bằng màn hình Import (`M3`) thành công không lỗi.
@@ -205,10 +215,11 @@ và docs/human-checklist.md xem có thiếu sót, mock thừa hoặc vi phạm n
 ## Giai đoạn 3: Ôn tập Thông minh, Hình ảnh & Thống kê
 
 ### `M10` — Kho Câu sai & Ôn tập Tập trung
-> *Mục tiêu: Mọi câu làm sai tự động tụ về một nơi để lọc, ôn tập trung và gỡ bỏ khi đã thuộc.*
+
+> _Mục tiêu: Mọi câu làm sai tự động tụ về một nơi để lọc, ôn tập trung và gỡ bỏ khi đã thuộc._
 
 - **Quyết định của bạn (khi AI hỏi):**
-  - [ ] Đã chốt quy tắc tự gỡ câu khỏi kho (ví dụ: chỉ tự gỡ khi làm đúng *không xem gợi ý*).
+  - [ ] Đã chốt quy tắc tự gỡ câu khỏi kho (ví dụ: chỉ tự gỡ khi làm đúng _không xem gợi ý_).
 - **Tự kiểm tra thực tế:**
   - [ ] Làm sai vài câu từ nhiều bộ đề khác nhau -> mở **Kho câu sai** thấy tất cả câu sai đã xuất hiện đầy đủ.
   - [ ] Lọc danh sách câu sai theo Thư mục / Tag, sắp xếp và phân trang mượt mà.
@@ -220,7 +231,8 @@ và docs/human-checklist.md xem có thiếu sót, mock thừa hoặc vi phạm n
   - [ ] **ĐÃ DUYỆT `M10`** — Sẵn sàng chuyển sang `M11`.
 
 ### `M11` — Hình ảnh Minh họa trong Câu hỏi & Giải thích
-> *Mục tiêu: Hỗ trợ ảnh sơ đồ CNTT, ảnh minh họa Kanji/ngữ cảnh rõ nét và tiện thao tác.*
+
+> _Mục tiêu: Hỗ trợ ảnh sơ đồ CNTT, ảnh minh họa Kanji/ngữ cảnh rõ nét và tiện thao tác._
 
 - **Tự kiểm tra thực tế:**
   - [ ] Đính kèm được ảnh (tải file hoặc dán `Ctrl+V`) vào cả phần câu hỏi và phần giải thích khi chỉnh sửa.
@@ -233,7 +245,8 @@ và docs/human-checklist.md xem có thiếu sót, mock thừa hoặc vi phạm n
   - [ ] **ĐÃ DUYỆT `M11`** — Sẵn sàng chuyển sang `M12`.
 
 ### `M12` — Thống kê Học tập Cơ bản
-> *Mục tiêu: Nhìn nhanh tình hình học tập và điểm yếu từ dữ liệu lịch sử đã tích lũy.*
+
+> _Mục tiêu: Nhìn nhanh tình hình học tập và điểm yếu từ dữ liệu lịch sử đã tích lũy._
 
 - **Tự kiểm tra thực tế:**
   - [ ] Trang Thống kê hiển thị các con số khớp với số bài bạn vừa làm (số phiên, tỷ lệ đúng hoàn toàn / dùng gợi ý / sai).
@@ -249,7 +262,8 @@ và docs/human-checklist.md xem có thiếu sót, mock thừa hoặc vi phạm n
 ## Giai đoạn 4: Mở rộng Dạng bài & Flashcard
 
 ### `M13` — Mở rộng Dạng Câu hỏi (Nhiều đáp án, Điền từ, Đúng/Sai)
-> *Mục tiêu: Luyện được đủ 4 dạng bài tập mà toàn bộ kho đề cũ từ GĐ 1–3 vẫn chạy không chút trục trặc.*
+
+> _Mục tiêu: Luyện được đủ 4 dạng bài tập mà toàn bộ kho đề cũ từ GĐ 1–3 vẫn chạy không chút trục trặc._
 
 - **Tự kiểm tra thực tế:**
   - [ ] Copy Prompt mẫu phiên bản mới sang Gemini -> tạo bộ đề trộn lẫn cả 4 dạng bài -> dán vào màn hình Preview nhận diện đúng từng loại câu hỏi.
@@ -264,7 +278,8 @@ và docs/human-checklist.md xem có thiếu sót, mock thừa hoặc vi phạm n
   - [ ] **ĐÃ DUYỆT `M13`** — Sẵn sàng chuyển sang `M14`.
 
 ### `M14` — Phân khu Flashcard Độc lập & Nghiệm thu Toàn hệ thống
-> *Mục tiêu: Có khu vực lật thẻ Flashcard tách biệt hoàn toàn và đóng gói sản phẩm chạy ổn định lâu dài.*
+
+> _Mục tiêu: Có khu vực lật thẻ Flashcard tách biệt hoàn toàn và đóng gói sản phẩm chạy ổn định lâu dài._
 
 - **Quyết định của bạn (khi AI hỏi):**
   - [ ] Đã chốt cơ chế ôn thẻ Flashcard (ôn lặp trong phiên đơn giản hay kèm lịch ôn theo ngày).
@@ -282,7 +297,7 @@ và docs/human-checklist.md xem có thiếu sót, mock thừa hoặc vi phạm n
 
 ## Nhật ký Quyết định & Ghi chú Cần sửa
 
-| Ngày | Milestone | Nội dung quyết định đã chốt / Lỗi cần AI chỉnh lại | Trạng thái |
-| :--- | :---: | :--- | :---: |
-| 2026-12-30 | Chung | Chốt stack PostgreSQL (Docker `15433`) + **Prisma ORM 8** + Next.js 16 (`next-app/`) + Base UI `toast` + Markdown + Font Việt/Nhật/Mono + Rule cứng `AGENTS.md` & `check-rules.mjs` (R1–R6, R8–R10 `ERROR`; R7 `WARNING`) | Đã chốt |
-| | | | |
+| Ngày       | Milestone | Nội dung quyết định đã chốt / Lỗi cần AI chỉnh lại                                                                                                                                                                        | Trạng thái |
+| :--------- | :-------: | :------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | :--------: |
+| 2026-12-30 |   Chung   | Chốt stack PostgreSQL (Docker `15433`) + **Prisma ORM 8** + Next.js 16 (`next-app/`) + Base UI `toast` + Markdown + Font Việt/Nhật/Mono + Rule cứng `AGENTS.md` & `check-rules.mjs` (R1–R6, R8–R10 `ERROR`; R7 `WARNING`) |  Đã chốt   |
+|            |           |                                                                                                                                                                                                                           |            |

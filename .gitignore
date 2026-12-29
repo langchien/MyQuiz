@@ -1,3 +1,35 @@
 .agents/
+next-app/.agents/
+next-app/.claude/
+next-app/.cursor/
+next-app/.devin/
 __pycache__/
 *.py[cod]
+
+# Environment files
+.env
+.env.local
+.env.*.local
+!.env.example
+
+# Node & Next.js
+node_modules/
+next-app/node_modules/
+next-app/.next/
+next-app/out/
+next-app/build/
+next-app/next-env.d.ts
+*.tsbuildinfo
+
+# Testing & Playwright
+next-app/playwright-report/
+next-app/test-results/
+next-app/blob-report/
+next-app/playwright/.cache/
+
+# Logs & OS
+*.log
+npm-debug.log*
+pnpm-debug.log*
+.DS_Store
+Thumbs.db

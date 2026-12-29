@@ -1,0 +1,41 @@
+services:
+  db:
+    image: postgres:16-alpine
+    container_name: gemini_quiz_db
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-gemini_quiz}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-gemini_quiz_dev}
+      POSTGRES_DB: ${POSTGRES_DB:-gemini_quiz}
+    ports:
+      - '15433:5432'
+    volumes:
+      - gemini_quiz_pgdata:/var/lib/postgresql/data
+      - ./docker/postgres/init-test-db.sql:/docker-entrypoint-initdb.d/init-test-db.sql:ro
+    healthcheck:
+      test:
+        [
+          'CMD-SHELL',
+          'pg_isready -U ${POSTGRES_USER:-gemini_quiz} -d ${POSTGRES_DB:-gemini_quiz}',
+        ]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  app:
+    build:
+      context: ./next-app
+      dockerfile: Dockerfile
+    container_name: gemini_quiz_app
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      NODE_ENV: production
+      DATABASE_URL: postgresql://${POSTGRES_USER:-gemini_quiz}:${POSTGRES_PASSWORD:-gemini_quiz_dev}@db:5432/${POSTGRES_DB:-gemini_quiz}?schema=public
+    ports:
+      - '13001:3000'
+
+volumes:
+  gemini_quiz_pgdata:
