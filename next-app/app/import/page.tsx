@@ -1,0 +1,110 @@
+import Link from 'next/link'
+import { AlertCircleIcon, ArrowLeftIcon, FileUpIcon } from 'lucide-react'
+import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert'
+import {
+  Breadcrumb,
+  BreadcrumbItem,
+  BreadcrumbList,
+  BreadcrumbPage,
+  BreadcrumbSeparator,
+} from '@/components/ui/breadcrumb'
+import { Button } from '@/components/ui/button'
+import { Separator } from '@/components/ui/separator'
+import { getSidebarFolderTree } from '@/features/folders/queries'
+import { isValidFolderUuid } from '@/features/folders/schemas'
+import { flattenFolderOptions } from '@/features/folders/tree'
+import { ImportWorkspace } from '@/features/import-export/components/import-workspace'
+
+export const dynamic = 'force-dynamic'
+
+export default async function ImportPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ folderId?: string }>
+}) {
+  const [{ folderId }, sidebarData] = await Promise.all([searchParams, getSidebarFolderTree()])
+
+  const requestedFolder =
+    folderId && isValidFolderUuid(folderId)
+      ? (sidebarData.flatFolders.find((folder) => folder.id === folderId) ?? null)
+      : null
+
+  const defaultFolderId =
+    requestedFolder?.id ?? flattenFolderOptions(sidebarData.tree)[0]?.id ?? null
+
+  return (
+    <div className="flex flex-col gap-6">
+      <div className="flex flex-col gap-3">
+        <Breadcrumb>
+          <BreadcrumbList>
+            <BreadcrumbItem>
+              <Link href="/" className="hover:text-foreground transition-colors">
+                Kho đề
+              </Link>
+            </BreadcrumbItem>
+            {requestedFolder ? (
+              <>
+                <BreadcrumbSeparator />
+                <BreadcrumbItem>
+                  <Link
+                    href={`/folders/${requestedFolder.id}`}
+                    className="hover:text-foreground transition-colors"
+                  >
+                    {requestedFolder.name}
+                  </Link>
+                </BreadcrumbItem>
+              </>
+            ) : null}
+            <BreadcrumbSeparator />
+            <BreadcrumbItem>
+              <BreadcrumbPage>Import JSON</BreadcrumbPage>
+            </BreadcrumbItem>
+          </BreadcrumbList>
+        </Breadcrumb>
+
+        <div className="flex flex-wrap items-start justify-between gap-4">
+          <div className="flex flex-col gap-1.5">
+            <div className="flex items-center gap-2.5">
+              <FileUpIcon className="text-muted-foreground size-6 shrink-0" aria-hidden="true" />
+              <h1 className="text-2xl font-semibold tracking-tight lg:text-3xl">
+                Import bộ đề JSON
+              </h1>
+            </div>
+            <p className="text-muted-foreground max-w-2xl text-sm">
+              Lấy nhanh Prompt mẫu gửi Gemini, dán kết quả JSON hoặc tải file{' '}
+              <span className="font-mono">.json</span> và rà soát kiểm lỗi trước khi lưu vào thư
+              mục.
+            </p>
+          </div>
+
+          {requestedFolder ? (
+            <Button
+              variant="outline"
+              size="sm"
+              render={<Link href={`/folders/${requestedFolder.id}`} />}
+              nativeButton={false}
+            >
+              <ArrowLeftIcon data-icon="inline-start" aria-hidden="true" />
+              Quay lại {requestedFolder.name}
+            </Button>
+          ) : null}
+        </div>
+      </div>
+
+      <Separator />
+
+      {!sidebarData.ok ? (
+        <Alert variant="destructive">
+          <AlertCircleIcon />
+          <AlertTitle>Chưa kết nối được PostgreSQL</AlertTitle>
+          <AlertDescription>
+            {sidebarData.error ??
+              'Hãy kiểm tra container PostgreSQL local (cổng 15433) và DATABASE_URL trước khi Import.'}
+          </AlertDescription>
+        </Alert>
+      ) : (
+        <ImportWorkspace sidebarData={sidebarData} initialFolderId={defaultFolderId} />
+      )}
+    </div>
+  )
+}

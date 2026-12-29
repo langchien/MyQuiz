@@ -14,7 +14,7 @@
     "format:check": "prettier --check .",
     "check:rules": "node scripts/check-rules.mjs",
     "test": "tsx --test \"tests/unit/**/*.test.ts\"",
-    "test:integration": "tsx --test \"tests/integration/**/*.integration.ts\"",
+    "test:integration": "tsx --test --test-concurrency=1 \"tests/integration/**/*.integration.ts\"",
     "test:e2e": "playwright test",
     "check": "pnpm check:prisma && pnpm typecheck && pnpm lint && pnpm check:rules && pnpm test",
     "contract:emit": "prisma contract emit"

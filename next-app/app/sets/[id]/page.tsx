@@ -2,6 +2,7 @@ import * as React from 'react'
 import Link from 'next/link'
 import { notFound } from 'next/navigation'
 import { FileTextIcon, HelpCircleIcon, LightbulbIcon } from 'lucide-react'
+import { MarkdownContent } from '@/components/markdown-content'
 import { Badge } from '@/components/ui/badge'
 import {
   Breadcrumb,
@@ -10,7 +11,7 @@ import {
   BreadcrumbPage,
   BreadcrumbSeparator,
 } from '@/components/ui/breadcrumb'
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
+import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Empty, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from '@/components/ui/empty'
 import { Separator } from '@/components/ui/separator'
 import { QuizSetDetailActions } from '@/features/folders/components/quiz-set-detail-actions'
@@ -111,8 +112,8 @@ export default async function QuizSetDetailPage({ params }: { params: Promise<{ 
               </EmptyMedia>
               <EmptyTitle>Bộ đề chưa có câu hỏi</EmptyTitle>
               <EmptyDescription>
-                Bộ đề này hiện chưa có câu hỏi nào. Tính năng Import JSON (M3) và Chỉnh sửa câu hỏi
-                (M6) sẽ giúp bạn thêm nội dung nhanh chóng.
+                Bộ đề này hiện chưa có câu hỏi nào. Bạn có thể Import bộ đề mới từ JSON hoặc bổ sung
+                trực tiếp khi có tính năng Chỉnh sửa (M6).
               </EmptyDescription>
             </EmptyHeader>
           </Empty>
@@ -133,9 +134,11 @@ export default async function QuizSetDetailPage({ params }: { params: Promise<{ 
                       ) : null}
                     </div>
                   </div>
-                  <CardDescription className="text-foreground/90 line-clamp-3">
-                    {question.content}
-                  </CardDescription>
+                  <MarkdownContent
+                    content={question.content}
+                    compact
+                    className="text-foreground/90 pt-1"
+                  />
                 </CardHeader>
                 <CardContent className="text-muted-foreground pt-0 text-xs">
                   Loại: <span className="font-mono">{question.type}</span>

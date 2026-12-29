@@ -66,6 +66,10 @@ export function FolderTreeSidebar({ data, onNavigate }: FolderTreeSidebarProps) 
   const callbacks: FolderTreeNodeCallbacks = React.useMemo(
     () => ({
       onToggleExpand: toggleExpand,
+      onImportToFolder: (folder) => {
+        onNavigate?.()
+        router.push(`/import?folderId=${folder.id}`)
+      },
       onCreateChild: (folder) => {
         setDialogState({
           kind: 'create',
@@ -125,7 +129,7 @@ export function FolderTreeSidebar({ data, onNavigate }: FolderTreeSidebarProps) 
       },
       onNavigate,
     }),
-    [folderNameById, onNavigate, toggleExpand],
+    [folderNameById, onNavigate, router, toggleExpand],
   )
 
   const handleFolderDeleted = (

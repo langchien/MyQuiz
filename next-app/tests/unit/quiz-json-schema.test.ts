@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
 import { describe, it } from 'node:test'
 import {
+  extractJsonPayload,
   isValidImageUrl,
   isValidUuid,
   stripJsonCodeFence,
@@ -80,6 +81,48 @@ describe('stripJsonCodeFence & helpers', () => {
       ],
     })
     assert.equal(stripJsonCodeFence(nested), nested)
+  })
+
+  it('extracts JSON from 4-backtick fences, tilde fences, and prose without code fences', () => {
+    const innerJson = JSON.stringify(buildValidPayload())
+
+    const fourBackticks = `\`\`\`\`json\n${innerJson}\n\`\`\`\``
+    const fourRes = extractJsonPayload(fourBackticks)
+    assert.equal(fourRes.strippedCodeFence, true)
+    assert.equal(fourRes.strippedSurroundingText, false)
+    assert.equal(fourRes.jsonText, innerJson)
+
+    const tildeFence = `~~~json\n${innerJson}\n~~~`
+    const tildeRes = extractJsonPayload(tildeFence)
+    assert.equal(tildeRes.strippedCodeFence, true)
+    assert.equal(tildeRes.jsonText, innerJson)
+
+    const proseWrappedRaw = `Dưới đây là bộ câu hỏi cho bạn:\n${innerJson}\nChúc bạn ôn tập hiệu quả!`
+    const proseRes = extractJsonPayload(proseWrappedRaw)
+    assert.equal(proseRes.strippedCodeFence, false)
+    assert.equal(proseRes.strippedSurroundingText, true)
+    assert.equal(proseRes.jsonText, innerJson)
+
+    const trailingProseOnly = `${innerJson}\nHy vọng bộ đề này hữu ích!`
+    const trailingRes = extractJsonPayload(trailingProseOnly)
+    assert.equal(trailingRes.strippedSurroundingText, true)
+    assert.equal(trailingRes.jsonText, innerJson)
+  })
+
+  it('reports Vietnamese syntax diagnostics with line/column and actionable hints', () => {
+    const trailingComma = `{\n  "title": "Test",\n  "questions": [],\n}`
+    const trailingRes = validateQuizImportJson(trailingComma)
+    assert.equal(trailingRes.valid, false)
+    assert.equal(trailingRes.errors[0]?.code, 'INVALID_JSON')
+    assert.ok(trailingRes.errors[0]?.location?.line)
+    assert.match(trailingRes.errors[0]?.message ?? '', /dòng \d+, cột \d+/i)
+    assert.match(trailingRes.errors[0]?.message ?? '', /dấu phẩy thừa/i)
+
+    const truncated = `{"title": "Cắt ngang", "questions": [{"question": "Q1"`
+    const truncatedRes = validateQuizImportJson(truncated)
+    assert.equal(truncatedRes.valid, false)
+    assert.equal(truncatedRes.errors[0]?.code, 'INVALID_JSON')
+    assert.match(truncatedRes.errors[0]?.message ?? '', /cắt ngang/i)
   })
 
   it('validates UUID and image URL formats safely', () => {

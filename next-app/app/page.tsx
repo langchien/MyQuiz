@@ -3,11 +3,13 @@ import {
   AlertCircleIcon,
   ArrowRightIcon,
   FileTextIcon,
+  FileUpIcon,
   FolderIcon,
   FolderTreeIcon,
 } from 'lucide-react'
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert'
 import { Badge } from '@/components/ui/badge'
+import { Button } from '@/components/ui/button'
 import {
   Card,
   CardContent,
@@ -43,7 +45,15 @@ export default async function HomePage() {
           </p>
         </div>
 
-        <HomeCreateFolderButton disabled={!sidebarData.ok} />
+        <div className="flex flex-wrap items-center gap-2">
+          {sidebarData.ok ? (
+            <Button render={<Link href="/import" />} nativeButton={false}>
+              <FileUpIcon data-icon="inline-start" aria-hidden="true" />
+              Import JSON
+            </Button>
+          ) : null}
+          <HomeCreateFolderButton variant="outline" disabled={!sidebarData.ok} />
+        </div>
       </section>
 
       {!sidebarData.ok ? (
@@ -80,7 +90,8 @@ export default async function HomePage() {
                 </CardTitle>
               </CardHeader>
               <CardContent className="text-muted-foreground text-xs">
-                Mỗi bộ đề nằm gọn trong một thư mục duy nhất và sẵn sàng Import JSON ở M3.
+                Mỗi bộ đề nằm gọn trong một thư mục duy nhất, hỗ trợ Import JSON trực tiếp từ
+                Gemini.
               </CardContent>
             </Card>
           </div>

@@ -1,6 +1,7 @@
 'use client'
 
 import * as React from 'react'
+import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import {
   FileUpIcon,
@@ -19,7 +20,6 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu'
-import { toast } from '@/components/ui/toast'
 import type {
   FolderChildSummary,
   FolderQuizSetSummary,
@@ -51,18 +51,10 @@ export function FolderDetailHeaderActions({
   const router = useRouter()
   const [dialog, setDialog] = React.useState<'create' | 'rename' | 'move' | 'delete' | null>(null)
 
-  const handleImportClick = () => {
-    toast.add({
-      type: 'info',
-      title: 'Import JSON sẽ kích hoạt ở Milestone M3',
-      description: `Thư mục đích "${folder.name}" đã sẵn sàng cho luồng dán/tải file JSON từ Gemini.`,
-    })
-  }
-
   return (
     <>
       <div className="flex flex-wrap items-center gap-2">
-        <Button type="button" onClick={handleImportClick}>
+        <Button render={<Link href={`/import?folderId=${folder.id}`} />} nativeButton={false}>
           <FileUpIcon data-icon="inline-start" aria-hidden="true" />
           Import vào thư mục này
         </Button>

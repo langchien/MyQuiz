@@ -4,6 +4,7 @@ import Link from 'next/link'
 import {
   ChevronRightIcon,
   FileTextIcon,
+  FileUpIcon,
   FolderIcon,
   FolderInputIcon,
   FolderOpenIcon,
@@ -26,6 +27,7 @@ import type { FolderTreeNode, SidebarQuizSetItem } from '../schemas'
 
 export interface FolderTreeNodeCallbacks {
   onToggleExpand: (folderId: string) => void
+  onImportToFolder: (folder: FolderTreeNode) => void
   onCreateChild: (folder: FolderTreeNode) => void
   onRenameFolder: (folder: FolderTreeNode) => void
   onMoveFolder: (folder: FolderTreeNode) => void
@@ -119,6 +121,10 @@ export function FolderTreeNodeItem({
           </DropdownMenuTrigger>
           <DropdownMenuContent align="end" sideOffset={4} className="min-w-44">
             <DropdownMenuGroup>
+              <DropdownMenuItem onClick={() => callbacks.onImportToFolder(node)}>
+                <FileUpIcon aria-hidden="true" />
+                Import vào thư mục này
+              </DropdownMenuItem>
               <DropdownMenuItem onClick={() => callbacks.onCreateChild(node)}>
                 <FolderPlusIcon aria-hidden="true" />
                 Tạo thư mục con

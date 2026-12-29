@@ -1,7 +1,7 @@
 import * as React from 'react'
 import Link from 'next/link'
 import { notFound } from 'next/navigation'
-import { FileTextIcon, FolderIcon, FolderOpenIcon } from 'lucide-react'
+import { FileTextIcon, FileUpIcon, FolderIcon, FolderOpenIcon } from 'lucide-react'
 import { Badge } from '@/components/ui/badge'
 import {
   Breadcrumb,
@@ -10,8 +10,16 @@ import {
   BreadcrumbPage,
   BreadcrumbSeparator,
 } from '@/components/ui/breadcrumb'
+import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
-import { Empty, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from '@/components/ui/empty'
+import {
+  Empty,
+  EmptyContent,
+  EmptyDescription,
+  EmptyHeader,
+  EmptyMedia,
+  EmptyTitle,
+} from '@/components/ui/empty'
 import { Separator } from '@/components/ui/separator'
 import {
   FolderDetailHeaderActions,
@@ -115,10 +123,19 @@ export default async function FolderDetailPage({ params }: { params: Promise<{ i
             </EmptyMedia>
             <EmptyTitle>Thư mục đang trống</EmptyTitle>
             <EmptyDescription>
-              Bạn có thể tạo thêm thư mục con để phân nhánh chi tiết hơn, hoặc Import bộ đề JSON vào
-              thư mục này (từ Milestone M3).
+              Bạn có thể tạo thêm thư mục con để phân nhánh chi tiết hơn, hoặc Import bộ đề JSON từ
+              Gemini vào thư mục này.
             </EmptyDescription>
           </EmptyHeader>
+          <EmptyContent>
+            <Button
+              render={<Link href={`/import?folderId=${detail.folder.id}`} />}
+              nativeButton={false}
+            >
+              <FileUpIcon data-icon="inline-start" aria-hidden="true" />
+              Import JSON vào thư mục này
+            </Button>
+          </EmptyContent>
         </Empty>
       ) : (
         <div className="flex flex-col gap-8">

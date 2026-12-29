@@ -42,6 +42,21 @@ export type QuizImportIssueCode =
   | 'MISSING_OPTION_EXPLANATION'
   | 'INVALID_IMAGE_URL'
 
+export interface JsonSyntaxErrorDetail {
+  line?: number
+  column?: number
+  position?: number
+  snippet?: string
+  hint?: string
+}
+
+export interface JsonExtractionResult {
+  jsonText: string
+  hadBom: boolean
+  strippedCodeFence: boolean
+  strippedSurroundingText: boolean
+}
+
 export interface QuizImportIssue {
   severity: QuizImportIssueSeverity
   code: QuizImportIssueCode
@@ -51,6 +66,7 @@ export interface QuizImportIssue {
   /** 1-based option index for direct UI display */
   optionNumber?: number
   field?: string
+  location?: JsonSyntaxErrorDetail
 }
 
 export const normalizedOptionSchema = z.object({
@@ -137,33 +153,408 @@ export function isValidImageUrl(value: string): boolean {
   }
 }
 
+function findBalancedJsonObject(text: string, startIndex: number): number {
+  let depth = 0
+  let inString = false
+  let escaped = false
+
+  for (let i = startIndex; i < text.length; i += 1) {
+    const ch = text[i]
+    if (inString) {
+      if (escaped) {
+        escaped = false
+      } else if (ch === '\\') {
+        escaped = true
+      } else if (ch === '"') {
+        inString = false
+      }
+      continue
+    }
+
+    if (ch === '"') {
+      inString = true
+    } else if (ch === '{') {
+      depth += 1
+    } else if (ch === '}') {
+      depth -= 1
+      if (depth === 0) {
+        return i
+      }
+    }
+  }
+
+  return -1
+}
+
+function extractFirstValidBalancedObject(text: string): string | null {
+  let searchFrom = 0
+  let attempts = 0
+  let firstCandidate: string | null = null
+
+  while (attempts < 8) {
+    const start = text.indexOf('{', searchFrom)
+    if (start === -1) break
+    attempts += 1
+
+    const end = findBalancedJsonObject(text, start)
+    if (end === -1) {
+      searchFrom = start + 1
+      continue
+    }
+
+    const candidate = text.slice(start, end + 1).trim()
+    if (firstCandidate === null) {
+      firstCandidate = candidate
+    }
+    try {
+      JSON.parse(candidate)
+      return candidate
+    } catch {
+      searchFrom = start + 1
+    }
+  }
+
+  return firstCandidate
+}
+
+function extractEmbeddedCodeFence(
+  text: string,
+): { content: string; hasSurroundingText: boolean } | null {
+  const lines = text.split(/\r?\n/)
+  const blocks: Array<{ isJson: boolean; content: string; hasSurroundingText: boolean }> = []
+
+  let i = 0
+  while (i < lines.length) {
+    const openMatch = lines[i]?.trim().match(/^(`{3,}|~{3,})([a-zA-Z0-9_-]*)$/)
+    if (openMatch) {
+      const marker = openMatch[1]
+      const lang = (openMatch[2] ?? '').toLowerCase()
+      const closePattern = new RegExp(`^${marker[0]}{${marker.length},}$`)
+
+      let closeLine = -1
+      for (let j = i + 1; j < lines.length; j += 1) {
+        if (closePattern.test((lines[j] ?? '').trim())) {
+          closeLine = j
+          break
+        }
+      }
+
+      if (closeLine !== -1) {
+        const beforeHasText = lines.slice(0, i).some((line) => line.trim().length > 0)
+        const afterHasText = lines.slice(closeLine + 1).some((line) => line.trim().length > 0)
+        blocks.push({
+          isJson: lang === 'json',
+          content: lines
+            .slice(i + 1, closeLine)
+            .join('\n')
+            .trim(),
+          hasSurroundingText: beforeHasText || afterHasText,
+        })
+        i = closeLine + 1
+        continue
+      }
+    }
+    i += 1
+  }
+
+  if (blocks.length === 0) {
+    return null
+  }
+
+  const preferred = blocks.find((b) => b.isJson) ?? blocks[0]
+  return preferred
+    ? { content: preferred.content, hasSurroundingText: preferred.hasSurroundingText }
+    : null
+}
+
+/**
+ * Extracts clean JSON text from raw pasted input or uploaded file content.
+ * Handles UTF-8 BOM, 3+/4+ backtick or tilde Markdown fences, and intro/outro
+ * prose commonly copied from Gemini responses without altering JSON string contents.
+ */
+export function extractJsonPayload(raw: string): JsonExtractionResult {
+  const hadBom = raw.startsWith('\uFEFF')
+  const cleaned = (hadBom ? raw.slice(1) : raw).trim()
+
+  if (cleaned.length === 0) {
+    return {
+      jsonText: '',
+      hadBom,
+      strippedCodeFence: false,
+      strippedSurroundingText: false,
+    }
+  }
+
+  // 1. Line-based Markdown code fence extraction when input starts with a fence (handles multi-block safely)
+  if (cleaned.startsWith('```') || cleaned.startsWith('~~~')) {
+    const fenced = extractEmbeddedCodeFence(cleaned)
+    if (fenced !== null) {
+      return {
+        jsonText: fenced.content,
+        hadBom,
+        strippedCodeFence: true,
+        strippedSurroundingText: fenced.hasSurroundingText,
+      }
+    }
+
+    // Fallback for single-line/no-trailing-newline closing fence (e.g. ```json\n{"a":1}```)
+    const wrappedFence = cleaned.match(/^(`{3,}|~{3,})(?:json)?[ \t]*\r?\n([\s\S]*?)\r?\n?\1$/i)
+    if (wrappedFence?.[2] !== undefined) {
+      return {
+        jsonText: wrappedFence[2].trim(),
+        hadBom,
+        strippedCodeFence: true,
+        strippedSurroundingText: false,
+      }
+    }
+  }
+
+  // 2. Input already starts with JSON root object/array
+  if (cleaned.startsWith('{') || cleaned.startsWith('[')) {
+    if (cleaned.startsWith('{')) {
+      try {
+        JSON.parse(cleaned)
+        return {
+          jsonText: cleaned,
+          hadBom,
+          strippedCodeFence: false,
+          strippedSurroundingText: false,
+        }
+      } catch {
+        // Check if user pasted valid JSON followed by trailing AI outro prose
+        const end = findBalancedJsonObject(cleaned, 0)
+        if (end !== -1 && end < cleaned.length - 1) {
+          const prefix = cleaned.slice(0, end + 1)
+          try {
+            JSON.parse(prefix)
+            return {
+              jsonText: prefix,
+              hadBom,
+              strippedCodeFence: false,
+              strippedSurroundingText: true,
+            }
+          } catch {
+            // Preserve original malformed JSON so syntax error reports exact line/column
+          }
+        }
+      }
+    }
+
+    return {
+      jsonText: cleaned,
+      hadBom,
+      strippedCodeFence: false,
+      strippedSurroundingText: false,
+    }
+  }
+
+  // 3. Embedded Markdown code fence inside Gemini intro/outro prose
+  const embeddedFence = extractEmbeddedCodeFence(cleaned)
+  if (embeddedFence !== null) {
+    return {
+      jsonText: embeddedFence.content,
+      hadBom,
+      strippedCodeFence: true,
+      strippedSurroundingText: embeddedFence.hasSurroundingText,
+    }
+  }
+
+  // 4. Raw JSON object surrounded by prose without any Markdown code fence
+  const extractedObject = extractFirstValidBalancedObject(cleaned)
+  if (extractedObject !== null) {
+    return {
+      jsonText: extractedObject,
+      hadBom,
+      strippedCodeFence: false,
+      strippedSurroundingText: true,
+    }
+  }
+
+  return {
+    jsonText: cleaned,
+    hadBom,
+    strippedCodeFence: false,
+    strippedSurroundingText: false,
+  }
+}
+
 /**
  * Strips surrounding Markdown code fences (e.g. ```json ... ```) commonly
  * included when copying answers from Gemini. Does not touch code fences nested
  * inside JSON string values when the input already starts with `{` or `[`.
  */
 export function stripJsonCodeFence(raw: string): string {
-  const cleaned = raw.replace(/^\uFEFF/, '').trim()
-  if (cleaned.length === 0) return ''
+  return extractJsonPayload(raw).jsonText
+}
 
-  const wrappedFence = cleaned.match(/^```(?:json)?[ \t]*\r?\n([\s\S]*)\r?\n?```$/i)
-  if (wrappedFence?.[1] !== undefined) {
-    return wrappedFence[1].trim()
-  }
-
-  if (!cleaned.startsWith('{') && !cleaned.startsWith('[')) {
-    const embeddedJsonFence = cleaned.match(/```json[ \t]*\r?\n([\s\S]*?)\r?\n```(?=\s|$)/i)
-    if (embeddedJsonFence?.[1] !== undefined) {
-      return embeddedJsonFence[1].trim()
-    }
-
-    const embeddedGenericFence = cleaned.match(/```[ \t]*\r?\n([\s\S]*?)\r?\n```(?=\s|$)/)
-    if (embeddedGenericFence?.[1] !== undefined) {
-      return embeddedGenericFence[1].trim()
+function getLineColumnFromPosition(
+  text: string,
+  position: number,
+): { line: number; column: number } {
+  const clamped = Math.max(0, Math.min(position, text.length))
+  let line = 1
+  let lastLineStart = 0
+  for (let i = 0; i < clamped; i += 1) {
+    if (text[i] === '\n') {
+      line += 1
+      lastLineStart = i + 1
     }
   }
+  return { line, column: clamped - lastLineStart + 1 }
+}
 
-  return cleaned
+function buildLineSnippet(text: string, line: number, column: number): string | undefined {
+  const lines = text.split(/\r?\n/)
+  const targetLine = lines[line - 1]
+  if (targetLine === undefined) return undefined
+
+  const maxLen = 100
+  if (targetLine.length <= maxLen) {
+    return targetLine
+  }
+
+  const colIdx = Math.max(0, column - 1)
+  const start = Math.max(0, colIdx - 40)
+  const end = Math.min(targetLine.length, start + maxLen)
+  const prefix = start > 0 ? '…' : ''
+  const suffix = end < targetLine.length ? '…' : ''
+  return `${prefix}${targetLine.slice(start, end)}${suffix}`
+}
+
+function hasTrailingCommaNearPosition(text: string, position: number | undefined): boolean {
+  if (position === undefined) return false
+  const clamped = Math.max(0, Math.min(position, text.length))
+
+  let cursor = clamped
+  while (cursor < text.length && /\s/.test(text[cursor] ?? '')) {
+    cursor += 1
+  }
+  const tokenAtPos = text[cursor]
+  if (tokenAtPos !== '}' && tokenAtPos !== ']') {
+    return false
+  }
+
+  let back = cursor - 1
+  while (back >= 0 && /\s/.test(text[back] ?? '')) {
+    back -= 1
+  }
+  return text[back] === ','
+}
+
+function findBracketMismatchPosition(
+  text: string,
+): { position: number; expected: string; actual: string } | null {
+  const stack: Array<{ open: '{' | '['; expected: '}' | ']' }> = []
+  let inString = false
+  let escaped = false
+
+  for (let i = 0; i < text.length; i += 1) {
+    const ch = text[i]
+    if (inString) {
+      if (escaped) {
+        escaped = false
+      } else if (ch === '\\') {
+        escaped = true
+      } else if (ch === '"') {
+        inString = false
+      }
+      continue
+    }
+
+    if (ch === '"') {
+      inString = true
+    } else if (ch === '{') {
+      stack.push({ open: '{', expected: '}' })
+    } else if (ch === '[') {
+      stack.push({ open: '[', expected: ']' })
+    } else if (ch === '}' || ch === ']') {
+      const top = stack.pop()
+      if (!top) {
+        return { position: i, expected: 'không có ngoặc mở tương ứng', actual: ch }
+      }
+      if (top.expected !== ch) {
+        return { position: i, expected: top.expected, actual: ch }
+      }
+    }
+  }
+
+  return null
+}
+
+export function formatJsonSyntaxErrorVi(
+  jsonText: string,
+  error: unknown,
+): { message: string; location: JsonSyntaxErrorDetail } {
+  const rawDetail = error instanceof Error ? error.message : 'Cú pháp JSON không hợp lệ.'
+  const positionMatch = rawDetail.match(/at position (\d+)/i)
+  const lineColMatch = rawDetail.match(/line (\d+) column (\d+)/i)
+
+  let position = positionMatch?.[1] ? Number.parseInt(positionMatch[1], 10) : undefined
+  let line = lineColMatch?.[1] ? Number.parseInt(lineColMatch[1], 10) : undefined
+  let column = lineColMatch?.[2] ? Number.parseInt(lineColMatch[2], 10) : undefined
+  let mismatchInfo: { position: number; expected: string; actual: string } | null = null
+
+  if (position === undefined && line === undefined) {
+    mismatchInfo = findBracketMismatchPosition(jsonText)
+    if (mismatchInfo !== null) {
+      position = mismatchInfo.position
+    } else if (/Unexpected end of JSON input/i.test(rawDetail) && jsonText.length > 0) {
+      position = jsonText.length
+    }
+  }
+
+  if ((line === undefined || column === undefined) && position !== undefined) {
+    const computed = getLineColumnFromPosition(jsonText, position)
+    line = computed.line
+    column = computed.column
+  }
+
+  const isTruncatedAtEof =
+    /Unexpected end of JSON input/i.test(rawDetail) ||
+    (position !== undefined && position >= jsonText.length)
+
+  let hint: string | undefined
+  if (isTruncatedAtEof) {
+    hint =
+      'Gợi ý: Nội dung JSON có thể bị cắt ngang giữa chừng (khi AI xuất quá dài). Hãy yêu cầu Gemini xuất lại đầy đủ.'
+  } else if (mismatchInfo !== null) {
+    hint = `Gợi ý: Ngoặc đóng "${mismatchInfo.actual}" không khớp (đang cần "${mismatchInfo.expected}").`
+  } else if (hasTrailingCommaNearPosition(jsonText, position)) {
+    hint = 'Gợi ý: Có dấu phẩy thừa (,) ngay trước dấu đóng ngoặc } hoặc ].'
+  } else if (/Unterminated string|Bad control character/i.test(rawDetail)) {
+    hint =
+      'Gợi ý: Có chuỗi chưa đóng ngoặc kép (") hoặc chứa ký tự xuống dòng thật chưa escape thành \\n.'
+  } else if (/Expected double-quoted property name/i.test(rawDetail)) {
+    hint =
+      'Gợi ý: Tên khóa JSON phải nằm trong ngoặc kép ("...") và không có dấu phẩy thừa ở phần tử cuối.'
+  } else if (/Expected ','/i.test(rawDetail)) {
+    hint = 'Gợi ý: Kiểm tra thiếu dấu phẩy (,) giữa các thuộc tính hoặc phần tử trong mảng.'
+  } else if (/Expected ':'/i.test(rawDetail)) {
+    hint = 'Gợi ý: Kiểm tra thiếu dấu hai chấm (:) sau tên thuộc tính JSON.'
+  }
+
+  const snippet =
+    line !== undefined && column !== undefined
+      ? buildLineSnippet(jsonText, line, column)
+      : undefined
+
+  const locationPrefix =
+    line !== undefined && column !== undefined
+      ? `Lỗi cú pháp JSON tại dòng ${line}, cột ${column}`
+      : 'Không thể đọc JSON do lỗi cú pháp'
+
+  const message = hint ? `${locationPrefix}. ${hint}` : `${locationPrefix}: ${rawDetail}`
+
+  return {
+    message,
+    location: {
+      line,
+      column,
+      position,
+      snippet,
+      hint,
+    },
+  }
 }
 
 function buildResult(
@@ -243,11 +634,12 @@ export function validateQuizImportJson(rawInput: string): QuizImportValidationRe
   try {
     parsedUnknown = JSON.parse(jsonText)
   } catch (error) {
-    const detail = error instanceof Error ? error.message : 'Cú pháp JSON không hợp lệ.'
+    const formatted = formatJsonSyntaxErrorVi(jsonText, error)
     errors.push({
       severity: 'error',
       code: 'INVALID_JSON',
-      message: `Không thể đọc JSON do lỗi cú pháp: ${detail}`,
+      message: formatted.message,
+      location: formatted.location,
     })
     return buildResult(errors, warnings, null, 0, 0)
   }
