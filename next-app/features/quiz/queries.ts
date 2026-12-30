@@ -1,6 +1,6 @@
 import { cache } from 'react'
 import { db, type PrismaDb } from '@/lib/prisma'
-import { isValidSingleChoiceQuestion } from './engine'
+import { isValidPracticeQuestion } from './engine'
 import {
   isValidQuizUuid,
   type PracticeOption,
@@ -28,6 +28,7 @@ export async function fetchPracticeQuizSet(
           'explanation',
           'imageUrl',
           'explanationImageUrl',
+          'caseSensitive',
           'position',
         )
         .include('options', (o) =>
@@ -47,7 +48,7 @@ export async function fetchPracticeQuizSet(
   let skippedInvalidQuestionCount = 0
 
   for (const question of quizSet.questions) {
-    if (!isValidSingleChoiceQuestion(question)) {
+    if (!isValidPracticeQuestion(question)) {
       skippedInvalidQuestionCount += 1
       continue
     }
@@ -62,12 +63,13 @@ export async function fetchPracticeQuizSet(
 
     questions.push({
       id: question.id,
-      type: 'SINGLE_CHOICE',
+      type: question.type,
       content: question.content,
       hint: question.hint,
       explanation: question.explanation,
       imageUrl: question.imageUrl,
       explanationImageUrl: question.explanationImageUrl,
+      caseSensitive: question.caseSensitive,
       position: question.position,
       options,
     })

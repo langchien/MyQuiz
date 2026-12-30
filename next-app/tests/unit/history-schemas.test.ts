@@ -105,7 +105,7 @@ describe('history schemas & count computation', () => {
     assert.equal(parsed.success, false)
   })
 
-  it('rejects empty selectedOptionIds', () => {
+  it('rejects empty selectedOptionIds when submittedText is also missing or blank', () => {
     const parsed = saveQuizAttemptInputSchema.safeParse(
       buildValidInput({
         answers: [
@@ -120,6 +120,48 @@ describe('history schemas & count computation', () => {
       }),
     )
     assert.equal(parsed.success, false)
+
+    const blankText = saveQuizAttemptInputSchema.safeParse(
+      buildValidInput({
+        answers: [
+          {
+            questionId: Q1,
+            selectedOptionIds: [],
+            submittedText: '   ',
+            isCorrect: false,
+            usedHint: false,
+            answeredAtIso: '2026-12-30T02:25:00.000Z',
+          },
+        ],
+      }),
+    )
+    assert.equal(blankText.success, false)
+  })
+
+  it('accepts FILL_BLANK wrong answer with empty selectedOptionIds + non-empty submittedText and MULTIPLE_CHOICE with multiple optionIds', () => {
+    const parsed = saveQuizAttemptInputSchema.safeParse(
+      buildValidInput({
+        answers: [
+          {
+            questionId: Q1,
+            selectedOptionIds: [],
+            submittedText: 'EXPLAIN',
+            isCorrect: false,
+            usedHint: false,
+            answeredAtIso: '2026-12-30T02:25:00.000Z',
+          },
+          {
+            questionId: Q2,
+            selectedOptionIds: [OPT_1, OPT_2],
+            submittedText: null,
+            isCorrect: true,
+            usedHint: false,
+            answeredAtIso: '2026-12-30T02:26:00.000Z',
+          },
+        ],
+      }),
+    )
+    assert.equal(parsed.success, true)
   })
 
   it('rejects invalid UUID values', () => {

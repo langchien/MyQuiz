@@ -8,7 +8,14 @@ import { Separator } from '@/components/ui/separator'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { Textarea } from '@/components/ui/textarea'
 import { toast } from '@/components/ui/toast'
+import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group'
 import { formatImageByteSize } from '@/lib/image-upload-config'
+import {
+  QUESTION_TYPE_META,
+  SUPPORTED_QUESTION_TYPES,
+  isSupportedQuestionType,
+  type SupportedQuestionType,
+} from '@/lib/question-types'
 import { extractPastedImageFile, uploadQuestionImage } from '../image-upload-client'
 import {
   createEmptyOptionDraft,
@@ -17,11 +24,13 @@ import {
   type QuestionDraftValidationErrors,
 } from '../reorder'
 import {
+  MAX_FILL_BLANK_ANSWERS,
   MAX_OPTIONS_PER_QUESTION,
   QUESTION_CONTENT_MAX_LENGTH,
   QUESTION_EXPLANATION_MAX_LENGTH,
   QUESTION_HINT_MAX_LENGTH,
 } from '../schemas'
+import { QuestionFillBlankEditor } from './question-fill-blank-editor'
 import { QuestionImageField } from './question-image-field'
 import { QuestionMarkdownPreview } from './question-markdown-preview'
 import { QuestionOptionsEditor } from './question-options-editor'
@@ -35,11 +44,13 @@ export interface QuestionEditorFormProps {
   deletedCorrectWarning: boolean
   disabled?: boolean
   submitError?: string | null
+  onChangeQuestionType: (nextType: SupportedQuestionType) => void
   onChangeDraft: (updater: (prev: QuestionDraft) => QuestionDraft) => void
   onChangeImageUrl: (field: 'imageUrl' | 'explanationImageUrl', nextUrl: string | null) => void
   onUploadedNewUrl: (url: string) => void
   onUploadingChange: (uploading: boolean) => void
   onSelectCorrectOption: (clientKey: string) => void
+  onToggleCorrectOption: (clientKey: string, checked: boolean) => void
   onRemoveOption: (clientKey: string) => void
   onSubmit: () => void
 }
@@ -53,11 +64,13 @@ export function QuestionEditorForm({
   deletedCorrectWarning,
   disabled = false,
   submitError = null,
+  onChangeQuestionType,
   onChangeDraft,
   onChangeImageUrl,
   onUploadedNewUrl,
   onUploadingChange,
   onSelectCorrectOption,
+  onToggleCorrectOption,
   onRemoveOption,
   onSubmit,
 }: QuestionEditorFormProps) {
@@ -144,6 +157,31 @@ export function QuestionEditorForm({
 
         <TabsContent value="edit" className="flex flex-col gap-6">
           <FieldGroup>
+            <Field>
+              <FieldLabel>Dạng câu hỏi</FieldLabel>
+              <ToggleGroup
+                value={[draft.type]}
+                disabled={disabled}
+                onValueChange={(values) => {
+                  const next = values[0]
+                  if (typeof next === 'string' && isSupportedQuestionType(next)) {
+                    onChangeQuestionType(next)
+                  }
+                }}
+                variant="outline"
+                size="sm"
+                className="flex flex-wrap"
+                aria-label="Chọn dạng câu hỏi"
+              >
+                {SUPPORTED_QUESTION_TYPES.map((type) => (
+                  <ToggleGroupItem key={type} value={type}>
+                    {QUESTION_TYPE_META[type].shortLabel}
+                  </ToggleGroupItem>
+                ))}
+              </ToggleGroup>
+              <FieldDescription>{QUESTION_TYPE_META[draft.type].description}</FieldDescription>
+            </Field>
+
             <Field data-invalid={Boolean(errors.content)}>
               <FieldLabel htmlFor={contentId}>Nội dung câu hỏi</FieldLabel>
               <Textarea
@@ -155,7 +193,11 @@ export function QuestionEditorForm({
                 onPaste={(event) => {
                   void handleTextareaImagePaste(event, 'imageUrl')
                 }}
-                placeholder="Nhập nội dung câu hỏi (hỗ trợ Markdown, khối code, tiếng Nhật)..."
+                placeholder={
+                  draft.type === 'FILL_BLANK'
+                    ? 'Nhập nội dung câu hỏi điền từ (có thể dùng ____ để đánh dấu chỗ trống)...'
+                    : 'Nhập nội dung câu hỏi (hỗ trợ Markdown, khối code, tiếng Nhật)...'
+                }
                 maxLength={QUESTION_CONTENT_MAX_LENGTH}
                 disabled={disabled}
                 aria-invalid={Boolean(errors.content)}
@@ -181,48 +223,92 @@ export function QuestionEditorForm({
               onUploadingChange={onUploadingChange}
             />
 
-            <QuestionOptionsEditor
-              options={draft.options}
-              disabled={disabled}
-              optionsError={errors.options}
-              optionErrors={errors.optionErrors}
-              deletedCorrectWarning={deletedCorrectWarning}
-              onSelectCorrect={onSelectCorrectOption}
-              onChangeOptionText={(clientKey, text) =>
-                onChangeDraft((prev) => ({
-                  ...prev,
-                  options: prev.options.map((opt) =>
-                    opt.clientKey === clientKey ? { ...opt, text } : opt,
-                  ),
-                }))
-              }
-              onChangeOptionExplanation={(clientKey, explanation) =>
-                onChangeDraft((prev) => ({
-                  ...prev,
-                  options: prev.options.map((opt) =>
-                    opt.clientKey === clientKey ? { ...opt, explanation } : opt,
-                  ),
-                }))
-              }
-              onMoveOption={(fromIndex, toIndex) =>
-                onChangeDraft((prev) => ({
-                  ...prev,
-                  options: moveItemToIndex(prev.options, fromIndex, toIndex),
-                }))
-              }
-              onRemoveOption={onRemoveOption}
-              onAddOption={() =>
-                onChangeDraft((prev) => {
-                  if (prev.options.length >= MAX_OPTIONS_PER_QUESTION) {
-                    return prev
-                  }
-                  return {
+            {draft.type === 'FILL_BLANK' ? (
+              <QuestionFillBlankEditor
+                answers={draft.options}
+                caseSensitive={draft.caseSensitive}
+                disabled={disabled}
+                optionsError={errors.options}
+                optionErrors={errors.optionErrors}
+                onChangeCaseSensitive={(caseSensitive) =>
+                  onChangeDraft((prev) => ({ ...prev, caseSensitive }))
+                }
+                onChangeAnswerText={(clientKey, text) =>
+                  onChangeDraft((prev) => ({
                     ...prev,
-                    options: [...prev.options, createEmptyOptionDraft()],
-                  }
-                })
-              }
-            />
+                    options: prev.options.map((opt) =>
+                      opt.clientKey === clientKey ? { ...opt, text } : opt,
+                    ),
+                  }))
+                }
+                onMoveAnswer={(fromIndex, toIndex) =>
+                  onChangeDraft((prev) => ({
+                    ...prev,
+                    options: moveItemToIndex(prev.options, fromIndex, toIndex),
+                  }))
+                }
+                onRemoveAnswer={onRemoveOption}
+                onAddAnswer={() =>
+                  onChangeDraft((prev) => {
+                    if (prev.options.length >= MAX_FILL_BLANK_ANSWERS) {
+                      return prev
+                    }
+                    return {
+                      ...prev,
+                      options: [
+                        ...prev.options,
+                        createEmptyOptionDraft(undefined, { isCorrect: true }),
+                      ],
+                    }
+                  })
+                }
+              />
+            ) : (
+              <QuestionOptionsEditor
+                questionType={draft.type}
+                options={draft.options}
+                disabled={disabled}
+                optionsError={errors.options}
+                optionErrors={errors.optionErrors}
+                deletedCorrectWarning={deletedCorrectWarning}
+                onSelectCorrect={onSelectCorrectOption}
+                onToggleCorrect={onToggleCorrectOption}
+                onChangeOptionText={(clientKey, text) =>
+                  onChangeDraft((prev) => ({
+                    ...prev,
+                    options: prev.options.map((opt) =>
+                      opt.clientKey === clientKey ? { ...opt, text } : opt,
+                    ),
+                  }))
+                }
+                onChangeOptionExplanation={(clientKey, explanation) =>
+                  onChangeDraft((prev) => ({
+                    ...prev,
+                    options: prev.options.map((opt) =>
+                      opt.clientKey === clientKey ? { ...opt, explanation } : opt,
+                    ),
+                  }))
+                }
+                onMoveOption={(fromIndex, toIndex) =>
+                  onChangeDraft((prev) => ({
+                    ...prev,
+                    options: moveItemToIndex(prev.options, fromIndex, toIndex),
+                  }))
+                }
+                onRemoveOption={onRemoveOption}
+                onAddOption={() =>
+                  onChangeDraft((prev) => {
+                    if (prev.options.length >= MAX_OPTIONS_PER_QUESTION) {
+                      return prev
+                    }
+                    return {
+                      ...prev,
+                      options: [...prev.options, createEmptyOptionDraft()],
+                    }
+                  })
+                }
+              />
+            )}
 
             <Separator />
 
@@ -234,7 +320,7 @@ export function QuestionEditorForm({
                 onChange={(event) =>
                   onChangeDraft((prev) => ({ ...prev, hint: event.target.value }))
                 }
-                placeholder="Gợi ý ngắn giúp người học tự suy luận trước khi chọn đáp án..."
+                placeholder="Gợi ý ngắn giúp người học tự suy luận trước khi trả lời..."
                 maxLength={QUESTION_HINT_MAX_LENGTH}
                 disabled={disabled}
                 aria-invalid={Boolean(errors.hint)}
@@ -245,7 +331,8 @@ export function QuestionEditorForm({
 
             <Field data-invalid={Boolean(errors.explanation)}>
               <FieldLabel htmlFor={explanationId}>
-                Giải thích chung / Kiến thức cốt lõi (tùy chọn)
+                Giải thích chung / Kiến thức cốt lõi{' '}
+                {draft.type === 'FILL_BLANK' ? '(khuyến nghị)' : '(tùy chọn)'}
               </FieldLabel>
               <Textarea
                 id={explanationId}

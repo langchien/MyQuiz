@@ -84,6 +84,8 @@ export interface PreviewQuestionItem {
   explanation: string | null
   imageUrl: string | null
   explanationImageUrl: string | null
+  caseSensitive: boolean
+  acceptedAnswers: string[]
   options: PreviewOptionItem[]
   status: PreviewQuestionStatus
   errors: QuizImportIssue[]

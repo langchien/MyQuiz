@@ -1,4 +1,5 @@
 import { z } from 'zod'
+import type { SupportedQuestionType } from '@/lib/question-types'
 
 const UUID_REGEX = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
 
@@ -24,12 +25,13 @@ export interface PracticeOption {
 
 export interface PracticeQuestion {
   id: string
-  type: 'SINGLE_CHOICE'
+  type: SupportedQuestionType
   content: string
   hint: string | null
   explanation: string | null
   imageUrl: string | null
   explanationImageUrl: string | null
+  caseSensitive: boolean
   position: number
   options: PracticeOption[]
   /** Tên bộ đề gốc — chỉ có ở phiên làm bài tổng hợp (nhiều bộ đề trộn chung). */
@@ -58,7 +60,8 @@ export type QuestionOutcome = 'unanswered' | 'correct' | 'correct_with_hint' | '
 
 export interface AnswerRecord {
   questionId: string
-  selectedOptionId: string
+  selectedOptionIds: string[]
+  submittedText: string | null
   isCorrect: boolean
   usedHint: boolean
   answeredAtIso: string

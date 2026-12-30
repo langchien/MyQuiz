@@ -17,6 +17,7 @@ import {
   getBackupOverviewStats,
 } from '../../features/import-export/export-service'
 import { restoreFullBackup } from '../../features/import-export/restore-service'
+import { EXPORT_SCHEMA_VERSION } from '../../lib/export-json-schema'
 import {
   deleteUploadedImageIfUnreferenced,
   getLocalUploadStorageStats,
@@ -410,7 +411,7 @@ describe('M11 image upload, serving, reference-safe cleanup & v3 backup integrat
       includeAssets: true,
       uploadDir: tempUploadDir,
     })
-    assert.equal(backupWithAssets.payload.schemaVersion, 3)
+    assert.equal(backupWithAssets.payload.schemaVersion, EXPORT_SCHEMA_VERSION)
     assert.ok(backupWithAssets.payload.assets)
     assert.equal(Object.keys(backupWithAssets.payload.assets).length, 2)
     assert.ok(backupWithAssets.payload.assets[qImg.filename])

@@ -1,13 +1,34 @@
 import { z } from 'zod'
+import {
+  FILL_BLANK_ANSWER_MAX_LENGTH,
+  MAX_FILL_BLANK_ANSWERS,
+  MAX_OPTIONS_PER_QUESTION,
+  MIN_FILL_BLANK_ANSWERS,
+  MIN_MULTIPLE_CHOICE_CORRECT,
+  MIN_OPTIONS_PER_QUESTION,
+  STANDARD_OPTIONS_PER_QUESTION,
+  SUPPORTED_QUESTION_TYPES,
+  TRUE_FALSE_DEFAULT_TEXTS,
+  TRUE_FALSE_OPTION_COUNT,
+  isSupportedQuestionType,
+  normalizeFillBlankAnswer,
+  type SupportedQuestionType,
+} from './question-types'
 import { MAX_TAGS_PER_QUIZ_SET, TAG_NAME_MAX_LENGTH, validateTagName } from './tag-utils'
 
-export const SUPPORTED_QUESTION_TYPES = ['SINGLE_CHOICE'] as const
-
-export type SupportedQuestionType = (typeof SUPPORTED_QUESTION_TYPES)[number]
-
-export const MIN_OPTIONS_PER_QUESTION = 2
-export const MAX_OPTIONS_PER_QUESTION = 8
-export const STANDARD_OPTIONS_PER_QUESTION = 4
+export {
+  FILL_BLANK_ANSWER_MAX_LENGTH,
+  MAX_FILL_BLANK_ANSWERS,
+  MAX_OPTIONS_PER_QUESTION,
+  MIN_FILL_BLANK_ANSWERS,
+  MIN_MULTIPLE_CHOICE_CORRECT,
+  MIN_OPTIONS_PER_QUESTION,
+  STANDARD_OPTIONS_PER_QUESTION,
+  SUPPORTED_QUESTION_TYPES,
+  TRUE_FALSE_DEFAULT_TEXTS,
+  TRUE_FALSE_OPTION_COUNT,
+  type SupportedQuestionType,
+}
 
 const UUID_REGEX = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
 
@@ -35,6 +56,16 @@ export type QuizImportIssueCode =
   | 'INVALID_OPTION_IS_CORRECT'
   | 'MISSING_CORRECT_OPTION'
   | 'MULTIPLE_CORRECT_OPTIONS'
+  | 'TOO_FEW_CORRECT_OPTIONS'
+  | 'ALL_OPTIONS_CORRECT'
+  | 'INVALID_TRUE_FALSE_OPTION_COUNT'
+  | 'INVALID_CORRECT_ANSWER'
+  | 'MISSING_ACCEPTED_ANSWERS'
+  | 'EMPTY_ACCEPTED_ANSWERS'
+  | 'TOO_MANY_ACCEPTED_ANSWERS'
+  | 'INVALID_ACCEPTED_ANSWER_ITEM'
+  | 'DUPLICATE_ACCEPTED_ANSWER'
+  | 'MISSING_QUESTION_EXPLANATION'
   | 'DUPLICATE_QUESTION_ID'
   | 'INVALID_QUESTION_ID'
   | 'NON_STANDARD_OPTION_COUNT'
@@ -86,18 +117,82 @@ export const normalizedQuestionSchema = z
     explanation: z.string().nullable(),
     imageUrl: z.string().nullable(),
     explanationImageUrl: z.string().nullable(),
-    options: z
-      .array(normalizedOptionSchema)
-      .min(MIN_OPTIONS_PER_QUESTION)
-      .max(MAX_OPTIONS_PER_QUESTION),
+    caseSensitive: z.boolean().default(false),
+    options: z.array(normalizedOptionSchema).min(1).max(MAX_FILL_BLANK_ANSWERS),
   })
   .superRefine((question, ctx) => {
+    const correctCount = question.options.filter((opt) => opt.isCorrect).length
     if (question.type === 'SINGLE_CHOICE') {
-      const correctCount = question.options.filter((opt) => opt.isCorrect).length
-      if (correctCount !== 1) {
+      if (
+        question.options.length < MIN_OPTIONS_PER_QUESTION ||
+        question.options.length > MAX_OPTIONS_PER_QUESTION
+      ) {
+        ctx.addIssue({
+          code: 'custom',
+          message: `Câu hỏi SINGLE_CHOICE phải có từ ${MIN_OPTIONS_PER_QUESTION} đến ${MAX_OPTIONS_PER_QUESTION} phương án.`,
+          path: ['options'],
+        })
+      } else if (correctCount !== 1) {
         ctx.addIssue({
           code: 'custom',
           message: 'Câu hỏi SINGLE_CHOICE phải có đúng 1 đáp án đúng.',
+          path: ['options'],
+        })
+      }
+      return
+    }
+
+    if (question.type === 'MULTIPLE_CHOICE') {
+      if (
+        question.options.length < MIN_OPTIONS_PER_QUESTION ||
+        question.options.length > MAX_OPTIONS_PER_QUESTION
+      ) {
+        ctx.addIssue({
+          code: 'custom',
+          message: `Câu hỏi MULTIPLE_CHOICE phải có từ ${MIN_OPTIONS_PER_QUESTION} đến ${MAX_OPTIONS_PER_QUESTION} phương án.`,
+          path: ['options'],
+        })
+      } else if (correctCount < MIN_MULTIPLE_CHOICE_CORRECT) {
+        ctx.addIssue({
+          code: 'custom',
+          message: `Câu hỏi MULTIPLE_CHOICE phải có ít nhất ${MIN_MULTIPLE_CHOICE_CORRECT} đáp án đúng.`,
+          path: ['options'],
+        })
+      }
+      return
+    }
+
+    if (question.type === 'TRUE_FALSE') {
+      if (question.options.length !== TRUE_FALSE_OPTION_COUNT) {
+        ctx.addIssue({
+          code: 'custom',
+          message: `Câu hỏi TRUE_FALSE phải có đúng ${TRUE_FALSE_OPTION_COUNT} phương án (Đúng / Sai).`,
+          path: ['options'],
+        })
+      } else if (correctCount !== 1) {
+        ctx.addIssue({
+          code: 'custom',
+          message: 'Câu hỏi TRUE_FALSE phải có đúng 1 đáp án đúng.',
+          path: ['options'],
+        })
+      }
+      return
+    }
+
+    if (question.type === 'FILL_BLANK') {
+      if (
+        question.options.length < MIN_FILL_BLANK_ANSWERS ||
+        question.options.length > MAX_FILL_BLANK_ANSWERS
+      ) {
+        ctx.addIssue({
+          code: 'custom',
+          message: `Câu hỏi FILL_BLANK phải có từ ${MIN_FILL_BLANK_ANSWERS} đến ${MAX_FILL_BLANK_ANSWERS} đáp án được chấp nhận.`,
+          path: ['options'],
+        })
+      } else if (correctCount !== question.options.length) {
+        ctx.addIssue({
+          code: 'custom',
+          message: 'Mọi đáp án chấp nhận của câu hỏi FILL_BLANK phải được đánh dấu đúng.',
           path: ['options'],
         })
       }
@@ -844,30 +939,49 @@ export function validateParsedQuizObject(
 
     // type (defaults to SINGLE_CHOICE when omitted/null/empty)
     let normalizedType: SupportedQuestionType = 'SINGLE_CHOICE'
+    let hasValidType = true
     if (rawQuestion.type !== undefined && rawQuestion.type !== null) {
       if (typeof rawQuestion.type !== 'string') {
+        hasValidType = false
         errors.push({
           severity: 'error',
           code: 'UNSUPPORTED_QUESTION_TYPE',
           questionNumber,
           field: 'type',
-          message: `Câu ${questionNumber}: Trường "type" phải là chuỗi (hiện hỗ trợ: ${SUPPORTED_QUESTION_TYPES.join(', ')}).`,
+          message: `Câu ${questionNumber}: Trường "type" phải là chuỗi (hỗ trợ: ${SUPPORTED_QUESTION_TYPES.join(', ')}).`,
         })
       } else {
         const trimmedType = rawQuestion.type.trim()
         if (trimmedType.length > 0) {
-          if ((SUPPORTED_QUESTION_TYPES as readonly string[]).includes(trimmedType)) {
-            normalizedType = trimmedType as SupportedQuestionType
+          if (isSupportedQuestionType(trimmedType)) {
+            normalizedType = trimmedType
           } else {
+            hasValidType = false
             errors.push({
               severity: 'error',
               code: 'UNSUPPORTED_QUESTION_TYPE',
               questionNumber,
               field: 'type',
-              message: `Câu ${questionNumber}: Loại câu hỏi "${trimmedType}" chưa được hỗ trợ ở phiên bản hiện tại (chỉ hỗ trợ: ${SUPPORTED_QUESTION_TYPES.join(', ')}).`,
+              message: `Câu ${questionNumber}: Loại câu hỏi "${trimmedType}" không được hỗ trợ (chỉ hỗ trợ: ${SUPPORTED_QUESTION_TYPES.join(', ')}).`,
             })
           }
         }
+      }
+    }
+
+    // caseSensitive (optional boolean, meaningful for FILL_BLANK)
+    let normalizedCaseSensitive = false
+    if (rawQuestion.caseSensitive !== undefined && rawQuestion.caseSensitive !== null) {
+      if (typeof rawQuestion.caseSensitive !== 'boolean') {
+        errors.push({
+          severity: 'error',
+          code: 'INVALID_FIELD_TYPE',
+          questionNumber,
+          field: 'caseSensitive',
+          message: `Câu ${questionNumber}: Trường "caseSensitive" phải là giá trị boolean (true hoặc false).`,
+        })
+      } else if (normalizedType === 'FILL_BLANK') {
+        normalizedCaseSensitive = rawQuestion.caseSensitive
       }
     }
 
@@ -949,9 +1063,143 @@ export function validateParsedQuizObject(
       warnings,
     )
 
-    // options
+    // options / acceptedAnswers validation by question type
     const normalizedOptions: NormalizedOptionImport[] = []
-    if (!Array.isArray(rawQuestion.options)) {
+    if (hasValidType && normalizedType === 'FILL_BLANK') {
+      if (!Array.isArray(rawQuestion.acceptedAnswers)) {
+        errors.push({
+          severity: 'error',
+          code: 'MISSING_ACCEPTED_ANSWERS',
+          questionNumber,
+          field: 'acceptedAnswers',
+          message: `Câu ${questionNumber}: Câu hỏi điền từ (FILL_BLANK) cần trường "acceptedAnswers" dạng mảng chuỗi các đáp án được chấp nhận.`,
+        })
+      } else if (rawQuestion.acceptedAnswers.length === 0) {
+        errors.push({
+          severity: 'error',
+          code: 'EMPTY_ACCEPTED_ANSWERS',
+          questionNumber,
+          field: 'acceptedAnswers',
+          message: `Câu ${questionNumber}: Danh sách "acceptedAnswers" đang rỗng. Cần ít nhất ${MIN_FILL_BLANK_ANSWERS} đáp án được chấp nhận.`,
+        })
+      } else if (rawQuestion.acceptedAnswers.length > MAX_FILL_BLANK_ANSWERS) {
+        errors.push({
+          severity: 'error',
+          code: 'TOO_MANY_ACCEPTED_ANSWERS',
+          questionNumber,
+          field: 'acceptedAnswers',
+          message: `Câu ${questionNumber}: Tối đa ${MAX_FILL_BLANK_ANSWERS} đáp án chấp nhận (hiện có ${rawQuestion.acceptedAnswers.length}).`,
+        })
+      } else {
+        const seenNormalizedAnswers = new Map<string, number>()
+
+        for (let j = 0; j < rawQuestion.acceptedAnswers.length; j += 1) {
+          const answerNumber = j + 1
+          const rawAns = rawQuestion.acceptedAnswers[j]
+
+          if (typeof rawAns !== 'string' || rawAns.trim().length === 0) {
+            errors.push({
+              severity: 'error',
+              code: 'INVALID_ACCEPTED_ANSWER_ITEM',
+              questionNumber,
+              optionNumber: answerNumber,
+              field: 'acceptedAnswers',
+              message: `Câu ${questionNumber}, Đáp án ${answerNumber}: Mỗi phần tử trong "acceptedAnswers" phải là chuỗi không rỗng.`,
+            })
+            continue
+          }
+
+          const trimmedAns = rawAns.trim()
+          if (trimmedAns.length > FILL_BLANK_ANSWER_MAX_LENGTH) {
+            errors.push({
+              severity: 'error',
+              code: 'INVALID_ACCEPTED_ANSWER_ITEM',
+              questionNumber,
+              optionNumber: answerNumber,
+              field: 'acceptedAnswers',
+              message: `Câu ${questionNumber}, Đáp án ${answerNumber}: Độ dài tối đa ${FILL_BLANK_ANSWER_MAX_LENGTH} ký tự.`,
+            })
+            continue
+          }
+
+          const canonicalKey = normalizeFillBlankAnswer(trimmedAns, normalizedCaseSensitive)
+          const duplicateAt = seenNormalizedAnswers.get(canonicalKey)
+          if (duplicateAt !== undefined) {
+            warnings.push({
+              severity: 'warning',
+              code: 'DUPLICATE_ACCEPTED_ANSWER',
+              questionNumber,
+              optionNumber: answerNumber,
+              field: 'acceptedAnswers',
+              message: `Câu ${questionNumber}, Đáp án ${answerNumber} ("${trimmedAns}") trùng với Đáp án ${duplicateAt} sau khi chuẩn hóa và sẽ được gộp tự động.`,
+            })
+            continue
+          }
+
+          seenNormalizedAnswers.set(canonicalKey, answerNumber)
+          normalizedOptions.push({
+            text: trimmedAns,
+            isCorrect: true,
+            explanation: null,
+          })
+        }
+      }
+
+      if (normalizedExplanation === null) {
+        warnings.push({
+          severity: 'warning',
+          code: 'MISSING_QUESTION_EXPLANATION',
+          questionNumber,
+          field: 'explanation',
+          message: `Câu ${questionNumber}: Câu hỏi điền từ chưa có giải thích chung ("explanation"). Bạn vẫn có thể lưu và bổ sung sau.`,
+        })
+      }
+    } else if (
+      hasValidType &&
+      normalizedType === 'TRUE_FALSE' &&
+      (rawQuestion.options === undefined || rawQuestion.options === null)
+    ) {
+      // Shorthand support for TRUE_FALSE: { "type": "TRUE_FALSE", "question": "...", "correctAnswer": true }
+      if (typeof rawQuestion.correctAnswer === 'boolean') {
+        normalizedOptions.push(
+          {
+            text: TRUE_FALSE_DEFAULT_TEXTS.trueLabel,
+            isCorrect: rawQuestion.correctAnswer === true,
+            explanation: null,
+          },
+          {
+            text: TRUE_FALSE_DEFAULT_TEXTS.falseLabel,
+            isCorrect: rawQuestion.correctAnswer === false,
+            explanation: null,
+          },
+        )
+        if (normalizedExplanation === null) {
+          warnings.push({
+            severity: 'warning',
+            code: 'MISSING_QUESTION_EXPLANATION',
+            questionNumber,
+            field: 'explanation',
+            message: `Câu ${questionNumber}: Câu hỏi Đúng/Sai dùng dạng gọn ("correctAnswer") nhưng chưa có giải thích ("explanation").`,
+          })
+        }
+      } else if (rawQuestion.correctAnswer !== undefined && rawQuestion.correctAnswer !== null) {
+        errors.push({
+          severity: 'error',
+          code: 'INVALID_CORRECT_ANSWER',
+          questionNumber,
+          field: 'correctAnswer',
+          message: `Câu ${questionNumber}: Trường "correctAnswer" của câu Đúng/Sai phải là giá trị boolean (true hoặc false).`,
+        })
+      } else {
+        errors.push({
+          severity: 'error',
+          code: 'MISSING_OPTIONS',
+          questionNumber,
+          field: 'options',
+          message: `Câu ${questionNumber}: Câu hỏi Đúng/Sai (TRUE_FALSE) cần "options" gồm 2 phương án Đúng/Sai hoặc trường "correctAnswer" (true/false).`,
+        })
+      }
+    } else if (!Array.isArray(rawQuestion.options)) {
       errors.push({
         severity: 'error',
         code: 'MISSING_OPTIONS',
@@ -961,7 +1209,17 @@ export function validateParsedQuizObject(
       })
     } else {
       const optionCount = rawQuestion.options.length
-      if (optionCount < MIN_OPTIONS_PER_QUESTION) {
+      if (hasValidType && normalizedType === 'TRUE_FALSE') {
+        if (optionCount !== TRUE_FALSE_OPTION_COUNT) {
+          errors.push({
+            severity: 'error',
+            code: 'INVALID_TRUE_FALSE_OPTION_COUNT',
+            questionNumber,
+            field: 'options',
+            message: `Câu ${questionNumber}: Câu hỏi Đúng/Sai (TRUE_FALSE) phải có đúng ${TRUE_FALSE_OPTION_COUNT} phương án (hiện có ${optionCount}).`,
+          })
+        }
+      } else if (optionCount < MIN_OPTIONS_PER_QUESTION) {
         errors.push({
           severity: 'error',
           code: 'TOO_FEW_OPTIONS',
@@ -977,7 +1235,11 @@ export function validateParsedQuizObject(
           field: 'options',
           message: `Câu ${questionNumber}: Tối đa ${MAX_OPTIONS_PER_QUESTION} phương án trả lời (hiện có ${optionCount}).`,
         })
-      } else if (optionCount !== STANDARD_OPTIONS_PER_QUESTION) {
+      } else if (
+        hasValidType &&
+        normalizedType === 'SINGLE_CHOICE' &&
+        optionCount !== STANDARD_OPTIONS_PER_QUESTION
+      ) {
         warnings.push({
           severity: 'warning',
           code: 'NON_STANDARD_OPTION_COUNT',
@@ -1096,28 +1358,77 @@ export function validateParsedQuizObject(
         })
       }
 
-      if (
-        normalizedType === 'SINGLE_CHOICE' &&
-        optionCount >= MIN_OPTIONS_PER_QUESTION &&
-        optionCount <= MAX_OPTIONS_PER_QUESTION &&
-        !hasInvalidOptionStructure
-      ) {
-        if (correctCount === 0) {
-          errors.push({
-            severity: 'error',
-            code: 'MISSING_CORRECT_OPTION',
-            questionNumber,
-            field: 'options',
-            message: `Câu ${questionNumber}: Chưa có phương án nào được đánh dấu "isCorrect": true.`,
-          })
-        } else if (correctCount > 1) {
-          errors.push({
-            severity: 'error',
-            code: 'MULTIPLE_CORRECT_OPTIONS',
-            questionNumber,
-            field: 'options',
-            message: `Câu ${questionNumber}: Câu hỏi một đáp án (SINGLE_CHOICE) chỉ được có duy nhất 1 phương án đúng (hiện có ${correctCount}).`,
-          })
+      if (hasValidType && !hasInvalidOptionStructure) {
+        if (
+          normalizedType === 'SINGLE_CHOICE' &&
+          optionCount >= MIN_OPTIONS_PER_QUESTION &&
+          optionCount <= MAX_OPTIONS_PER_QUESTION
+        ) {
+          if (correctCount === 0) {
+            errors.push({
+              severity: 'error',
+              code: 'MISSING_CORRECT_OPTION',
+              questionNumber,
+              field: 'options',
+              message: `Câu ${questionNumber}: Chưa có phương án nào được đánh dấu "isCorrect": true.`,
+            })
+          } else if (correctCount > 1) {
+            errors.push({
+              severity: 'error',
+              code: 'MULTIPLE_CORRECT_OPTIONS',
+              questionNumber,
+              field: 'options',
+              message: `Câu ${questionNumber}: Câu hỏi một đáp án (SINGLE_CHOICE) chỉ được có duy nhất 1 phương án đúng (hiện có ${correctCount}).`,
+            })
+          }
+        } else if (
+          normalizedType === 'MULTIPLE_CHOICE' &&
+          optionCount >= MIN_OPTIONS_PER_QUESTION &&
+          optionCount <= MAX_OPTIONS_PER_QUESTION
+        ) {
+          if (correctCount === 0) {
+            errors.push({
+              severity: 'error',
+              code: 'MISSING_CORRECT_OPTION',
+              questionNumber,
+              field: 'options',
+              message: `Câu ${questionNumber}: Chưa có phương án nào được đánh dấu "isCorrect": true.`,
+            })
+          } else if (correctCount < MIN_MULTIPLE_CHOICE_CORRECT) {
+            errors.push({
+              severity: 'error',
+              code: 'TOO_FEW_CORRECT_OPTIONS',
+              questionNumber,
+              field: 'options',
+              message: `Câu ${questionNumber}: Câu hỏi nhiều đáp án (MULTIPLE_CHOICE) phải có ít nhất ${MIN_MULTIPLE_CHOICE_CORRECT} phương án đúng (hiện có ${correctCount}). Nếu chỉ có 1 đáp án đúng, hãy đổi "type" sang "SINGLE_CHOICE".`,
+            })
+          } else if (correctCount === optionCount) {
+            warnings.push({
+              severity: 'warning',
+              code: 'ALL_OPTIONS_CORRECT',
+              questionNumber,
+              field: 'options',
+              message: `Câu ${questionNumber}: Tất cả ${optionCount} phương án đều đang được đánh dấu là đáp án đúng.`,
+            })
+          }
+        } else if (normalizedType === 'TRUE_FALSE' && optionCount === TRUE_FALSE_OPTION_COUNT) {
+          if (correctCount === 0) {
+            errors.push({
+              severity: 'error',
+              code: 'MISSING_CORRECT_OPTION',
+              questionNumber,
+              field: 'options',
+              message: `Câu ${questionNumber}: Câu hỏi Đúng/Sai phải có 1 phương án được đánh dấu "isCorrect": true.`,
+            })
+          } else if (correctCount > 1) {
+            errors.push({
+              severity: 'error',
+              code: 'MULTIPLE_CORRECT_OPTIONS',
+              questionNumber,
+              field: 'options',
+              message: `Câu ${questionNumber}: Câu hỏi Đúng/Sai chỉ được có duy nhất 1 phương án đúng (hiện có ${correctCount}).`,
+            })
+          }
         }
       }
     }
@@ -1132,6 +1443,7 @@ export function validateParsedQuizObject(
         explanation: normalizedExplanation,
         imageUrl: normalizedImageUrl,
         explanationImageUrl: normalizedExplanationImageUrl,
+        caseSensitive: normalizedCaseSensitive,
         options: normalizedOptions,
       })
     }

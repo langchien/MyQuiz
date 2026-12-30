@@ -102,8 +102,8 @@ export function QuestionEditorSheet({
   const resolvedDescription =
     description ??
     (mode === 'create'
-      ? 'Soạn nội dung câu hỏi, tối thiểu 2 phương án và chọn đúng 1 đáp án đúng.'
-      : 'Chỉnh sửa trực tiếp câu hỏi, phương án và giải thích mà không làm mất lịch sử học tập.')
+      ? 'Chọn dạng câu hỏi (1 đáp án, nhiều đáp án, điền từ hoặc Đúng/Sai) và soạn nội dung.'
+      : 'Chỉnh sửa trực tiếp câu hỏi, đáp án và giải thích mà không làm mất lịch sử học tập.')
 
   const bodyKey = `${mode}-${mode === 'edit' ? (question?.id ?? 'none') : (quizSetId ?? 'new')}`
 
@@ -179,8 +179,8 @@ export function QuickEditQuestionSheet({
         <InfoIcon className="text-warning" />
         <AlertTitle>Câu hỏi này đã được trả lời trong phiên hiện tại</AlertTitle>
         <AlertDescription className="text-foreground">
-          Nếu đổi đáp án đúng, kết quả câu này sẽ tự tính lại ngay. Nếu xóa đúng phương án bạn vừa
-          chọn, câu sẽ mở khóa để bạn chọn lại.
+          Nếu đổi đáp án đúng hoặc cấu hình chấm điểm, kết quả câu này sẽ tự tính lại ngay. Nếu đổi
+          sang dạng câu hỏi khác hoặc xóa phương án bạn vừa chọn, câu sẽ mở khóa để bạn làm lại.
         </AlertDescription>
       </Alert>
     ) : context === 'summary' ? (

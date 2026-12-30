@@ -4,7 +4,7 @@ import { getFolderAncestors, getSubtreeFolderIds } from '@/features/folders/tree
 import {
   buildPracticeQuestions,
   createAttemptId,
-  isValidSingleChoiceQuestion,
+  isValidPracticeQuestion,
 } from '@/features/quiz/engine'
 import type { PracticeOption, PracticeQuestion, PracticeQuizData } from '@/features/quiz/schemas'
 import { db, type PrismaDb } from '@/lib/prisma'
@@ -122,7 +122,7 @@ async function resolveSource(
       .include('questions', (q) =>
         q
           .select('id', 'type', 'position')
-          .include('options', (o) => o.select('isCorrect'))
+          .include('options', (o) => o.select('text', 'isCorrect'))
           .orderBy([(item) => item.position.asc(), (item) => item.id.asc()]),
       )
       .with((q) => scope !== null && q.where((s) => s.folderId.in(scope)))
@@ -137,7 +137,7 @@ async function resolveSource(
       const questionRefs: ValidQuestionRef[] = []
       let skipped = 0
       for (const question of row.questions) {
-        if (isValidSingleChoiceQuestion(question)) {
+        if (isValidPracticeQuestion(question)) {
           questionRefs.push({ id: question.id, quizSetId: row.id, position: question.position })
         } else {
           skipped += 1
@@ -302,6 +302,7 @@ export async function fetchCustomPracticeQuiz(
       'explanation',
       'imageUrl',
       'explanationImageUrl',
+      'caseSensitive',
       'position',
     )
     .include('options', (o) =>
@@ -316,7 +317,7 @@ export async function fetchCustomPracticeQuiz(
   const sampledQuestions: PracticeQuestion[] = []
   for (const ref of sampledRefs) {
     const row = rowById.get(ref.id)
-    if (!row || !isValidSingleChoiceQuestion(row)) {
+    if (!row || !isValidPracticeQuestion(row)) {
       continue
     }
     const questionOptions: PracticeOption[] = row.options.map((opt) => ({
@@ -328,12 +329,13 @@ export async function fetchCustomPracticeQuiz(
     }))
     sampledQuestions.push({
       id: row.id,
-      type: 'SINGLE_CHOICE',
+      type: row.type,
       content: row.content,
       hint: row.hint,
       explanation: row.explanation,
       imageUrl: row.imageUrl,
       explanationImageUrl: row.explanationImageUrl,
+      caseSensitive: row.caseSensitive,
       position: row.position,
       options: questionOptions,
       sourceQuizSetTitle: titleBySetId.get(ref.quizSetId) ?? null,

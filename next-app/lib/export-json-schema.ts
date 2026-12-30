@@ -11,9 +11,13 @@ import {
   type AllowedImageMimeType,
 } from './image-upload-config'
 import {
+  MAX_FILL_BLANK_ANSWERS,
   MAX_OPTIONS_PER_QUESTION,
+  MIN_FILL_BLANK_ANSWERS,
+  MIN_MULTIPLE_CHOICE_CORRECT,
   MIN_OPTIONS_PER_QUESTION,
   SUPPORTED_QUESTION_TYPES,
+  TRUE_FALSE_OPTION_COUNT,
   extractJsonPayload,
   formatJsonSyntaxErrorVi,
   isValidImageUrl,
@@ -22,12 +26,11 @@ import {
   type JsonExtractionResult,
   type JsonSyntaxErrorDetail,
   type NormalizedQuizImport,
-  type SupportedQuestionType,
 } from './quiz-json-schema'
 import { normalizeTagNameForCompare, validateTagName } from './tag-utils'
 
-export const EXPORT_SCHEMA_VERSION = 3 as const
-export const SUPPORTED_EXPORT_SCHEMA_VERSIONS = [1, 2, 3] as const
+export const EXPORT_SCHEMA_VERSION = 4 as const
+export const SUPPORTED_EXPORT_SCHEMA_VERSIONS = [1, 2, 3, 4] as const
 export type SupportedExportSchemaVersion = (typeof SUPPORTED_EXPORT_SCHEMA_VERSIONS)[number]
 
 export const EXPORT_TYPES = ['quiz_set', 'folder_branch', 'full_backup'] as const
@@ -76,9 +79,9 @@ export interface ExportQuestionOptionPayload {
   explanation: string | null
 }
 
-export interface ExportQuestionPayload {
+export interface ExportChoiceQuestionPayload {
   id: string
-  type: SupportedQuestionType
+  type: 'SINGLE_CHOICE' | 'MULTIPLE_CHOICE' | 'TRUE_FALSE'
   question: string
   hint: string | null
   explanation: string | null
@@ -86,6 +89,20 @@ export interface ExportQuestionPayload {
   explanationImageUrl: string | null
   options: ExportQuestionOptionPayload[]
 }
+
+export interface ExportFillBlankQuestionPayload {
+  id: string
+  type: 'FILL_BLANK'
+  question: string
+  hint: string | null
+  explanation: string | null
+  imageUrl: string | null
+  explanationImageUrl: string | null
+  acceptedAnswers: string[]
+  caseSensitive: boolean
+}
+
+export type ExportQuestionPayload = ExportChoiceQuestionPayload | ExportFillBlankQuestionPayload
 
 export interface QuizSetExportPayload {
   schemaVersion: typeof EXPORT_SCHEMA_VERSION
@@ -269,6 +286,7 @@ export const backupQuestionRowSchema = z
       .trim()
       .transform((v) => (v.length > 0 ? v : null))
       .nullable(),
+    caseSensitive: z.boolean().default(false),
     position: z.number().int().min(0),
     createdAt: isoDateStringSchema,
     updatedAt: isoDateStringSchema,
@@ -1371,23 +1389,64 @@ export function validateFullBackupJson(rawInput: string): FullBackupValidationRe
   }
 
   for (const [qId, q] of questionMap.entries()) {
+    const opts = optionsByQuestion.get(qId) ?? []
+    const correctCount = opts.filter((o) => o.isCorrect).length
+
     if (q.type === 'SINGLE_CHOICE') {
-      const opts = optionsByQuestion.get(qId) ?? []
       if (opts.length < MIN_OPTIONS_PER_QUESTION || opts.length > MAX_OPTIONS_PER_QUESTION) {
         addError({
           code: 'INVALID_QUESTION_OPTIONS',
           path: 'data.questionOptions',
           message: `Câu hỏi id=${qId} có ${opts.length} phương án (cần từ ${MIN_OPTIONS_PER_QUESTION} đến ${MAX_OPTIONS_PER_QUESTION}).`,
         })
-      } else {
-        const correctCount = opts.filter((o) => o.isCorrect).length
-        if (correctCount !== 1) {
-          addError({
-            code: 'INVALID_QUESTION_OPTIONS',
-            path: 'data.questionOptions',
-            message: `Câu hỏi SINGLE_CHOICE id=${qId} phải có đúng 1 đáp án đúng (hiện có ${correctCount}).`,
-          })
-        }
+      } else if (correctCount !== 1) {
+        addError({
+          code: 'INVALID_QUESTION_OPTIONS',
+          path: 'data.questionOptions',
+          message: `Câu hỏi SINGLE_CHOICE id=${qId} phải có đúng 1 đáp án đúng (hiện có ${correctCount}).`,
+        })
+      }
+    } else if (q.type === 'MULTIPLE_CHOICE') {
+      if (opts.length < MIN_OPTIONS_PER_QUESTION || opts.length > MAX_OPTIONS_PER_QUESTION) {
+        addError({
+          code: 'INVALID_QUESTION_OPTIONS',
+          path: 'data.questionOptions',
+          message: `Câu hỏi MULTIPLE_CHOICE id=${qId} có ${opts.length} phương án (cần từ ${MIN_OPTIONS_PER_QUESTION} đến ${MAX_OPTIONS_PER_QUESTION}).`,
+        })
+      } else if (correctCount < MIN_MULTIPLE_CHOICE_CORRECT) {
+        addError({
+          code: 'INVALID_QUESTION_OPTIONS',
+          path: 'data.questionOptions',
+          message: `Câu hỏi MULTIPLE_CHOICE id=${qId} phải có ít nhất ${MIN_MULTIPLE_CHOICE_CORRECT} đáp án đúng (hiện có ${correctCount}).`,
+        })
+      }
+    } else if (q.type === 'TRUE_FALSE') {
+      if (opts.length !== TRUE_FALSE_OPTION_COUNT) {
+        addError({
+          code: 'INVALID_QUESTION_OPTIONS',
+          path: 'data.questionOptions',
+          message: `Câu hỏi TRUE_FALSE id=${qId} phải có đúng ${TRUE_FALSE_OPTION_COUNT} phương án (hiện có ${opts.length}).`,
+        })
+      } else if (correctCount !== 1) {
+        addError({
+          code: 'INVALID_QUESTION_OPTIONS',
+          path: 'data.questionOptions',
+          message: `Câu hỏi TRUE_FALSE id=${qId} phải có đúng 1 đáp án đúng (hiện có ${correctCount}).`,
+        })
+      }
+    } else if (q.type === 'FILL_BLANK') {
+      if (opts.length < MIN_FILL_BLANK_ANSWERS || opts.length > MAX_FILL_BLANK_ANSWERS) {
+        addError({
+          code: 'INVALID_QUESTION_OPTIONS',
+          path: 'data.questionOptions',
+          message: `Câu hỏi FILL_BLANK id=${qId} phải có từ ${MIN_FILL_BLANK_ANSWERS} đến ${MAX_FILL_BLANK_ANSWERS} đáp án chấp nhận (hiện có ${opts.length}).`,
+        })
+      } else if (correctCount !== opts.length) {
+        addError({
+          code: 'INVALID_QUESTION_OPTIONS',
+          path: 'data.questionOptions',
+          message: `Câu hỏi FILL_BLANK id=${qId}: mọi đáp án chấp nhận phải có isCorrect = true.`,
+        })
       }
     }
   }

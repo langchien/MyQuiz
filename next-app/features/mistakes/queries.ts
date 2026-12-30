@@ -4,7 +4,7 @@ import { buildFolderTree, getFolderAncestors, getSubtreeFolderIds } from '@/feat
 import {
   buildPracticeQuestions,
   createAttemptId,
-  isValidSingleChoiceQuestion,
+  isValidPracticeQuestion,
 } from '@/features/quiz/engine'
 import type { PracticeOption, PracticeQuestion, PracticeQuizData } from '@/features/quiz/schemas'
 import { sampleQuestionsWithoutReplacement } from '@/features/search/custom-practice'
@@ -109,6 +109,7 @@ export async function fetchMistakeWorkspaceData(dbClient: PrismaDb): Promise<Mis
               'explanation',
               'imageUrl',
               'explanationImageUrl',
+              'caseSensitive',
               'position',
             )
             .include('options', (o) =>
@@ -190,6 +191,7 @@ export async function fetchMistakeWorkspaceData(dbClient: PrismaDb): Promise<Mis
           explanation: question.explanation,
           imageUrl: question.imageUrl,
           explanationImageUrl: question.explanationImageUrl,
+          caseSensitive: question.caseSensitive,
           position: question.position,
           options,
         },
@@ -200,7 +202,7 @@ export async function fetchMistakeWorkspaceData(dbClient: PrismaDb): Promise<Mis
         folderPath: pathById.get(quizSet.folderId) ?? folder?.name ?? 'Thư mục',
         folderAncestorIds: ancestorIdsById.get(quizSet.folderId) ?? [quizSet.folderId],
         tags: itemTags,
-        isValidForPractice: isValidSingleChoiceQuestion({
+        isValidForPractice: isValidPracticeQuestion({
           type: question.type,
           options,
         }),
@@ -315,6 +317,7 @@ export async function fetchMistakePracticeQuiz(
             'explanation',
             'imageUrl',
             'explanationImageUrl',
+            'caseSensitive',
             'position',
           )
           .include('options', (o) =>
@@ -415,6 +418,7 @@ export async function fetchMistakePracticeQuiz(
         explanation: question.explanation,
         imageUrl: question.imageUrl,
         explanationImageUrl: question.explanationImageUrl,
+        caseSensitive: question.caseSensitive,
         position: question.position,
         options,
       },
@@ -425,7 +429,7 @@ export async function fetchMistakePracticeQuiz(
       folderPath: pathById.get(quizSet.folderId) ?? folder?.name ?? 'Thư mục',
       folderAncestorIds: ancestorIdsById.get(quizSet.folderId) ?? [quizSet.folderId],
       tags: itemTags,
-      isValidForPractice: isValidSingleChoiceQuestion({
+      isValidForPractice: isValidPracticeQuestion({
         type: question.type,
         options,
       }),
@@ -487,6 +491,7 @@ export async function fetchMistakePracticeQuiz(
     explanation: item.question.explanation,
     imageUrl: item.question.imageUrl,
     explanationImageUrl: item.question.explanationImageUrl,
+    caseSensitive: item.question.caseSensitive,
     position: item.question.position,
     options: item.question.options,
     sourceQuizSetTitle: item.quizSetTitle,

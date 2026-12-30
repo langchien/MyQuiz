@@ -8,7 +8,7 @@ import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert'
 import { Badge } from '@/components/ui/badge'
 import { toast } from '@/components/ui/toast'
 import { QuickEditQuestionSheet, type EditableQuestion } from '@/features/editor/public-client'
-import { isValidSingleChoiceQuestion } from '@/features/quiz/engine'
+import { isValidPracticeQuestion } from '@/features/quiz/engine'
 import { markMistakesResolvedAction, reopenMistakesAction } from '../actions'
 import type {
   MistakeFilter,
@@ -220,10 +220,11 @@ export function MistakesWorkspace({
             explanation: saved.explanation,
             imageUrl: saved.imageUrl,
             explanationImageUrl: saved.explanationImageUrl,
+            caseSensitive: saved.caseSensitive,
             position: saved.position,
             options: nextOptions,
           },
-          isValidForPractice: isValidSingleChoiceQuestion({
+          isValidForPractice: isValidPracticeQuestion({
             type: saved.type,
             options: nextOptions,
           }),

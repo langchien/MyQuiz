@@ -159,16 +159,31 @@ export interface LearningStatsData {
   error?: string
 }
 
-export const attemptAnswerInputSchema: z.ZodType<AttemptAnswerInput> = z.object({
-  questionId: uuidSchema,
-  selectedOptionIds: z
-    .array(uuidSchema)
-    .min(1, 'Mỗi câu trả lời phải có ít nhất một phương án được chọn.'),
-  submittedText: z.string().nullable().optional(),
-  isCorrect: z.boolean(),
-  usedHint: z.boolean(),
-  answeredAtIso: isoDatetimeSchema,
-})
+export const attemptAnswerInputSchema: z.ZodType<AttemptAnswerInput> = z
+  .object({
+    questionId: uuidSchema,
+    selectedOptionIds: z.array(uuidSchema),
+    submittedText: z
+      .string()
+      .max(2_000, 'Câu trả lời điền từ tối đa 2000 ký tự.')
+      .nullable()
+      .optional(),
+    isCorrect: z.boolean(),
+    usedHint: z.boolean(),
+    answeredAtIso: isoDatetimeSchema,
+  })
+  .superRefine((data, ctx) => {
+    const hasSelectedOptions = data.selectedOptionIds.length > 0
+    const hasSubmittedText =
+      typeof data.submittedText === 'string' && data.submittedText.trim().length > 0
+    if (!hasSelectedOptions && !hasSubmittedText) {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['selectedOptionIds'],
+        message: 'Mỗi câu trả lời phải có ít nhất một phương án được chọn hoặc nội dung điền từ.',
+      })
+    }
+  })
 
 export const saveQuizAttemptInputSchema: z.ZodType<SaveQuizAttemptInput> = z
   .object({

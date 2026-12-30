@@ -161,7 +161,8 @@ export function useAttemptHistorySaver({
     if (!cachedPayload || cachedPayload.attemptId !== attemptId) {
       const formattedAnswers: AttemptAnswerInput[] = answers.map((answer) => ({
         questionId: answer.questionId,
-        selectedOptionIds: [answer.selectedOptionId],
+        selectedOptionIds: answer.selectedOptionIds,
+        submittedText: answer.submittedText,
         isCorrect: answer.isCorrect,
         usedHint: answer.usedHint,
         answeredAtIso: answer.answeredAtIso,

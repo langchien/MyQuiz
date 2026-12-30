@@ -1,6 +1,10 @@
 import { TagServiceError, resolveAndAttachTagsInTx } from '@/features/tags/service'
 import type { PrismaDb } from '@/lib/prisma'
-import { validateQuizImportJson, type QuizImportIssue } from '@/lib/quiz-json-schema'
+import {
+  validateQuizImportJson,
+  type QuizImportIssue,
+  type SupportedQuestionType,
+} from '@/lib/quiz-json-schema'
 import {
   MAX_IMPORT_FILE_BYTES,
   MAX_QUESTIONS_PER_IMPORT,
@@ -127,23 +131,25 @@ export async function importQuizSet(
       const rowsWithPreservedId: Array<{
         id: string
         quizSetId: string
-        type: 'SINGLE_CHOICE'
+        type: SupportedQuestionType
         content: string
         hint: string | null
         explanation: string | null
         imageUrl: string | null
         explanationImageUrl: string | null
+        caseSensitive: boolean
         position: number
       }> = []
 
       const rowsWithAutoId: Array<{
         quizSetId: string
-        type: 'SINGLE_CHOICE'
+        type: SupportedQuestionType
         content: string
         hint: string | null
         explanation: string | null
         imageUrl: string | null
         explanationImageUrl: string | null
+        caseSensitive: boolean
         position: number
       }> = []
 
@@ -161,6 +167,7 @@ export async function importQuizSet(
           explanation: q.explanation,
           imageUrl: q.imageUrl,
           explanationImageUrl: q.explanationImageUrl,
+          caseSensitive: q.type === 'FILL_BLANK' ? q.caseSensitive : false,
           position,
         }
 

@@ -1,15 +1,19 @@
 'use client'
 
 import { useEffect } from 'react'
+import type { SupportedQuestionType } from '@/lib/question-types'
 
 export interface UseQuizKeyboardOptions {
   enabled: boolean
+  questionType: SupportedQuestionType
   optionCount: number
   canSelectOption: boolean
+  canSubmitPending: boolean
   hasHint: boolean
   canGoNext: boolean
   canGoPrev: boolean
   onSelectOptionIndex: (index: number) => void
+  onSubmitPending?: () => void
   onToggleHint: () => void
   onGoNext: () => void
   onGoPrev: () => void
@@ -49,12 +53,15 @@ function hasOpenModalDialog(): boolean {
 
 export function useQuizKeyboard({
   enabled,
+  questionType,
   optionCount,
   canSelectOption,
+  canSubmitPending,
   hasHint,
   canGoNext,
   canGoPrev,
   onSelectOptionIndex,
+  onSubmitPending,
   onToggleHint,
   onGoNext,
   onGoPrev,
@@ -64,6 +71,8 @@ export function useQuizKeyboard({
     if (!enabled) {
       return
     }
+
+    const supportsOptionShortcuts = questionType !== 'FILL_BLANK'
 
     const handleKeyDown = (event: KeyboardEvent) => {
       if (event.ctrlKey || event.metaKey || event.altKey || event.isComposing) {
@@ -78,7 +87,7 @@ export function useQuizKeyboard({
 
       const key = event.key
 
-      if (key >= '1' && key <= '8') {
+      if (supportsOptionShortcuts && key >= '1' && key <= '8') {
         const index = Number(key) - 1
         if (index < optionCount && canSelectOption) {
           event.preventDefault()
@@ -93,7 +102,7 @@ export function useQuizKeyboard({
         if (hasHint) {
           event.preventDefault()
           onToggleHint()
-        } else if (optionCount >= 8 && canSelectOption) {
+        } else if (supportsOptionShortcuts && optionCount >= 8 && canSelectOption) {
           event.preventDefault()
           onSelectOptionIndex(7)
         }
@@ -101,7 +110,7 @@ export function useQuizKeyboard({
       }
 
       if (lowerKey === 'e') {
-        if (optionCount >= 5 && canSelectOption) {
+        if (supportsOptionShortcuts && optionCount >= 5 && canSelectOption) {
           event.preventDefault()
           onSelectOptionIndex(4)
         } else if (onQuickEdit) {
@@ -111,7 +120,7 @@ export function useQuizKeyboard({
         return
       }
 
-      if (lowerKey >= 'a' && lowerKey <= 'g') {
+      if (supportsOptionShortcuts && lowerKey >= 'a' && lowerKey <= 'g') {
         const index = lowerKey.charCodeAt(0) - 'a'.charCodeAt(0)
         if (index < optionCount && canSelectOption) {
           event.preventDefault()
@@ -127,6 +136,9 @@ export function useQuizKeyboard({
         if (canGoNext) {
           event.preventDefault()
           onGoNext()
+        } else if (canSubmitPending && onSubmitPending) {
+          event.preventDefault()
+          onSubmitPending()
         }
         return
       }
@@ -153,12 +165,15 @@ export function useQuizKeyboard({
     }
   }, [
     enabled,
+    questionType,
     optionCount,
     canSelectOption,
+    canSubmitPending,
     hasHint,
     canGoNext,
     canGoPrev,
     onSelectOptionIndex,
+    onSubmitPending,
     onToggleHint,
     onGoNext,
     onGoPrev,

@@ -42,7 +42,7 @@ export default async function PracticeQuizSetPage({ params }: { params: Promise<
               <EmptyTitle>Bộ đề chưa có câu hỏi hợp lệ để luyện tập</EmptyTitle>
               <EmptyDescription>
                 {practiceData.skippedInvalidQuestionCount > 0
-                  ? `Có ${practiceData.skippedInvalidQuestionCount} câu hỏi chưa đủ điều kiện hợp lệ (cần tối thiểu 2 phương án và đúng 1 đáp án đúng) nên tạm thời chưa thể bắt đầu làm bài.`
+                  ? `Có ${practiceData.skippedInvalidQuestionCount} câu hỏi chưa đủ điều kiện hợp lệ theo dạng bài nên tạm thời chưa thể bắt đầu làm bài.`
                   : 'Hãy thêm hoặc nhập câu hỏi từ JSON vào bộ đề này trước khi bắt đầu luyện tập.'}
               </EmptyDescription>
             </EmptyHeader>

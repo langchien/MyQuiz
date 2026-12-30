@@ -120,8 +120,8 @@ export function CustomPracticePreviewPanel({
             <AlertTriangleIcon className="text-warning" />
             <AlertTitle>Một số câu hỏi được tạm bỏ qua</AlertTitle>
             <AlertDescription>
-              Có {preview.skippedInvalidQuestionCount} câu chưa hợp lệ (cần tối thiểu 2 phương án và
-              đúng 1 đáp án đúng) nên không được tính.
+              Có {preview.skippedInvalidQuestionCount} câu chưa đủ điều kiện hợp lệ theo dạng bài
+              nên không được tính.
             </AlertDescription>
           </Alert>
         ) : null}
@@ -145,7 +145,7 @@ export function CustomPracticePreviewPanel({
             <AlertCircleIcon />
             <AlertTitle>Các bộ đề khớp chưa có câu hỏi hợp lệ</AlertTitle>
             <AlertDescription>
-              Hãy thêm câu hỏi hoặc bổ sung đủ phương án và 1 đáp án đúng cho các bộ đề bên dưới
+              Hãy thêm câu hỏi hoặc bổ sung đủ phương án / đáp án hợp lệ cho các bộ đề bên dưới
               trước khi bắt đầu luyện tập.
             </AlertDescription>
           </Alert>

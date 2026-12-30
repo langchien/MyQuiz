@@ -2,6 +2,7 @@
 
 import Link from 'next/link'
 import {
+  CaseSensitiveIcon,
   CheckCircle2Icon,
   ExternalLinkIcon,
   LightbulbIcon,
@@ -15,6 +16,7 @@ import { Separator } from '@/components/ui/separator'
 import { Spinner } from '@/components/ui/spinner'
 import { ZoomableImage } from '@/components/zoomable-image'
 import { getOptionLetter } from '@/features/quiz/engine'
+import { getQuestionTypeShortLabel } from '@/lib/question-types'
 import { cn } from '@/lib/utils'
 import type { MistakeItem } from '../schemas'
 
@@ -104,60 +106,95 @@ export function MistakeRowDetail({
       </div>
 
       <div className="border-border bg-card flex flex-col gap-3 rounded-xl border p-4">
-        <span className="text-muted-foreground text-xs font-medium tracking-wide uppercase">
-          Nội dung câu hỏi
-        </span>
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <span className="text-muted-foreground text-xs font-medium tracking-wide uppercase">
+            Nội dung câu hỏi
+          </span>
+          <Badge variant="outline" className="text-xs">
+            {getQuestionTypeShortLabel(question.type)}
+          </Badge>
+        </div>
         <MarkdownContent content={question.content} className="text-sm leading-relaxed" />
         <ZoomableImage src={question.imageUrl} alt="Hình ảnh minh họa câu hỏi" size="compact" />
       </div>
 
-      <div className="flex flex-col gap-2">
-        <span className="text-muted-foreground text-xs font-medium tracking-wide uppercase">
-          Các phương án &amp; giải thích
-        </span>
+      {question.type === 'FILL_BLANK' ? (
         <div className="flex flex-col gap-2">
-          {question.options.map((option, index) => (
-            <div
-              key={option.id}
-              className={cn(
-                'flex flex-col gap-1.5 rounded-xl border px-3.5 py-2.5 text-sm',
-                option.isCorrect
-                  ? 'border-success/40 bg-success/10'
-                  : 'border-border bg-background',
-              )}
-            >
-              <div className="flex items-start gap-2.5">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <span className="text-muted-foreground text-xs font-medium tracking-wide uppercase">
+              Đáp án được chấp nhận
+            </span>
+            <Badge variant="outline" className="gap-1 text-xs">
+              <CaseSensitiveIcon className="size-3.5" aria-hidden="true" />
+              {question.caseSensitive ? 'Phân biệt HOA / thường' : 'Không phân biệt HOA / thường'}
+            </Badge>
+          </div>
+          <div className="border-success/40 bg-success/10 flex flex-wrap items-center gap-2 rounded-xl border px-3.5 py-3">
+            {question.options
+              .filter((option) => option.isCorrect)
+              .map((option, index) => (
                 <Badge
-                  variant={option.isCorrect ? 'default' : 'outline'}
+                  key={option.id}
+                  variant={index === 0 ? 'default' : 'outline'}
                   className={cn(
-                    'mt-0.5 shrink-0 font-mono',
-                    option.isCorrect && 'bg-success text-success-foreground border-transparent',
+                    'font-mono text-xs',
+                    index === 0 && 'bg-success text-success-foreground border-transparent',
                   )}
                 >
-                  {getOptionLetter(index)}
+                  {option.text}
                 </Badge>
-                <div className="min-w-0 flex-1">
-                  <MarkdownContent content={option.text} className="text-sm" />
-                </div>
-                {option.isCorrect ? (
+              ))}
+          </div>
+        </div>
+      ) : (
+        <div className="flex flex-col gap-2">
+          <span className="text-muted-foreground text-xs font-medium tracking-wide uppercase">
+            Các phương án &amp; giải thích
+          </span>
+          <div className="flex flex-col gap-2">
+            {question.options.map((option, index) => (
+              <div
+                key={option.id}
+                className={cn(
+                  'flex flex-col gap-1.5 rounded-xl border px-3.5 py-2.5 text-sm',
+                  option.isCorrect
+                    ? 'border-success/40 bg-success/10'
+                    : 'border-border bg-background',
+                )}
+              >
+                <div className="flex items-start gap-2.5">
                   <Badge
-                    variant="secondary"
-                    className="bg-success/15 text-success shrink-0 text-xs"
+                    variant={option.isCorrect ? 'default' : 'outline'}
+                    className={cn(
+                      'mt-0.5 shrink-0 font-mono',
+                      option.isCorrect && 'bg-success text-success-foreground border-transparent',
+                    )}
                   >
-                    Đáp án đúng
+                    {getOptionLetter(index)}
                   </Badge>
+                  <div className="min-w-0 flex-1">
+                    <MarkdownContent content={option.text} className="text-sm" />
+                  </div>
+                  {option.isCorrect ? (
+                    <Badge
+                      variant="secondary"
+                      className="bg-success/15 text-success shrink-0 text-xs"
+                    >
+                      Đáp án đúng
+                    </Badge>
+                  ) : null}
+                </div>
+
+                {option.explanation && option.explanation.trim().length > 0 ? (
+                  <div className="border-border/60 text-muted-foreground mt-1 border-t pt-1.5 text-xs leading-relaxed">
+                    <MarkdownContent content={option.explanation} className="text-xs" />
+                  </div>
                 ) : null}
               </div>
-
-              {option.explanation && option.explanation.trim().length > 0 ? (
-                <div className="border-border/60 text-muted-foreground mt-1 border-t pt-1.5 text-xs leading-relaxed">
-                  <MarkdownContent content={option.explanation} className="text-xs" />
-                </div>
-              ) : null}
-            </div>
-          ))}
+            ))}
+          </div>
         </div>
-      </div>
+      )}
 
       {hasHint || hasGeneralExplanation || hasExplanationImage ? (
         <div className="grid gap-3 md:grid-cols-2">

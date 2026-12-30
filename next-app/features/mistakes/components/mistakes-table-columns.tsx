@@ -28,6 +28,7 @@ import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Checkbox } from '@/components/ui/checkbox'
 import { Spinner } from '@/components/ui/spinner'
+import { getQuestionTypeShortLabel } from '@/lib/question-types'
 import { cn } from '@/lib/utils'
 import type { MistakeItem, MistakeStatus } from '../schemas'
 
@@ -148,6 +149,9 @@ export function createMistakeTableColumns({
               {snippet}
             </p>
             <div className="flex flex-wrap items-center gap-1.5 text-xs">
+              <Badge variant="secondary" className="px-1.5 py-0 text-[11px]">
+                {getQuestionTypeShortLabel(item.question.type)}
+              </Badge>
               <span className="text-muted-foreground truncate">{item.folderPath}</span>
               <span className="text-muted-foreground" aria-hidden="true">
                 ·

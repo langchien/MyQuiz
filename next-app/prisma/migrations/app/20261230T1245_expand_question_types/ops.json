@@ -1,0 +1,169 @@
+[
+  {
+    "id": "dropCheckConstraint.questions.questions_type_check_d535d7f2",
+    "label": "Drop check constraint \"questions_type_check_d535d7f2\" on \"questions\"",
+    "operationClass": "widening",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "checkConstraint",
+        "name": "questions_type_check_d535d7f2",
+        "table": "questions"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure constraint \"questions_type_check_d535d7f2\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "questions_type_check_d535d7f2",
+          "public",
+          "\"public\".\"questions\""
+        ],
+        "expectation": {
+          "expects": "present",
+          "object": "constraint \"questions_type_check_d535d7f2\" on \"questions\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "drop check constraint \"questions_type_check_d535d7f2\"",
+        "sql": "ALTER TABLE \"public\".\"questions\" DROP CONSTRAINT \"questions_type_check_d535d7f2\""
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify constraint \"questions_type_check_d535d7f2\" does not exist",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "questions_type_check_d535d7f2",
+          "public",
+          "\"public\".\"questions\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "constraint \"questions_type_check_d535d7f2\" on \"questions\""
+        }
+      }
+    ]
+  },
+  {
+    "id": "column.public.questions.case_sensitive",
+    "label": "Add column \"case_sensitive\" to \"questions\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "column",
+        "name": "case_sensitive",
+        "table": "questions"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure column \"case_sensitive\" is missing",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "questions",
+          "case_sensitive"
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "column \"case_sensitive\" on \"questions\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "add column \"case_sensitive\"",
+        "sql": "ALTER TABLE \"public\".\"questions\" ADD COLUMN \"case_sensitive\" bool DEFAULT false NOT NULL"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify column \"case_sensitive\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "questions",
+          "case_sensitive"
+        ],
+        "expectation": {
+          "expects": "present",
+          "object": "column \"case_sensitive\" on \"questions\""
+        }
+      },
+      {
+        "description": "verify column \"case_sensitive\" has type \"boolean\"",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_attribute\" AS \"a\" INNER JOIN \"pg_class\" AS \"c\" ON \"c\".\"oid\" = \"a\".\"attrelid\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"relnamespace\" WHERE (\"n\".\"nspname\" = $1 AND \"c\".\"relname\" = $2 AND \"a\".\"attname\" = $3 AND (format_type(\"a\".\"atttypid\", \"a\".\"atttypmod\")) = $4 AND NOT (\"a\".\"attisdropped\"))) AS \"result\"",
+        "params": [
+          "public",
+          "questions",
+          "case_sensitive",
+          "boolean"
+        ]
+      },
+      {
+        "description": "verify column \"case_sensitive\" is NOT NULL",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3 AND \"is_nullable\" = $4)) AS \"result\"",
+        "params": [
+          "public",
+          "questions",
+          "case_sensitive",
+          "NO"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "checkConstraint.questions.questions_type_check_715ede39",
+    "label": "Add check constraint \"questions_type_check_715ede39\" on \"questions\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "checkConstraint",
+        "name": "questions_type_check_715ede39",
+        "table": "questions"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure constraint \"questions_type_check_715ede39\" does not exist",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "questions_type_check_715ede39",
+          "public",
+          "\"public\".\"questions\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "constraint \"questions_type_check_715ede39\" on \"questions\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "add check constraint \"questions_type_check_715ede39\"",
+        "sql": "ALTER TABLE \"public\".\"questions\" ADD CONSTRAINT \"questions_type_check_715ede39\" CHECK (\"type\" IN ('SINGLE_CHOICE', 'MULTIPLE_CHOICE', 'FILL_BLANK', 'TRUE_FALSE'))"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify check constraint \"questions_type_check_715ede39\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3) AND \"c\".\"contype\" = $4)) AS \"result\"",
+        "params": [
+          "questions_type_check_715ede39",
+          "public",
+          "\"public\".\"questions\"",
+          "c"
+        ]
+      }
+    ]
+  }
+]

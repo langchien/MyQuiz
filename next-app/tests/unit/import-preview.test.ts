@@ -145,4 +145,50 @@ describe('buildImportPreview', () => {
     assert.equal(report.questions[1]?.status, 'error')
     assert.ok(report.questions[1]?.errors.some((e) => e.code === 'INVALID_OPTION_ITEM'))
   })
+
+  it('builds rich preview items for all 4 question types including FILL_BLANK acceptedAnswers and TRUE_FALSE shorthand', () => {
+    const report = buildImportPreview(
+      JSON.stringify({
+        title: 'Đề hỗn hợp 4 dạng',
+        questions: [
+          {
+            type: 'MULTIPLE_CHOICE',
+            question: 'Chọn nhiều đáp án đúng',
+            hint: 'Gợi ý',
+            options: [
+              { text: 'A', isCorrect: true, explanation: 'Đúng' },
+              { text: 'B', isCorrect: true, explanation: 'Đúng' },
+              { text: 'C', isCorrect: false, explanation: 'Sai' },
+            ],
+          },
+          {
+            type: 'TRUE_FALSE',
+            question: 'Câu Đúng/Sai dạng gọn',
+            hint: 'Gợi ý',
+            correctAnswer: true,
+            explanation: 'Giải thích Đúng/Sai',
+          },
+          {
+            type: 'FILL_BLANK',
+            question: 'Điền từ tiếng Nhật',
+            hint: 'Gợi ý',
+            acceptedAnswers: ['としょかん', '図書館'],
+            caseSensitive: true,
+            explanation: 'Thư viện',
+          },
+        ],
+      }),
+    )
+
+    assert.equal(report.validation.valid, true)
+    assert.equal(report.questions.length, 3)
+    assert.equal(report.questions[0]?.type, 'MULTIPLE_CHOICE')
+    assert.equal(report.questions[0]?.options.filter((o) => o.isCorrect).length, 2)
+    assert.equal(report.questions[1]?.type, 'TRUE_FALSE')
+    assert.equal(report.questions[1]?.options.length, 2)
+    assert.equal(report.questions[2]?.type, 'FILL_BLANK')
+    assert.equal(report.questions[2]?.caseSensitive, true)
+    assert.deepEqual(report.questions[2]?.acceptedAnswers, ['としょかん', '図書館'])
+    assert.equal(report.questions[2]?.options.length, 0)
+  })
 })

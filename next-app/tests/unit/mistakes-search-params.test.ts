@@ -35,6 +35,7 @@ function makeItem(overrides: Partial<MistakeItem> & { questionId: string }): Mis
       explanation: null,
       imageUrl: null,
       explanationImageUrl: null,
+      caseSensitive: false,
       position: 0,
       options: [
         { id: 'o1', text: 'A', isCorrect: true, explanation: null, position: 0 },

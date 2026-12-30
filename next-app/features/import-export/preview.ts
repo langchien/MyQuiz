@@ -74,6 +74,8 @@ function buildPreviewQuestionFromNormalized(
   errors: QuizImportIssue[],
   warnings: QuizImportIssue[],
 ): PreviewQuestionItem {
+  const isFillBlank = question.type === 'FILL_BLANK'
+
   return {
     questionNumber,
     id: question.id,
@@ -83,12 +85,16 @@ function buildPreviewQuestionFromNormalized(
     explanation: question.explanation,
     imageUrl: question.imageUrl,
     explanationImageUrl: question.explanationImageUrl,
-    options: question.options.map((opt, idx) => ({
-      optionNumber: idx + 1,
-      text: opt.text,
-      isCorrect: opt.isCorrect,
-      explanation: opt.explanation,
-    })),
+    caseSensitive: question.caseSensitive,
+    acceptedAnswers: isFillBlank ? question.options.map((opt) => opt.text) : [],
+    options: isFillBlank
+      ? []
+      : question.options.map((opt, idx) => ({
+          optionNumber: idx + 1,
+          text: opt.text,
+          isCorrect: opt.isCorrect,
+          explanation: opt.explanation,
+        })),
     status: deriveStatus(errors, warnings),
     errors,
     warnings,
@@ -111,6 +117,8 @@ function buildPreviewQuestionFromRaw(
       explanation: null,
       imageUrl: null,
       explanationImageUrl: null,
+      caseSensitive: false,
+      acceptedAnswers: [],
       options: [],
       status: deriveStatus(errors, warnings),
       errors,
@@ -118,7 +126,18 @@ function buildPreviewQuestionFromRaw(
     }
   }
 
-  const options: PreviewOptionItem[] = Array.isArray(rawQuestion.options)
+  const rawType =
+    typeof rawQuestion.type === 'string' && rawQuestion.type.trim().length > 0
+      ? rawQuestion.type.trim()
+      : 'SINGLE_CHOICE'
+
+  const acceptedAnswers: string[] = Array.isArray(rawQuestion.acceptedAnswers)
+    ? rawQuestion.acceptedAnswers
+        .filter((item): item is string => typeof item === 'string' && item.trim().length > 0)
+        .map((item) => item.trim())
+    : []
+
+  let options: PreviewOptionItem[] = Array.isArray(rawQuestion.options)
     ? rawQuestion.options.map((rawOption, idx) => {
         if (!isPlainObject(rawOption)) {
           return {
@@ -140,10 +159,26 @@ function buildPreviewQuestionFromRaw(
       })
     : []
 
-  const rawType =
-    typeof rawQuestion.type === 'string' && rawQuestion.type.trim().length > 0
-      ? rawQuestion.type.trim()
-      : 'SINGLE_CHOICE'
+  if (
+    rawType === 'TRUE_FALSE' &&
+    options.length === 0 &&
+    typeof rawQuestion.correctAnswer === 'boolean'
+  ) {
+    options = [
+      {
+        optionNumber: 1,
+        text: 'Đúng',
+        isCorrect: rawQuestion.correctAnswer === true,
+        explanation: null,
+      },
+      {
+        optionNumber: 2,
+        text: 'Sai',
+        isCorrect: rawQuestion.correctAnswer === false,
+        explanation: null,
+      },
+    ]
+  }
 
   return {
     questionNumber,
@@ -170,6 +205,8 @@ function buildPreviewQuestionFromRaw(
       rawQuestion.explanationImageUrl.trim().length > 0
         ? rawQuestion.explanationImageUrl.trim()
         : null,
+    caseSensitive: rawQuestion.caseSensitive === true,
+    acceptedAnswers,
     options,
     status: deriveStatus(errors, warnings),
     errors,

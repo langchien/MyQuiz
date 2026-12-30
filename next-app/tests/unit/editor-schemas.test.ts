@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
 import { describe, it } from 'node:test'
 import {
+  convertQuestionDraftType,
   createEmptyOptionDraft,
   createEmptyQuestionDraft,
   draftToQuestionPayload,
@@ -403,6 +404,7 @@ describe('editor reorder & draft pure helpers', () => {
       explanation: 'Giải thích chung',
       imageUrl: 'https://example.com/q.png',
       explanationImageUrl: null,
+      caseSensitive: false,
       position: 0,
       attemptAnswerCount: 2,
       options: [
@@ -430,6 +432,8 @@ describe('editor reorder & draft pure helpers', () => {
 
   it('isQuestionDraftDirty ignores surrounding whitespace and detects semantic edits', () => {
     const base: QuestionDraft = {
+      type: 'SINGLE_CHOICE',
+      caseSensitive: false,
       content: 'Câu hỏi 1',
       hint: 'Gợi ý',
       explanation: 'Giải thích',
@@ -499,6 +503,8 @@ describe('editor reorder & draft pure helpers', () => {
 
   it('validateQuestionDraftClient reports field-level errors and aligns with server schema', () => {
     const validDraft: QuestionDraft = {
+      type: 'SINGLE_CHOICE',
+      caseSensitive: false,
       content: 'Thủ đô Nhật Bản là gì?',
       hint: 'Bắt đầu bằng chữ T',
       explanation: 'Tokyo là thủ đô Nhật Bản.',
@@ -518,6 +524,8 @@ describe('editor reorder & draft pure helpers', () => {
 
     // Invalid draft: missing content, missing correct answer, blank option text, oversized hint, invalid image URLs
     const invalidDraft: QuestionDraft = {
+      type: 'SINGLE_CHOICE',
+      caseSensitive: false,
       content: '   ',
       hint: 'h'.repeat(QUESTION_HINT_MAX_LENGTH + 1),
       explanation: 'e'.repeat(QUESTION_EXPLANATION_MAX_LENGTH + 1),
@@ -553,5 +561,71 @@ describe('editor reorder & draft pure helpers', () => {
       options: [validDraft.options[0]!],
     })
     assert.ok(oneOptionErrors.options)
+  })
+
+  it('supports creating, converting, validating, and detecting dirty changes across all 4 question types', () => {
+    // 1. MULTIPLE_CHOICE requires >= 2 correct options
+    const mcDraft = createEmptyQuestionDraft(4, 'MULTIPLE_CHOICE')
+    mcDraft.content = 'Chọn 2 giao thức tầng Transport'
+    mcDraft.options[0]!.text = 'TCP'
+    mcDraft.options[0]!.isCorrect = true
+    mcDraft.options[1]!.text = 'UDP'
+    mcDraft.options[1]!.isCorrect = false
+    mcDraft.options[2]!.text = 'HTTP'
+    mcDraft.options[3]!.text = 'IP'
+
+    assert.ok(validateQuestionDraftClient(mcDraft).options)
+    mcDraft.options[1]!.isCorrect = true
+    assert.equal(hasQuestionDraftErrors(validateQuestionDraftClient(mcDraft)), false)
+    assert.equal(questionPayloadSchema.safeParse(draftToQuestionPayload(mcDraft)).success, true)
+
+    // 2. Convert MULTIPLE_CHOICE -> SINGLE_CHOICE keeps only first correct option
+    const convertedSingle = convertQuestionDraftType(mcDraft, 'SINGLE_CHOICE')
+    assert.equal(convertedSingle.type, 'SINGLE_CHOICE')
+    assert.equal(convertedSingle.options.filter((o) => o.isCorrect).length, 1)
+    assert.equal(convertedSingle.options[0]?.isCorrect, true)
+
+    // 3. Convert MULTIPLE_CHOICE -> FILL_BLANK seeds accepted answers from correct options
+    const convertedFill = convertQuestionDraftType(mcDraft, 'FILL_BLANK')
+    assert.equal(convertedFill.type, 'FILL_BLANK')
+    assert.deepEqual(
+      convertedFill.options.map((o) => o.text),
+      ['TCP', 'UDP'],
+    )
+    assert.equal(
+      isQuestionDraftDirty(convertedFill, { ...convertedFill, caseSensitive: true }),
+      true,
+    )
+
+    // Duplicate normalized FILL_BLANK answer fails validation when caseSensitive=false, passes when true
+    const dupFill: QuestionDraft = {
+      ...convertedFill,
+      caseSensitive: false,
+      options: [
+        { clientKey: 'a1', id: null, text: 'TCP', isCorrect: true, explanation: '' },
+        { clientKey: 'a2', id: null, text: ' tcp ', isCorrect: true, explanation: '' },
+      ],
+    }
+    assert.equal(hasQuestionDraftErrors(validateQuestionDraftClient(dupFill)), true)
+    assert.equal(questionPayloadSchema.safeParse(draftToQuestionPayload(dupFill)).success, false)
+
+    const caseDistinctFill: QuestionDraft = { ...dupFill, caseSensitive: true }
+    assert.equal(hasQuestionDraftErrors(validateQuestionDraftClient(caseDistinctFill)), false)
+    assert.equal(
+      questionPayloadSchema.safeParse(draftToQuestionPayload(caseDistinctFill)).success,
+      true,
+    )
+
+    // 4. TRUE_FALSE draft always creates 2 default options Đúng / Sai and requires exactly 1 correct
+    const tfDraft = createEmptyQuestionDraft(4, 'TRUE_FALSE')
+    tfDraft.content = 'PostgreSQL hỗ trợ JSONB.'
+    assert.deepEqual(
+      tfDraft.options.map((o) => o.text),
+      ['Đúng', 'Sai'],
+    )
+    assert.ok(validateQuestionDraftClient(tfDraft).options)
+    tfDraft.options[0]!.isCorrect = true
+    assert.equal(hasQuestionDraftErrors(validateQuestionDraftClient(tfDraft)), false)
+    assert.equal(questionPayloadSchema.safeParse(draftToQuestionPayload(tfDraft)).success, true)
   })
 })

@@ -9,6 +9,7 @@ import { toast } from '@/components/ui/toast'
 import { createQuestionAction, updateQuestionAction } from '../actions'
 import { deleteTemporaryUpload } from '../image-upload-client'
 import {
+  convertQuestionDraftType,
   createEmptyQuestionDraft,
   draftToQuestionPayload,
   hasQuestionDraftErrors,
@@ -19,7 +20,12 @@ import {
   type QuestionDraft,
   type QuestionDraftValidationErrors,
 } from '../reorder'
-import { MIN_OPTIONS_PER_QUESTION, type EditableQuestion } from '../schemas'
+import {
+  MIN_FILL_BLANK_ANSWERS,
+  MIN_OPTIONS_PER_QUESTION,
+  type EditableQuestion,
+  type SupportedQuestionType,
+} from '../schemas'
 import { QuestionEditorForm } from './question-editor-form'
 
 export type QuickEditQuestionTarget = DraftSourceQuestion & {
@@ -157,6 +163,14 @@ export function QuestionEditorSheetBody({
     [commitDraft],
   )
 
+  const handleChangeQuestionType = React.useCallback(
+    (nextType: SupportedQuestionType) => {
+      setDeletedCorrectWarning(false)
+      applyDraftUpdate((prev) => convertQuestionDraftType(prev, nextType))
+    },
+    [applyDraftUpdate],
+  )
+
   const handleSelectCorrectOption = React.useCallback(
     (clientKey: string) => {
       setDeletedCorrectWarning(false)
@@ -171,10 +185,28 @@ export function QuestionEditorSheetBody({
     [applyDraftUpdate],
   )
 
+  const handleToggleCorrectOption = React.useCallback(
+    (clientKey: string, checked: boolean) => {
+      setDeletedCorrectWarning(false)
+      applyDraftUpdate((prev) => ({
+        ...prev,
+        options: prev.options.map((opt) =>
+          opt.clientKey === clientKey ? { ...opt, isCorrect: checked } : opt,
+        ),
+      }))
+    },
+    [applyDraftUpdate],
+  )
+
   const handleRemoveOption = React.useCallback(
     (clientKey: string) => {
       const current = draftRef.current
-      if (current.options.length <= MIN_OPTIONS_PER_QUESTION) {
+      if (current.type === 'TRUE_FALSE') {
+        return
+      }
+      const minCount =
+        current.type === 'FILL_BLANK' ? MIN_FILL_BLANK_ANSWERS : MIN_OPTIONS_PER_QUESTION
+      if (current.options.length <= minCount) {
         return
       }
       const removed = current.options.find((opt) => opt.clientKey === clientKey)
@@ -182,7 +214,7 @@ export function QuestionEditorSheetBody({
         ...current,
         options: current.options.filter((opt) => opt.clientKey !== clientKey),
       }
-      if (removed?.isCorrect) {
+      if (current.type !== 'FILL_BLANK' && removed?.isCorrect) {
         setDeletedCorrectWarning(true)
       }
       commitDraft(next)
@@ -301,11 +333,13 @@ export function QuestionEditorSheetBody({
             deletedCorrectWarning={deletedCorrectWarning}
             disabled={isPending}
             submitError={submitError}
+            onChangeQuestionType={handleChangeQuestionType}
             onChangeDraft={applyDraftUpdate}
             onChangeImageUrl={handleChangeImageUrl}
             onUploadedNewUrl={handleUploadedNewUrl}
             onUploadingChange={handleUploadingChange}
             onSelectCorrectOption={handleSelectCorrectOption}
+            onToggleCorrectOption={handleToggleCorrectOption}
             onRemoveOption={handleRemoveOption}
             onSubmit={handleSubmit}
           />

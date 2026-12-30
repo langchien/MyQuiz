@@ -20,6 +20,7 @@ import {
   type LocalUploadStorageStats,
 } from '@/lib/image-upload-config'
 import type { PrismaDb } from '@/lib/prisma'
+import type { SupportedQuestionType } from '@/lib/question-types'
 import { compareTags } from '@/lib/tag-utils'
 import type { BackupOverviewStats, ExportErrorCode } from './export-schemas'
 
@@ -55,6 +56,51 @@ function compareTextThenId(aText: string, aId: string, bText: string, bId: strin
   return aId.localeCompare(bId)
 }
 
+function toExportQuestionPayload(question: {
+  id: string
+  type: SupportedQuestionType
+  content: string
+  hint: string | null
+  explanation: string | null
+  imageUrl: string | null
+  explanationImageUrl: string | null
+  caseSensitive: boolean
+  options: ReadonlyArray<{
+    text: string
+    isCorrect: boolean
+    explanation: string | null
+  }>
+}): ExportQuestionPayload {
+  if (question.type === 'FILL_BLANK') {
+    return {
+      id: question.id,
+      type: 'FILL_BLANK',
+      question: question.content,
+      hint: question.hint,
+      explanation: question.explanation,
+      imageUrl: question.imageUrl,
+      explanationImageUrl: question.explanationImageUrl,
+      acceptedAnswers: question.options.filter((opt) => opt.isCorrect).map((opt) => opt.text),
+      caseSensitive: question.caseSensitive,
+    }
+  }
+
+  return {
+    id: question.id,
+    type: question.type,
+    question: question.content,
+    hint: question.hint,
+    explanation: question.explanation,
+    imageUrl: question.imageUrl,
+    explanationImageUrl: question.explanationImageUrl,
+    options: question.options.map((option) => ({
+      text: option.text,
+      isCorrect: option.isCorrect,
+      explanation: option.explanation,
+    })),
+  }
+}
+
 /**
  * Level 1 Export: Single clean QuizSet (no learning history / attempts).
  * Output is directly compatible with M3 Import (`validateQuizImportJson`).
@@ -81,6 +127,7 @@ export async function exportQuizSet(
           'explanation',
           'imageUrl',
           'explanationImageUrl',
+          'caseSensitive',
           'position',
         )
         .include('options', (o) =>
@@ -109,20 +156,9 @@ export async function exportQuizSet(
     .sort(compareTags)
     .map((tag) => tag.name)
 
-  const questions: ExportQuestionPayload[] = quizSet.questions.map((question) => ({
-    id: question.id,
-    type: question.type,
-    question: question.content,
-    hint: question.hint,
-    explanation: question.explanation,
-    imageUrl: question.imageUrl,
-    explanationImageUrl: question.explanationImageUrl,
-    options: question.options.map((option) => ({
-      text: option.text,
-      isCorrect: option.isCorrect,
-      explanation: option.explanation,
-    })),
-  }))
+  const questions: ExportQuestionPayload[] = quizSet.questions.map((question) =>
+    toExportQuestionPayload(question),
+  )
 
   const exportedAt = new Date()
   const payload: QuizSetExportPayload = {
@@ -195,12 +231,13 @@ export async function exportFolderBranch(
     const questions: Array<{
       id: string
       quizSetId: string
-      type: 'SINGLE_CHOICE'
+      type: SupportedQuestionType
       content: string
       hint: string | null
       explanation: string | null
       imageUrl: string | null
       explanationImageUrl: string | null
+      caseSensitive: boolean
       position: number
     }> = []
 
@@ -220,6 +257,7 @@ export async function exportFolderBranch(
             'explanation',
             'imageUrl',
             'explanationImageUrl',
+            'caseSensitive',
             'position',
           )
           .orderBy([(q) => q.position.asc(), (q) => q.id.asc()])
@@ -261,20 +299,10 @@ export async function exportFolderBranch(
     const questionsByQuizSetId = new Map<string, ExportQuestionPayload[]>()
     for (const question of questions) {
       const qOptions = optionsByQuestionId.get(question.id) ?? []
-      const payloadQuestion: ExportQuestionPayload = {
-        id: question.id,
-        type: question.type,
-        question: question.content,
-        hint: question.hint,
-        explanation: question.explanation,
-        imageUrl: question.imageUrl,
-        explanationImageUrl: question.explanationImageUrl,
-        options: qOptions.map((opt) => ({
-          text: opt.text,
-          isCorrect: opt.isCorrect,
-          explanation: opt.explanation,
-        })),
-      }
+      const payloadQuestion = toExportQuestionPayload({
+        ...question,
+        options: qOptions,
+      })
       const list = questionsByQuizSetId.get(question.quizSetId)
       if (list) list.push(payloadQuestion)
       else questionsByQuizSetId.set(question.quizSetId, [payloadQuestion])
@@ -401,6 +429,7 @@ export async function exportFullBackup(
         'explanation',
         'imageUrl',
         'explanationImageUrl',
+        'caseSensitive',
         'position',
         'createdAt',
         'updatedAt',
@@ -497,6 +526,7 @@ export async function exportFullBackup(
         explanation: q.explanation,
         imageUrl: q.imageUrl,
         explanationImageUrl: q.explanationImageUrl,
+        caseSensitive: q.caseSensitive,
         position: q.position,
         createdAt: q.createdAt.toISOString(),
         updatedAt: q.updatedAt.toISOString(),

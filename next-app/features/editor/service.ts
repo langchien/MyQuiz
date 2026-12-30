@@ -48,6 +48,7 @@ async function loadEditableQuestionInTx(
     'explanation',
     'imageUrl',
     'explanationImageUrl',
+    'caseSensitive',
     'position',
   )
     .include('options', (o) =>
@@ -71,6 +72,7 @@ async function loadEditableQuestionInTx(
     explanation: row.explanation,
     imageUrl: row.imageUrl,
     explanationImageUrl: row.explanationImageUrl,
+    caseSensitive: row.caseSensitive,
     position: row.position,
     attemptAnswerCount: row.attemptAnswers,
     options: row.options.map((opt) => ({
@@ -200,8 +202,18 @@ export async function createQuestion(
     )
   }
 
-  const { quizSetId, content, hint, explanation, imageUrl, explanationImageUrl, options } =
-    parsed.data
+  const {
+    quizSetId,
+    type,
+    caseSensitive,
+    content,
+    hint,
+    explanation,
+    imageUrl,
+    explanationImageUrl,
+    options,
+  } = parsed.data
+  const normalizedCaseSensitive = type === 'FILL_BLANK' ? caseSensitive : false
 
   return dbClient.transaction(async (tx) => {
     const quizSet = await tx.orm.public.QuizSet.select('id').first({ id: quizSetId })
@@ -223,15 +235,17 @@ export async function createQuestion(
       'explanation',
       'imageUrl',
       'explanationImageUrl',
+      'caseSensitive',
       'position',
     ).create({
       quizSetId,
-      type: 'SINGLE_CHOICE',
+      type,
       content,
       hint,
       explanation,
       imageUrl: imageUrl ?? null,
       explanationImageUrl: explanationImageUrl ?? null,
+      caseSensitive: normalizedCaseSensitive,
       position: nextPosition,
     })
 
@@ -245,8 +259,8 @@ export async function createQuestion(
       options.map((opt, index) => ({
         questionId: createdQuestion.id,
         text: opt.text,
-        isCorrect: opt.isCorrect,
-        explanation: opt.explanation,
+        isCorrect: type === 'FILL_BLANK' ? true : opt.isCorrect,
+        explanation: type === 'FILL_BLANK' ? null : opt.explanation,
         position: index,
       })),
     )
@@ -268,6 +282,7 @@ export async function createQuestion(
       explanation: createdQuestion.explanation,
       imageUrl: createdQuestion.imageUrl,
       explanationImageUrl: createdQuestion.explanationImageUrl,
+      caseSensitive: createdQuestion.caseSensitive,
       position: createdQuestion.position,
       attemptAnswerCount: 0,
       options: sortedOptions.map((opt) => ({
@@ -294,8 +309,18 @@ export async function updateQuestion(
     )
   }
 
-  const { questionId, content, hint, explanation, imageUrl, explanationImageUrl, options } =
-    parsed.data
+  const {
+    questionId,
+    type,
+    caseSensitive,
+    content,
+    hint,
+    explanation,
+    imageUrl,
+    explanationImageUrl,
+    options,
+  } = parsed.data
+  const normalizedCaseSensitive = type === 'FILL_BLANK' ? caseSensitive : false
 
   const removedImageUrls: string[] = []
 
@@ -330,13 +355,15 @@ export async function updateQuestion(
       removedImageUrls.push(existing.explanationImageUrl)
     }
 
-    // Preserve Question.id, type, position untouched while updating content/images
+    // Preserve Question.id and position untouched while updating type/content/options/images
     await tx.orm.public.Question.where({ id: existing.id }).updateFirst({
+      type,
       content,
       hint,
       explanation,
       imageUrl: nextImageUrl,
       explanationImageUrl: nextExplanationImageUrl,
+      caseSensitive: normalizedCaseSensitive,
       updatedAt: now,
     })
 
@@ -359,22 +386,24 @@ export async function updateQuestion(
     for (let position = 0; position < options.length; position += 1) {
       const incoming = options[position]!
       const matchedId = incoming.id ? existingOptionIdMap.get(incoming.id.toLowerCase()) : undefined
+      const normalizedIsCorrect = type === 'FILL_BLANK' ? true : incoming.isCorrect
+      const normalizedExplanation = type === 'FILL_BLANK' ? null : incoming.explanation
 
       if (matchedId) {
         retainedIds.add(matchedId)
         optionsToUpdate.push({
           id: matchedId,
           text: incoming.text,
-          isCorrect: incoming.isCorrect,
-          explanation: incoming.explanation,
+          isCorrect: normalizedIsCorrect,
+          explanation: normalizedExplanation,
           position,
         })
       } else {
         optionsToCreate.push({
           questionId: existing.id,
           text: incoming.text,
-          isCorrect: incoming.isCorrect,
-          explanation: incoming.explanation,
+          isCorrect: normalizedIsCorrect,
+          explanation: normalizedExplanation,
           position,
         })
       }

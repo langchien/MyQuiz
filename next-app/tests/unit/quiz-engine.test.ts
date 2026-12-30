@@ -47,6 +47,7 @@ function makeQuestion(overrides: Partial<PracticeQuestion> & { id: string }): Pr
     explanation: null,
     imageUrl: null,
     explanationImageUrl: null,
+    caseSensitive: false,
     position: 0,
     options: [
       makeOption({ id: `${overrides.id}-a`, text: 'A', isCorrect: true, position: 0 }),
@@ -137,7 +138,8 @@ describe('quiz-engine helpers', () => {
   it('getQuestionOutcome maps answer records accurately', () => {
     const base: AnswerRecord = {
       questionId: 'q1',
-      selectedOptionId: 'a',
+      selectedOptionIds: ['a'],
+      submittedText: null,
       isCorrect: true,
       usedHint: false,
       answeredAtIso: '2026-01-01T00:00:00.000Z',
@@ -160,15 +162,16 @@ describe('quiz-engine helpers', () => {
 
     const a1: AnswerRecord = {
       questionId: 'q1',
-      selectedOptionId: 'q1-a',
+      selectedOptionIds: ['q1-a'],
+      submittedText: null,
       isCorrect: true,
       usedHint: false,
       answeredAtIso: '2026-01-01T00:00:00.000Z',
     }
     assert.equal(getHighestReachableIndex(questions, { q1: a1 }), 1)
 
-    const a2: AnswerRecord = { ...a1, questionId: 'q2', selectedOptionId: 'q2-a' }
-    const a3: AnswerRecord = { ...a1, questionId: 'q3', selectedOptionId: 'q3-a' }
+    const a2: AnswerRecord = { ...a1, questionId: 'q2', selectedOptionIds: ['q2-a'] }
+    const a3: AnswerRecord = { ...a1, questionId: 'q3', selectedOptionIds: ['q3-a'] }
     assert.equal(getHighestReachableIndex(questions, { q1: a1, q2: a2, q3: a3 }), 2)
   })
 
@@ -191,21 +194,24 @@ describe('quiz-engine helpers', () => {
     const answers: Record<string, AnswerRecord> = {
       q1: {
         questionId: 'q1',
-        selectedOptionId: 'q1-a',
+        selectedOptionIds: ['q1-a'],
+        submittedText: null,
         isCorrect: true,
         usedHint: false,
         answeredAtIso: '2026-01-01T00:00:00.000Z',
       },
       q2: {
         questionId: 'q2',
-        selectedOptionId: 'q2-a',
+        selectedOptionIds: ['q2-a'],
+        submittedText: null,
         isCorrect: true,
         usedHint: true,
         answeredAtIso: '2026-01-01T00:00:00.000Z',
       },
       q3: {
         questionId: 'q3',
-        selectedOptionId: 'q3-b',
+        selectedOptionIds: ['q3-b'],
+        submittedText: null,
         isCorrect: false,
         usedHint: false,
         answeredAtIso: '2026-01-01T00:00:00.000Z',
@@ -213,7 +219,8 @@ describe('quiz-engine helpers', () => {
       // Extra orphan key should not break invariant
       orphan: {
         questionId: 'orphan',
-        selectedOptionId: 'x',
+        selectedOptionIds: ['x'],
+        submittedText: null,
         isCorrect: true,
         usedHint: false,
         answeredAtIso: '2026-01-01T00:00:00.000Z',
@@ -311,7 +318,7 @@ describe('quizSessionReducer', () => {
       optionId: q1WrongId,
     })
     assert.equal(lockedState, state)
-    assert.equal(lockedState.answersByQuestionId['q1']?.selectedOptionId, q1CorrectId)
+    assert.deepEqual(lockedState.answersByQuestionId['q1']?.selectedOptionIds, [q1CorrectId])
 
     // Move to q2 (which has whitespace-only hint -> TOGGLE_HINT is no-op)
     state = quizSessionReducer(state, { type: 'GO_NEXT' })
@@ -488,28 +495,32 @@ describe('summary review and retry helpers', () => {
   const answers: Record<string, AnswerRecord> = {
     q1: {
       questionId: 'q1',
-      selectedOptionId: 'q1-a',
+      selectedOptionIds: ['q1-a'],
+      submittedText: null,
       isCorrect: true,
       usedHint: false,
       answeredAtIso: '2026-01-01T00:00:01.000Z',
     },
     q2: {
       questionId: 'q2',
-      selectedOptionId: 'q2-a',
+      selectedOptionIds: ['q2-a'],
+      submittedText: null,
       isCorrect: true,
       usedHint: true,
       answeredAtIso: '2026-01-01T00:00:02.000Z',
     },
     q3: {
       questionId: 'q3',
-      selectedOptionId: 'q3-b',
+      selectedOptionIds: ['q3-b'],
+      submittedText: null,
       isCorrect: false,
       usedHint: false,
       answeredAtIso: '2026-01-01T00:00:03.000Z',
     },
     q4: {
       questionId: 'q4',
-      selectedOptionId: 'q4-b',
+      selectedOptionIds: ['q4-b'],
+      submittedText: null,
       isCorrect: false,
       usedHint: true,
       answeredAtIso: '2026-01-01T00:00:04.000Z',
@@ -545,7 +556,7 @@ describe('summary review and retry helpers', () => {
   it('getRetryQuestions returns empty array when no matching questions exist', () => {
     const allCorrectNoHint: Record<string, AnswerRecord> = {
       q1: { ...answers.q1! },
-      q2: { ...answers.q1!, questionId: 'q2', selectedOptionId: 'q2-a' },
+      q2: { ...answers.q1!, questionId: 'q2', selectedOptionIds: ['q2-a'] },
     }
     assert.deepEqual(getRetryQuestions([q1, q2], allCorrectNoHint, 'wrong_only'), [])
     assert.deepEqual(getRetryQuestions([q1, q2], allCorrectNoHint, 'wrong_and_hint'), [])
@@ -598,7 +609,8 @@ describe('resolveQuestionFeedback', () => {
     })
     const answer: AnswerRecord = {
       questionId: 'q1',
-      selectedOptionId: 'a',
+      selectedOptionIds: ['a'],
+      submittedText: null,
       isCorrect: true,
       usedHint: false,
       answeredAtIso: '2026-01-01T00:00:00.000Z',
@@ -632,7 +644,8 @@ describe('resolveQuestionFeedback', () => {
     })
     const answer: AnswerRecord = {
       questionId: 'q1',
-      selectedOptionId: 'a',
+      selectedOptionIds: ['a'],
+      submittedText: null,
       isCorrect: true,
       usedHint: false,
       answeredAtIso: '2026-01-01T00:00:00.000Z',
@@ -656,7 +669,8 @@ describe('resolveQuestionFeedback', () => {
     })
     const answer: AnswerRecord = {
       questionId: 'q1',
-      selectedOptionId: 'a',
+      selectedOptionIds: ['a'],
+      submittedText: null,
       isCorrect: true,
       usedHint: false,
       answeredAtIso: '2026-01-01T00:00:00.000Z',
@@ -680,7 +694,8 @@ describe('resolveQuestionFeedback', () => {
     })
     const answer: AnswerRecord = {
       questionId: 'q1',
-      selectedOptionId: 'b',
+      selectedOptionIds: ['b'],
+      submittedText: null,
       isCorrect: false,
       usedHint: false,
       answeredAtIso: '2026-01-01T00:00:00.000Z',
@@ -711,7 +726,8 @@ describe('resolveQuestionFeedback', () => {
     })
     const answer: AnswerRecord = {
       questionId: 'q1',
-      selectedOptionId: 'b',
+      selectedOptionIds: ['b'],
+      submittedText: null,
       isCorrect: false,
       usedHint: false,
       answeredAtIso: '2026-01-01T00:00:00.000Z',
@@ -736,7 +752,8 @@ describe('resolveQuestionFeedback', () => {
     })
     const answer: AnswerRecord = {
       questionId: 'q1',
-      selectedOptionId: 'b',
+      selectedOptionIds: ['b'],
+      submittedText: null,
       isCorrect: false,
       usedHint: false,
       answeredAtIso: '2026-01-01T00:00:00.000Z',
@@ -761,7 +778,8 @@ describe('resolveQuestionFeedback', () => {
     })
     const answer: AnswerRecord = {
       questionId: 'q1',
-      selectedOptionId: 'deleted-opt-b',
+      selectedOptionIds: ['deleted-opt-b'],
+      submittedText: null,
       isCorrect: false,
       usedHint: false,
       answeredAtIso: '2026-01-01T00:00:00.000Z',
@@ -772,7 +790,7 @@ describe('resolveQuestionFeedback', () => {
     assert.equal(feedback.selectedOption, null)
     assert.equal(feedback.selectedLetter, null)
     assert.equal(feedback.selectedExplanationText, null)
-    assert.equal(feedback.correctOption.id, 'a')
+    assert.equal(feedback.correctOption?.id, 'a')
     assert.equal(feedback.correctLetter, 'A')
     assert.equal(feedback.correctExplanationText, 'Vì A chính xác.')
     assert.equal(feedback.usedGeneralAsFallback, false)
@@ -794,7 +812,8 @@ describe('resolveQuestionFeedback', () => {
     })
     const answer: AnswerRecord = {
       questionId: 'q1',
-      selectedOptionId: 'deleted-old-correct-a',
+      selectedOptionIds: ['deleted-old-correct-a'],
+      submittedText: null,
       isCorrect: true,
       usedHint: false,
       answeredAtIso: '2026-01-01T00:00:00.000Z',
@@ -805,7 +824,7 @@ describe('resolveQuestionFeedback', () => {
     assert.equal(feedback.selectedOption, null)
     assert.equal(feedback.selectedLetter, null)
     assert.equal(feedback.selectedExplanationText, null)
-    assert.equal(feedback.correctOption.id, 'c')
+    assert.equal(feedback.correctOption?.id, 'c')
     assert.equal(feedback.correctLetter, 'B')
     assert.equal(feedback.correctExplanationText, 'Giải thích tổng quát cho đáp án mới.')
     assert.equal(feedback.usedGeneralAsFallback, true)
@@ -827,7 +846,8 @@ describe('resolveQuestionFeedback', () => {
     })
     const answer: AnswerRecord = {
       questionId: 'q1',
-      selectedOptionId: 'a',
+      selectedOptionIds: ['a'],
+      submittedText: null,
       isCorrect: true,
       usedHint: false,
       answeredAtIso: '2026-01-01T00:00:00.000Z',
@@ -837,7 +857,7 @@ describe('resolveQuestionFeedback', () => {
     assert.equal(feedback.selectedOption?.id, 'a')
     assert.equal(feedback.selectedLetter, 'A')
     assert.equal(feedback.selectedExplanationText, 'A nay sai.')
-    assert.equal(feedback.correctOption.id, 'b')
+    assert.equal(feedback.correctOption?.id, 'b')
     assert.equal(feedback.correctLetter, 'B')
     assert.equal(feedback.correctExplanationText, 'B nay đúng.')
     assert.equal(feedback.generalExplanationText, 'Tổng quan.')
@@ -853,7 +873,8 @@ describe('resolveQuestionFeedback', () => {
     })
     const answer: AnswerRecord = {
       questionId: 'q-invalid',
-      selectedOptionId: 'a',
+      selectedOptionIds: ['a'],
+      submittedText: null,
       isCorrect: false,
       usedHint: false,
       answeredAtIso: '2026-01-01T00:00:00.000Z',
@@ -1041,7 +1062,7 @@ describe('quizSessionReducer PATCH_QUESTION', () => {
     })
     assert.equal(state.answersByQuestionId['q1']?.isCorrect, true)
     assert.equal(state.answersByQuestionId['q1']?.usedHint, true)
-    assert.equal(state.answersByQuestionId['q1']?.selectedOptionId, 'q1-b')
+    assert.deepEqual(state.answersByQuestionId['q1']?.selectedOptionIds, ['q1-b'])
 
     // Flip correct answer to q1-c -> answer becomes wrong again
     const flippedToC = makeQuestion({
@@ -1098,7 +1119,7 @@ describe('quizSessionReducer PATCH_QUESTION', () => {
 
     // q1 is unlocked, q2 answer is preserved
     assert.equal(state.answersByQuestionId['q1'], undefined)
-    assert.equal(state.answersByQuestionId['q2']?.selectedOptionId, 'q2-a')
+    assert.deepEqual(state.answersByQuestionId['q2']?.selectedOptionIds, ['q2-a'])
     assert.equal(getHighestReachableIndex(state.questions, state.answersByQuestionId), 0)
 
     // User can re-select an option on q1 and complete session
@@ -1143,12 +1164,12 @@ describe('quizSessionReducer PATCH_QUESTION', () => {
     assert.equal(state.activeSourceQuestions[0]!.content, 'Câu 1 sửa tại tổng kết')
     // Historical answers must be completely unchanged
     assert.equal(state.answersByQuestionId, answersBefore)
-    assert.equal(state.answersByQuestionId['q1']?.selectedOptionId, 'q1-b')
+    assert.deepEqual(state.answersByQuestionId['q1']?.selectedOptionIds, ['q1-b'])
     assert.equal(state.answersByQuestionId['q1']?.isCorrect, false)
     // Feedback for review list must resolve safely without throwing
     const feedback = resolveQuestionFeedback(state.questions[0]!, state.answersByQuestionId['q1']!)
     assert.equal(feedback.selectedOption, null)
-    assert.equal(feedback.correctOption.id, 'q1-c')
+    assert.equal(feedback.correctOption?.id, 'q1-c')
   })
 
   it('returns identical state when patching an unknown question id', () => {
@@ -1236,5 +1257,201 @@ describe('quizSessionReducer PATCH_QUESTION', () => {
       }),
       false,
     )
+  })
+})
+
+describe('quiz-engine M13 multi-type flows (MULTIPLE_CHOICE, TRUE_FALSE, FILL_BLANK)', () => {
+  it('buildPracticeQuestions shuffles MULTIPLE_CHOICE options but keeps TRUE_FALSE and FILL_BLANK order fixed', () => {
+    const mc = makeQuestion({
+      id: 'q-mc',
+      type: 'MULTIPLE_CHOICE',
+      options: [
+        makeOption({ id: 'mc-1', text: '1', isCorrect: true, position: 0 }),
+        makeOption({ id: 'mc-2', text: '2', isCorrect: true, position: 1 }),
+        makeOption({ id: 'mc-3', text: '3', isCorrect: false, position: 2 }),
+        makeOption({ id: 'mc-4', text: '4', isCorrect: false, position: 3 }),
+      ],
+    })
+    const tf = makeQuestion({
+      id: 'q-tf',
+      type: 'TRUE_FALSE',
+      options: [
+        makeOption({ id: 'tf-false', text: 'Sai', isCorrect: false, position: 1 }),
+        makeOption({ id: 'tf-true', text: 'Đúng', isCorrect: true, position: 0 }),
+      ],
+    })
+    const fb = makeQuestion({
+      id: 'q-fb',
+      type: 'FILL_BLANK',
+      options: [
+        makeOption({ id: 'fb-2', text: 'EXPLAIN (ANALYZE)', isCorrect: true, position: 1 }),
+        makeOption({ id: 'fb-1', text: 'EXPLAIN ANALYZE', isCorrect: true, position: 0 }),
+      ],
+    })
+
+    const built = buildPracticeQuestions([mc, tf, fb], {
+      shuffleQuestions: false,
+      rng: createSeqRng([0.0]),
+    })
+
+    // MULTIPLE_CHOICE options shuffled
+    assert.notDeepEqual(
+      built[0]!.options.map((o) => o.id),
+      ['mc-1', 'mc-2', 'mc-3', 'mc-4'],
+    )
+    // TRUE_FALSE sorted by position (Đúng first, Sai second) and NOT shuffled
+    assert.deepEqual(
+      built[1]!.options.map((o) => o.id),
+      ['tf-true', 'tf-false'],
+    )
+    // FILL_BLANK sorted by position (primary accepted answer first) and NOT shuffled
+    assert.deepEqual(
+      built[2]!.options.map((o) => o.id),
+      ['fb-1', 'fb-2'],
+    )
+  })
+
+  it('handles MULTIPLE_CHOICE toggle, submit, lock, feedback statuses, and hint flag', () => {
+    const mc = makeQuestion({
+      id: 'q-mc',
+      type: 'MULTIPLE_CHOICE',
+      hint: 'Chọn cả 2 giao thức Transport',
+      explanation: 'TCP và UDP là 2 giao thức tầng Transport.',
+      options: [
+        makeOption({
+          id: 'tcp',
+          text: 'TCP',
+          isCorrect: true,
+          explanation: 'Đúng TCP',
+          position: 0,
+        }),
+        makeOption({
+          id: 'udp',
+          text: 'UDP',
+          isCorrect: true,
+          explanation: 'Đúng UDP',
+          position: 1,
+        }),
+        makeOption({
+          id: 'http',
+          text: 'HTTP',
+          isCorrect: false,
+          explanation: 'Sai HTTP',
+          position: 2,
+        }),
+        makeOption({ id: 'ip', text: 'IP', isCorrect: false, explanation: 'Sai IP', position: 3 }),
+      ],
+    })
+
+    let state = quizSessionReducer(createInitialQuizSessionState({ shuffleQuestions: false }), {
+      type: 'START_SESSION',
+      sourceQuestions: [mc],
+      shuffleQuestions: false,
+      rng: () => 0.99,
+    })
+
+    // Submitting with 0 selections is a no-op
+    assert.equal(quizSessionReducer(state, { type: 'SUBMIT_MULTI_CHOICE' }), state)
+
+    // Toggle tcp on, http on, ip on then off
+    state = quizSessionReducer(state, { type: 'TOGGLE_HINT' })
+    state = quizSessionReducer(state, { type: 'TOGGLE_MULTI_OPTION', optionId: 'tcp' })
+    state = quizSessionReducer(state, { type: 'TOGGLE_MULTI_OPTION', optionId: 'http' })
+    state = quizSessionReducer(state, { type: 'TOGGLE_MULTI_OPTION', optionId: 'ip' })
+    state = quizSessionReducer(state, { type: 'TOGGLE_MULTI_OPTION', optionId: 'ip' })
+    assert.deepEqual(state.pendingOptionIds, ['tcp', 'http'])
+
+    state = quizSessionReducer(state, {
+      type: 'SUBMIT_MULTI_CHOICE',
+      answeredAtIso: '2026-12-30T10:00:00.000Z',
+    })
+    assert.deepEqual(state.pendingOptionIds, [])
+    const ans = state.answersByQuestionId['q-mc']
+    assert.ok(ans)
+    assert.equal(ans.isCorrect, false)
+    assert.equal(ans.usedHint, true)
+    assert.equal(ans.submittedText, null)
+    assert.deepEqual(ans.selectedOptionIds, ['tcp', 'http'])
+
+    // Locked after submit
+    assert.equal(quizSessionReducer(state, { type: 'TOGGLE_MULTI_OPTION', optionId: 'udp' }), state)
+
+    const feedback = resolveQuestionFeedback(state.questions[0]!, ans)
+    assert.equal(feedback.type, 'MULTIPLE_CHOICE')
+    assert.equal(feedback.selectedCorrectCount, 1)
+    assert.equal(feedback.totalCorrectCount, 2)
+    assert.equal(feedback.wrongSelectedCount, 1)
+    assert.equal(feedback.missedCorrectCount, 1)
+    assert.equal(feedback.otherOptionsWithExplanation.length, 1)
+    assert.equal(feedback.otherOptionsWithExplanation[0]?.option.id, 'ip')
+    assert.equal(feedback.generalExplanationText, 'TCP và UDP là 2 giao thức tầng Transport.')
+  })
+
+  it('handles FILL_BLANK normalization, wrong/correct evaluation, and PATCH_QUESTION regrading/unlocking', () => {
+    const fb = makeQuestion({
+      id: 'q-fb',
+      type: 'FILL_BLANK',
+      caseSensitive: false,
+      explanation: 'EXPLAIN ANALYZE đo thời gian thực.',
+      options: [
+        makeOption({ id: 'fb-1', text: 'EXPLAIN ANALYZE', isCorrect: true, position: 0 }),
+        makeOption({ id: 'fb-2', text: 'EXPLAIN (ANALYZE)', isCorrect: true, position: 1 }),
+      ],
+    })
+
+    let state = quizSessionReducer(createInitialQuizSessionState({ shuffleQuestions: false }), {
+      type: 'START_SESSION',
+      sourceQuestions: [fb],
+      shuffleQuestions: false,
+    })
+
+    // Whitespace-only submission is ignored
+    state = quizSessionReducer(state, { type: 'SET_FILL_BLANK_TEXT', text: '   \u3000  ' })
+    assert.equal(quizSessionReducer(state, { type: 'SUBMIT_FILL_BLANK' }), state)
+
+    // Submit matching lowercase with extra spaces -> correct
+    state = quizSessionReducer(state, {
+      type: 'SET_FILL_BLANK_TEXT',
+      text: '  explain\u3000 analyze ',
+    })
+    state = quizSessionReducer(state, {
+      type: 'SUBMIT_FILL_BLANK',
+      answeredAtIso: '2026-12-30T10:01:00.000Z',
+    })
+    const ans = state.answersByQuestionId['q-fb']
+    assert.ok(ans)
+    assert.equal(ans.isCorrect, true)
+    assert.equal(ans.submittedText, 'explain\u3000 analyze')
+    assert.deepEqual(ans.selectedOptionIds, ['fb-1'])
+
+    const feedback = resolveQuestionFeedback(state.questions[0]!, ans)
+    assert.equal(feedback.type, 'FILL_BLANK')
+    assert.equal(feedback.matchedAcceptedOption?.id, 'fb-1')
+    assert.equal(feedback.acceptedAnswers.length, 2)
+
+    // Quick edit toggles caseSensitive = true -> regrades existing answer to wrong!
+    state = quizSessionReducer(state, {
+      type: 'PATCH_QUESTION',
+      question: { ...fb, caseSensitive: true },
+      regradeAnswered: true,
+    })
+    assert.equal(state.answersByQuestionId['q-fb']?.isCorrect, false)
+    assert.deepEqual(state.answersByQuestionId['q-fb']?.selectedOptionIds, [])
+
+    // Quick edit changes question type to TRUE_FALSE -> unlocks question
+    state = quizSessionReducer(state, {
+      type: 'PATCH_QUESTION',
+      question: makeQuestion({
+        id: 'q-fb',
+        type: 'TRUE_FALSE',
+        options: [
+          makeOption({ id: 'tf-1', text: 'Đúng', isCorrect: true, position: 0 }),
+          makeOption({ id: 'tf-2', text: 'Sai', isCorrect: false, position: 1 }),
+        ],
+      }),
+      regradeAnswered: true,
+    })
+    assert.equal(state.answersByQuestionId['q-fb'], undefined)
+    assert.equal(state.questions[0]?.type, 'TRUE_FALSE')
   })
 })

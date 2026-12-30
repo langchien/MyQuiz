@@ -3,6 +3,7 @@ import type { FolderTreeNode } from '@/features/folders/schemas'
 import type { PracticeOption, PracticeQuizData } from '@/features/quiz/schemas'
 import type { TagMatchMode } from '@/features/search/schemas'
 import type { SidebarTagItem } from '@/features/tags/schemas'
+import type { SupportedQuestionType } from '@/lib/question-types'
 
 export const MAX_MISTAKE_SESSION_QUESTIONS = 500
 export const MAX_BULK_MISTAKE_IDS = 500
@@ -43,12 +44,13 @@ export interface MistakeSyncSummary {
 export interface MistakeQuestionDetail {
   id: string
   quizSetId: string
-  type: 'SINGLE_CHOICE'
+  type: SupportedQuestionType
   content: string
   hint: string | null
   explanation: string | null
   imageUrl: string | null
   explanationImageUrl: string | null
+  caseSensitive: boolean
   position: number
   options: PracticeOption[]
 }

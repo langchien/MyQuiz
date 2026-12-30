@@ -27,6 +27,7 @@ import { QuizSetDetailActions } from '@/features/folders/components/quiz-set-det
 import { getQuizSetDetail, getSidebarFolderTree } from '@/features/folders/queries'
 import { QuizSetTagBar } from '@/features/tags/public-client'
 import { getSidebarTags } from '@/features/tags/queries'
+import { getQuestionTypeLabel, getQuestionTypeShortLabel } from '@/lib/question-types'
 
 export const dynamic = 'force-dynamic'
 
@@ -154,9 +155,18 @@ export default async function QuizSetDetailPage({ params }: { params: Promise<{ 
               <Card key={question.id}>
                 <CardHeader className="pb-2">
                   <div className="flex flex-wrap items-center justify-between gap-2">
-                    <CardTitle className="text-sm font-medium">Câu {index + 1}</CardTitle>
+                    <div className="flex flex-wrap items-center gap-2">
+                      <CardTitle className="text-sm font-medium">Câu {index + 1}</CardTitle>
+                      <Badge variant="secondary" className="text-xs">
+                        {getQuestionTypeShortLabel(question.type)}
+                      </Badge>
+                    </div>
                     <div className="flex items-center gap-1.5">
-                      <Badge variant="outline">{question.optionCount} phương án</Badge>
+                      <Badge variant="outline">
+                        {question.type === 'FILL_BLANK'
+                          ? `${question.optionCount} đáp án chấp nhận`
+                          : `${question.optionCount} phương án`}
+                      </Badge>
                       {question.hasHint ? (
                         <Badge variant="secondary" className="gap-1">
                           <LightbulbIcon className="size-3" aria-hidden="true" />
@@ -186,7 +196,8 @@ export default async function QuizSetDetailPage({ params }: { params: Promise<{ 
                   ) : null}
                 </CardHeader>
                 <CardContent className="text-muted-foreground pt-0 text-xs">
-                  Loại: <span className="font-mono">{question.type}</span>
+                  Loại: <span className="font-medium">{getQuestionTypeLabel(question.type)}</span> (
+                  <span className="font-mono">{question.type}</span>)
                 </CardContent>
               </Card>
             ))}

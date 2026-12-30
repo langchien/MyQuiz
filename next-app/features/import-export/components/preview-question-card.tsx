@@ -2,6 +2,7 @@
 
 import {
   AlertCircleIcon,
+  CaseSensitiveIcon,
   CheckCircle2Icon,
   ChevronDownIcon,
   CircleIcon,
@@ -15,6 +16,7 @@ import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/components/ui/collapsible'
 import { ZoomableImage } from '@/components/zoomable-image'
+import { getQuestionTypeShortLabel, isSupportedQuestionType } from '@/lib/question-types'
 import { cn } from '@/lib/utils'
 import type { PreviewQuestionItem } from '../schemas'
 
@@ -53,6 +55,10 @@ export interface PreviewQuestionCardProps {
 
 export function PreviewQuestionCard({ question, isExpanded, onToggle }: PreviewQuestionCardProps) {
   const hasImage = Boolean(question.imageUrl || question.explanationImageUrl)
+  const isFillBlank = question.type === 'FILL_BLANK'
+  const typeLabel = isSupportedQuestionType(question.type)
+    ? getQuestionTypeShortLabel(question.type)
+    : question.type
 
   return (
     <Card
@@ -69,9 +75,13 @@ export function PreviewQuestionCard({ question, isExpanded, onToggle }: PreviewQ
             <div className="flex flex-wrap items-center gap-1.5">
               <CardTitle className="text-sm font-semibold">Câu {question.questionNumber}</CardTitle>
               <QuestionStatusBadge status={question.status} />
-              <Badge variant="secondary" className="font-mono">
-                {question.type}
-              </Badge>
+              <Badge variant="secondary">{typeLabel}</Badge>
+              {isFillBlank && question.caseSensitive ? (
+                <Badge variant="outline" className="gap-1">
+                  <CaseSensitiveIcon aria-hidden="true" />
+                  HOA/thường
+                </Badge>
+              ) : null}
               {question.hint ? (
                 <Badge variant="outline" className="gap-1">
                   <LightbulbIcon aria-hidden="true" />
@@ -92,7 +102,11 @@ export function PreviewQuestionCard({ question, isExpanded, onToggle }: PreviewQ
                 className={cn('transition-transform duration-150', isExpanded && 'rotate-180')}
                 aria-hidden="true"
               />
-              {isExpanded ? 'Thu gọn' : `Chi tiết (${question.options.length} PA)`}
+              {isExpanded
+                ? 'Thu gọn'
+                : isFillBlank
+                  ? `Chi tiết (${question.acceptedAnswers.length} ĐA)`
+                  : `Chi tiết (${question.options.length} PA)`}
             </CollapsibleTrigger>
           </div>
 
@@ -118,76 +132,114 @@ export function PreviewQuestionCard({ question, isExpanded, onToggle }: PreviewQ
 
         <CollapsibleContent>
           <CardContent className="border-border flex flex-col gap-3 border-t pt-3">
-            <div className="flex flex-col gap-2">
-              {question.options.length === 0 ? (
-                <p className="text-destructive text-xs italic">
-                  Không có phương án nào được khai báo.
-                </p>
-              ) : (
-                question.options.map((opt) => {
-                  const letter = OPTION_LETTERS[opt.optionNumber - 1] ?? String(opt.optionNumber)
-                  const isCorrect = opt.isCorrect === true
-
-                  return (
-                    <div
-                      key={opt.optionNumber}
-                      className={cn(
-                        'flex flex-col gap-1 rounded-xl border px-3 py-2',
-                        isCorrect ? 'border-success/40 bg-success/10' : 'border-border bg-muted/25',
-                      )}
-                    >
-                      <div className="flex items-start gap-2">
-                        {isCorrect ? (
-                          <CheckCircle2Icon
-                            className="text-success mt-0.5 size-4 shrink-0"
-                            aria-hidden="true"
-                          />
-                        ) : (
-                          <CircleIcon
-                            className="text-muted-foreground mt-0.5 size-4 shrink-0"
-                            aria-hidden="true"
-                          />
+            {isFillBlank ? (
+              <div className="border-success/40 bg-success/10 flex flex-col gap-2 rounded-xl border px-3 py-2.5 text-xs">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <span className="text-success flex items-center gap-1.5 font-semibold">
+                    <CheckCircle2Icon className="size-3.5" aria-hidden="true" />
+                    Đáp án chấp nhận
+                  </span>
+                  <Badge variant="outline" className="text-[11px]">
+                    {question.caseSensitive
+                      ? 'Phân biệt chữ HOA / thường'
+                      : 'Không phân biệt HOA / thường'}
+                  </Badge>
+                </div>
+                {question.acceptedAnswers.length === 0 ? (
+                  <p className="text-destructive italic">
+                    Chưa có đáp án nào trong &ldquo;acceptedAnswers&rdquo;.
+                  </p>
+                ) : (
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    {question.acceptedAnswers.map((ans, idx) => (
+                      <Badge
+                        key={`${ans}-${idx}`}
+                        variant={idx === 0 ? 'default' : 'outline'}
+                        className={cn(
+                          'font-mono text-xs',
+                          idx === 0 && 'bg-success text-success-foreground border-transparent',
                         )}
-                        <span className="text-muted-foreground shrink-0 font-mono text-xs font-semibold">
-                          {letter}.
-                        </span>
-                        <div className="min-w-0 flex-1">
-                          {opt.text ? (
-                            <MarkdownContent content={opt.text} compact />
+                      >
+                        {ans}
+                      </Badge>
+                    ))}
+                  </div>
+                )}
+              </div>
+            ) : (
+              <div className="flex flex-col gap-2">
+                {question.options.length === 0 ? (
+                  <p className="text-destructive text-xs italic">
+                    Không có phương án nào được khai báo.
+                  </p>
+                ) : (
+                  question.options.map((opt) => {
+                    const letter = OPTION_LETTERS[opt.optionNumber - 1] ?? String(opt.optionNumber)
+                    const isCorrect = opt.isCorrect === true
+
+                    return (
+                      <div
+                        key={opt.optionNumber}
+                        className={cn(
+                          'flex flex-col gap-1 rounded-xl border px-3 py-2',
+                          isCorrect
+                            ? 'border-success/40 bg-success/10'
+                            : 'border-border bg-muted/25',
+                        )}
+                      >
+                        <div className="flex items-start gap-2">
+                          {isCorrect ? (
+                            <CheckCircle2Icon
+                              className="text-success mt-0.5 size-4 shrink-0"
+                              aria-hidden="true"
+                            />
                           ) : (
-                            <span className="text-destructive text-xs italic">
-                              (Thiếu nội dung phương án)
+                            <CircleIcon
+                              className="text-muted-foreground mt-0.5 size-4 shrink-0"
+                              aria-hidden="true"
+                            />
+                          )}
+                          <span className="text-muted-foreground shrink-0 font-mono text-xs font-semibold">
+                            {letter}.
+                          </span>
+                          <div className="min-w-0 flex-1">
+                            {opt.text ? (
+                              <MarkdownContent content={opt.text} compact />
+                            ) : (
+                              <span className="text-destructive text-xs italic">
+                                (Thiếu nội dung phương án)
+                              </span>
+                            )}
+                          </div>
+                          {isCorrect ? (
+                            <Badge
+                              variant="outline"
+                              className="border-success/40 text-success shrink-0"
+                            >
+                              Đáp án đúng
+                            </Badge>
+                          ) : null}
+                        </div>
+
+                        <div className="text-muted-foreground pl-6 text-xs">
+                          {opt.explanation ? (
+                            <MarkdownContent
+                              content={opt.explanation}
+                              compact
+                              className="text-muted-foreground text-xs"
+                            />
+                          ) : (
+                            <span className="italic">
+                              Chưa có giải thích riêng cho phương án này.
                             </span>
                           )}
                         </div>
-                        {isCorrect ? (
-                          <Badge
-                            variant="outline"
-                            className="border-success/40 text-success shrink-0"
-                          >
-                            Đáp án đúng
-                          </Badge>
-                        ) : null}
                       </div>
-
-                      <div className="text-muted-foreground pl-6 text-xs">
-                        {opt.explanation ? (
-                          <MarkdownContent
-                            content={opt.explanation}
-                            compact
-                            className="text-muted-foreground text-xs"
-                          />
-                        ) : (
-                          <span className="italic">
-                            Chưa có giải thích riêng cho phương án này.
-                          </span>
-                        )}
-                      </div>
-                    </div>
-                  )
-                })
-              )}
-            </div>
+                    )
+                  })
+                )}
+              </div>
+            )}
 
             {question.hint ? (
               <div className="border-border bg-muted/40 flex flex-col gap-1 rounded-xl border px-3 py-2 text-xs">

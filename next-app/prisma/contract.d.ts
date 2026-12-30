@@ -18,7 +18,7 @@ import type {
 } from '@prisma/orm-postgres/contract-types';
 
 export type StorageHash =
-  StorageHashBase<'d9cd9bc01a4354ce41a3b39441fbff07413fde8a5868fc047df7c36237b342f9'>;
+  StorageHashBase<'a7b8e0e104ec40e8c00ef7de92453d2b0ba220595758805eca806021312f5434'>;
 export type ExecutionHash =
   ExecutionHashBase<'d5cc7104bd5e1d1d9f4132a8d8403e29bb357826952c854fa1043d1665c71ddc'>;
 export type ProfileHash =
@@ -304,7 +304,10 @@ type FieldTypeOverrides = {
         };
       };
       readonly Question: {
-        readonly type: { readonly output: 'SINGLE_CHOICE'; readonly input: 'SINGLE_CHOICE' };
+        readonly type: {
+          readonly output: 'SINGLE_CHOICE' | 'MULTIPLE_CHOICE' | 'FILL_BLANK' | 'TRUE_FALSE';
+          readonly input: 'SINGLE_CHOICE' | 'MULTIPLE_CHOICE' | 'FILL_BLANK' | 'TRUE_FALSE';
+        };
       };
       readonly QuizAttempt: {
         readonly sourceType: {
@@ -344,7 +347,10 @@ type ColumnTypeOverrides = {
       };
     };
     readonly questions: {
-      readonly type: { readonly output: 'SINGLE_CHOICE'; readonly input: 'SINGLE_CHOICE' };
+      readonly type: {
+        readonly output: 'SINGLE_CHOICE' | 'MULTIPLE_CHOICE' | 'FILL_BLANK' | 'TRUE_FALSE';
+        readonly input: 'SINGLE_CHOICE' | 'MULTIPLE_CHOICE' | 'FILL_BLANK' | 'TRUE_FALSE';
+      };
     };
     readonly quiz_attempts: {
       readonly source_type: {
@@ -410,6 +416,7 @@ export namespace Models {
     readonly [RelationKeys]?: 'question';
   };
   export type public_Question = {
+    caseSensitive: FieldOutputTypes['public']['Question']['caseSensitive'];
     content: FieldOutputTypes['public']['Question']['content'];
     createdAt: FieldOutputTypes['public']['Question']['createdAt'];
     explanation: FieldOutputTypes['public']['Question']['explanation'];
@@ -892,6 +899,16 @@ type ContractBase = Omit<
             };
             readonly questions: {
               columns: {
+                readonly case_sensitive: {
+                  readonly dataType: 'pg/bool';
+                  readonly codecId: 'pg/bool@1';
+                  readonly nullable: false;
+                  readonly default: {
+                    readonly kind: 'literal';
+                    readonly value: DefaultLiteralValue<'pg/bool@1', false>;
+                  };
+                  readonly many: false;
+                };
                 readonly content: {
                   readonly dataType: 'pg/text';
                   readonly codecId: 'pg/text@1';
@@ -1323,7 +1340,12 @@ type ContractBase = Omit<
             };
             readonly QuestionType: {
               readonly kind: 'valueSet';
-              readonly values: readonly ['SINGLE_CHOICE'];
+              readonly values: readonly [
+                'SINGLE_CHOICE',
+                'MULTIPLE_CHOICE',
+                'FILL_BLANK',
+                'TRUE_FALSE',
+              ];
             };
           };
         };
@@ -1626,6 +1648,10 @@ type ContractBase = Omit<
           };
           readonly Question: {
             readonly fields: {
+              readonly caseSensitive: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/bool@1' };
+              };
               readonly content: {
                 readonly nullable: false;
                 readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
@@ -1731,6 +1757,7 @@ type ContractBase = Omit<
               readonly table: 'questions';
               readonly namespaceId: 'public';
               readonly fields: {
+                readonly caseSensitive: { readonly column: 'case_sensitive' };
                 readonly content: { readonly column: 'content' };
                 readonly createdAt: { readonly column: 'created_at' };
                 readonly explanation: { readonly column: 'explanation' };
@@ -2123,6 +2150,9 @@ type ContractBase = Omit<
             readonly codecId: 'pg/text@1';
             readonly members: readonly [
               { readonly name: 'SINGLE_CHOICE'; readonly value: 'SINGLE_CHOICE' },
+              { readonly name: 'MULTIPLE_CHOICE'; readonly value: 'MULTIPLE_CHOICE' },
+              { readonly name: 'FILL_BLANK'; readonly value: 'FILL_BLANK' },
+              { readonly name: 'TRUE_FALSE'; readonly value: 'TRUE_FALSE' },
             ];
           };
         };
@@ -2142,6 +2172,9 @@ type ContractBase = Omit<
           ];
           readonly QuestionType: readonly [
             { readonly name: 'SINGLE_CHOICE'; readonly value: 'SINGLE_CHOICE' },
+            { readonly name: 'MULTIPLE_CHOICE'; readonly value: 'MULTIPLE_CHOICE' },
+            { readonly name: 'FILL_BLANK'; readonly value: 'FILL_BLANK' },
+            { readonly name: 'TRUE_FALSE'; readonly value: 'TRUE_FALSE' },
           ];
         };
       };

@@ -12,16 +12,31 @@ import {
 } from '@/features/import-export/schemas'
 import { newTagNamesArraySchema, tagIdsArraySchema, type TagSummary } from '@/features/tags/schemas'
 import {
+  FILL_BLANK_ANSWER_MAX_LENGTH,
+  MAX_FILL_BLANK_ANSWERS,
   MAX_OPTIONS_PER_QUESTION,
+  MIN_FILL_BLANK_ANSWERS,
+  MIN_MULTIPLE_CHOICE_CORRECT,
   MIN_OPTIONS_PER_QUESTION,
-  isValidImageUrl,
-} from '@/lib/quiz-json-schema'
+  SUPPORTED_QUESTION_TYPES,
+  TRUE_FALSE_OPTION_COUNT,
+  normalizeFillBlankAnswer,
+  type SupportedQuestionType,
+} from '@/lib/question-types'
+import { isValidImageUrl } from '@/lib/quiz-json-schema'
 
 export {
+  FILL_BLANK_ANSWER_MAX_LENGTH,
+  MAX_FILL_BLANK_ANSWERS,
   MAX_OPTIONS_PER_QUESTION,
+  MIN_FILL_BLANK_ANSWERS,
+  MIN_MULTIPLE_CHOICE_CORRECT,
   MIN_OPTIONS_PER_QUESTION,
   QUIZ_DESCRIPTION_MAX_LENGTH,
   QUIZ_TITLE_MAX_LENGTH,
+  SUPPORTED_QUESTION_TYPES,
+  TRUE_FALSE_OPTION_COUNT,
+  type SupportedQuestionType,
 }
 
 export const QUESTION_CONTENT_MAX_LENGTH = 10_000
@@ -76,6 +91,8 @@ function optionalImageUrl(label: string) {
     })
 }
 
+export const editorQuestionTypeSchema = z.enum(SUPPORTED_QUESTION_TYPES)
+
 export const editorOptionInputSchema = z.object({
   id: uuidSchema
     .nullable()
@@ -105,6 +122,8 @@ export const updateQuizSetMetaInputSchema = z.object({
 })
 
 const questionPayloadShape = {
+  type: editorQuestionTypeSchema.optional().default('SINGLE_CHOICE'),
+  caseSensitive: z.boolean().optional().default(false),
   content: z
     .string()
     .trim()
@@ -119,24 +138,118 @@ const questionPayloadShape = {
   explanationImageUrl: optionalImageUrl('Đường dẫn ảnh giải thích'),
   options: z
     .array(editorOptionInputSchema)
-    .min(
-      MIN_OPTIONS_PER_QUESTION,
-      `Mỗi câu hỏi cần tối thiểu ${MIN_OPTIONS_PER_QUESTION} phương án.`,
-    )
-    .max(MAX_OPTIONS_PER_QUESTION, `Mỗi câu hỏi tối đa ${MAX_OPTIONS_PER_QUESTION} phương án.`),
+    .min(1, 'Cần ít nhất 1 đáp án hoặc phương án.')
+    .max(MAX_FILL_BLANK_ANSWERS, `Tối đa ${MAX_FILL_BLANK_ANSWERS} mục.`),
 }
 
 function refineQuestionPayload(
-  data: { options: ReadonlyArray<{ id: string | null; isCorrect: boolean }> },
+  data: {
+    type: SupportedQuestionType
+    caseSensitive: boolean
+    options: ReadonlyArray<{ id: string | null; text: string; isCorrect: boolean }>
+  },
   ctx: z.RefinementCtx,
 ): void {
   const correctCount = data.options.filter((opt) => opt.isCorrect).length
-  if (correctCount !== 1) {
-    ctx.addIssue({
-      code: 'custom',
-      path: ['options'],
-      message: 'Câu hỏi trắc nghiệm 1 đáp án phải chọn đúng 1 đáp án đúng.',
-    })
+  const optionCount = data.options.length
+
+  if (data.type === 'SINGLE_CHOICE') {
+    if (optionCount < MIN_OPTIONS_PER_QUESTION) {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['options'],
+        message: `Mỗi câu hỏi cần tối thiểu ${MIN_OPTIONS_PER_QUESTION} phương án.`,
+      })
+    } else if (optionCount > MAX_OPTIONS_PER_QUESTION) {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['options'],
+        message: `Mỗi câu hỏi tối đa ${MAX_OPTIONS_PER_QUESTION} phương án.`,
+      })
+    } else if (correctCount !== 1) {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['options'],
+        message: 'Câu hỏi trắc nghiệm 1 đáp án phải chọn đúng 1 đáp án đúng.',
+      })
+    }
+  } else if (data.type === 'MULTIPLE_CHOICE') {
+    if (optionCount < MIN_OPTIONS_PER_QUESTION) {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['options'],
+        message: `Mỗi câu hỏi cần tối thiểu ${MIN_OPTIONS_PER_QUESTION} phương án.`,
+      })
+    } else if (optionCount > MAX_OPTIONS_PER_QUESTION) {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['options'],
+        message: `Mỗi câu hỏi tối đa ${MAX_OPTIONS_PER_QUESTION} phương án.`,
+      })
+    } else if (correctCount < MIN_MULTIPLE_CHOICE_CORRECT) {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['options'],
+        message: `Câu hỏi nhiều đáp án phải chọn ít nhất ${MIN_MULTIPLE_CHOICE_CORRECT} đáp án đúng.`,
+      })
+    }
+  } else if (data.type === 'TRUE_FALSE') {
+    if (optionCount !== TRUE_FALSE_OPTION_COUNT) {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['options'],
+        message: `Câu hỏi Đúng / Sai phải có đúng ${TRUE_FALSE_OPTION_COUNT} phương án.`,
+      })
+    } else if (correctCount !== 1) {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['options'],
+        message: 'Câu hỏi Đúng / Sai phải chọn đúng 1 đáp án đúng.',
+      })
+    }
+  } else if (data.type === 'FILL_BLANK') {
+    if (optionCount < MIN_FILL_BLANK_ANSWERS) {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['options'],
+        message: `Câu hỏi điền từ cần ít nhất ${MIN_FILL_BLANK_ANSWERS} đáp án được chấp nhận.`,
+      })
+    } else if (optionCount > MAX_FILL_BLANK_ANSWERS) {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['options'],
+        message: `Câu hỏi điền từ hỗ trợ tối đa ${MAX_FILL_BLANK_ANSWERS} đáp án được chấp nhận.`,
+      })
+    } else if (correctCount !== optionCount) {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['options'],
+        message: 'Mọi đáp án của câu hỏi điền từ phải được đánh dấu là đáp án đúng.',
+      })
+    }
+
+    const seenNormalized = new Set<string>()
+    for (let i = 0; i < data.options.length; i += 1) {
+      const opt = data.options[i]!
+      if (opt.text.length > FILL_BLANK_ANSWER_MAX_LENGTH) {
+        ctx.addIssue({
+          code: 'custom',
+          path: ['options', i, 'text'],
+          message: `Đáp án điền từ tối đa ${FILL_BLANK_ANSWER_MAX_LENGTH} ký tự.`,
+        })
+        continue
+      }
+      const key = normalizeFillBlankAnswer(opt.text, data.caseSensitive)
+      if (seenNormalized.has(key)) {
+        ctx.addIssue({
+          code: 'custom',
+          path: ['options', i, 'text'],
+          message: 'Đáp án này bị trùng với một đáp án chấp nhận khác sau khi chuẩn hóa.',
+        })
+      } else {
+        seenNormalized.add(key)
+      }
+    }
   }
 
   const seenOptionIds = new Set<string>()
@@ -220,12 +333,13 @@ export interface EditableOption {
 export interface EditableQuestion {
   id: string
   quizSetId: string
-  type: 'SINGLE_CHOICE'
+  type: SupportedQuestionType
   content: string
   hint: string | null
   explanation: string | null
   imageUrl: string | null
   explanationImageUrl: string | null
+  caseSensitive: boolean
   position: number
   attemptAnswerCount: number
   options: EditableOption[]

@@ -5,6 +5,7 @@ import {
   ArrowDownIcon,
   ArrowUpIcon,
   BookOpenIcon,
+  CaseSensitiveIcon,
   CheckCircle2Icon,
   ChevronDownIcon,
   CornerDownLeftIcon,
@@ -21,6 +22,7 @@ import { Card, CardContent, CardHeader } from '@/components/ui/card'
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/components/ui/collapsible'
 import { Input } from '@/components/ui/input'
 import { ZoomableImage } from '@/components/zoomable-image'
+import { getQuestionTypeShortLabel } from '@/lib/question-types'
 import { cn } from '@/lib/utils'
 import type { EditableQuestion } from '../schemas'
 
@@ -59,8 +61,10 @@ export function EditorQuestionCard({
       ? editingPosition.value
       : String(questionNumber)
 
-  const correctOptionIndex = question.options.findIndex((opt) => opt.isCorrect)
-  const correctOption = correctOptionIndex >= 0 ? question.options[correctOptionIndex] : null
+  const isFillBlank = question.type === 'FILL_BLANK'
+  const correctEntries = question.options
+    .map((opt, optIdx) => ({ opt, letter: getOptionLetter(optIdx) }))
+    .filter((entry) => entry.opt.isCorrect)
   const hasImage = Boolean(question.imageUrl || question.explanationImageUrl)
 
   const commitPositionMove = () => {
@@ -100,7 +104,18 @@ export function EditorQuestionCard({
             <Badge variant="secondary" className="font-semibold tabular-nums">
               Câu {questionNumber}
             </Badge>
-            <Badge variant="outline">{question.options.length} phương án</Badge>
+            <Badge variant="outline">{getQuestionTypeShortLabel(question.type)}</Badge>
+            <Badge variant="outline">
+              {isFillBlank
+                ? `${question.options.length} đáp án chấp nhận`
+                : `${question.options.length} phương án`}
+            </Badge>
+            {isFillBlank && question.caseSensitive ? (
+              <Badge variant="outline">
+                <CaseSensitiveIcon data-icon="inline-start" aria-hidden="true" />
+                HOA/thường
+              </Badge>
+            ) : null}
             {question.hint ? (
               <Badge variant="secondary">
                 <LightbulbIcon data-icon="inline-start" aria-hidden="true" />
@@ -222,83 +237,125 @@ export function EditorQuestionCard({
       </CardHeader>
 
       <CardContent className="flex flex-col gap-3 pt-0">
-        {correctOption ? (
+        {isFillBlank ? (
+          <div className="border-success/30 bg-success/10 flex flex-wrap items-center gap-2 rounded-xl border px-3 py-2 text-xs">
+            <CheckCircle2Icon className="text-success size-4 shrink-0" aria-hidden="true" />
+            <span className="text-success shrink-0 font-semibold">Đáp án chấp nhận:</span>
+            <div className="flex flex-wrap items-center gap-1.5">
+              {question.options.map((opt, optIdx) => (
+                <Badge
+                  key={opt.id}
+                  variant={optIdx === 0 ? 'default' : 'outline'}
+                  className={cn(
+                    'font-mono text-xs',
+                    optIdx === 0 && 'bg-success text-success-foreground border-transparent',
+                  )}
+                >
+                  {opt.text}
+                </Badge>
+              ))}
+            </div>
+          </div>
+        ) : correctEntries.length === 1 ? (
           <div className="border-success/30 bg-success/10 flex items-start gap-2 rounded-xl border px-3 py-2 text-xs">
             <CheckCircle2Icon className="text-success mt-0.5 size-4 shrink-0" aria-hidden="true" />
             <div className="flex min-w-0 flex-1 flex-wrap items-baseline gap-1.5">
               <span className="text-success shrink-0 font-semibold">
-                Đáp án đúng ({getOptionLetter(correctOptionIndex)}):
+                Đáp án đúng ({correctEntries[0]!.letter}):
               </span>
               <div className="min-w-0 flex-1">
-                <MarkdownContent content={correctOption.text} compact className="text-xs" />
+                <MarkdownContent
+                  content={correctEntries[0]!.opt.text}
+                  compact
+                  className="text-xs"
+                />
               </div>
+            </div>
+          </div>
+        ) : correctEntries.length > 1 ? (
+          <div className="border-success/30 bg-success/10 flex items-start gap-2 rounded-xl border px-3 py-2 text-xs">
+            <CheckCircle2Icon className="text-success mt-0.5 size-4 shrink-0" aria-hidden="true" />
+            <div className="flex min-w-0 flex-1 flex-wrap items-center gap-1.5">
+              <span className="text-success shrink-0 font-semibold">
+                {correctEntries.length} đáp án đúng (
+                {correctEntries.map((entry) => entry.letter).join(', ')})
+              </span>
             </div>
           </div>
         ) : null}
 
-        <Collapsible open={optionsExpanded} onOpenChange={setOptionsExpanded}>
-          <CollapsibleTrigger
-            render={
-              <Button
-                type="button"
-                variant="ghost"
-                size="xs"
-                className="text-muted-foreground hover:text-foreground px-2"
+        {!isFillBlank ? (
+          <Collapsible open={optionsExpanded} onOpenChange={setOptionsExpanded}>
+            <CollapsibleTrigger
+              render={
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="xs"
+                  className="text-muted-foreground hover:text-foreground px-2"
+                />
+              }
+            >
+              <span>
+                {optionsExpanded
+                  ? 'Thu gọn danh sách phương án'
+                  : `Xem tất cả phương án (${question.options.length})`}
+              </span>
+              <ChevronDownIcon
+                className={cn('transition-transform duration-150', optionsExpanded && 'rotate-180')}
+                aria-hidden="true"
               />
-            }
-          >
-            <span>
-              {optionsExpanded
-                ? 'Thu gọn danh sách phương án'
-                : `Xem tất cả phương án (${question.options.length})`}
-            </span>
-            <ChevronDownIcon
-              className={cn('transition-transform duration-150', optionsExpanded && 'rotate-180')}
-              aria-hidden="true"
-            />
-          </CollapsibleTrigger>
+            </CollapsibleTrigger>
 
-          <CollapsibleContent className="flex flex-col gap-2 pt-2">
-            {question.options.map((opt, optIdx) => (
-              <div
-                key={opt.id}
-                className={cn(
-                  'flex flex-col gap-1.5 rounded-xl border px-3 py-2 text-xs',
-                  opt.isCorrect ? 'border-success/40 bg-success/5' : 'border-border bg-muted/25',
-                )}
-              >
-                <div className="flex items-start gap-2">
-                  <span
-                    className={cn(
-                      'flex size-5 shrink-0 items-center justify-center rounded-md border font-mono text-[11px] font-semibold',
-                      opt.isCorrect
-                        ? 'border-success/40 bg-success text-success-foreground'
-                        : 'border-border bg-background text-muted-foreground',
-                    )}
-                  >
-                    {getOptionLetter(optIdx)}
-                  </span>
-                  <div className="min-w-0 flex-1">
-                    <MarkdownContent content={opt.text} compact className="text-xs" />
+            <CollapsibleContent className="flex flex-col gap-2 pt-2">
+              {question.options.map((opt, optIdx) => (
+                <div
+                  key={opt.id}
+                  className={cn(
+                    'flex flex-col gap-1.5 rounded-xl border px-3 py-2 text-xs',
+                    opt.isCorrect ? 'border-success/40 bg-success/5' : 'border-border bg-muted/25',
+                  )}
+                >
+                  <div className="flex items-start gap-2">
+                    <span
+                      className={cn(
+                        'flex size-5 shrink-0 items-center justify-center rounded-md border font-mono text-[11px] font-semibold',
+                        opt.isCorrect
+                          ? 'border-success/40 bg-success text-success-foreground'
+                          : 'border-border bg-background text-muted-foreground',
+                      )}
+                    >
+                      {getOptionLetter(optIdx)}
+                    </span>
+                    <div className="min-w-0 flex-1">
+                      <MarkdownContent content={opt.text} compact className="text-xs" />
+                    </div>
                   </div>
+                  {opt.explanation ? (
+                    <div className="border-border/70 text-muted-foreground border-t pt-1.5 pl-7">
+                      <MarkdownContent content={opt.explanation} compact className="text-xs" />
+                    </div>
+                  ) : null}
                 </div>
-                {opt.explanation ? (
-                  <div className="border-border/70 text-muted-foreground border-t pt-1.5 pl-7">
-                    <MarkdownContent content={opt.explanation} compact className="text-xs" />
-                  </div>
-                ) : null}
-              </div>
-            ))}
-            {question.explanationImageUrl ? (
-              <ZoomableImage
-                src={question.explanationImageUrl}
-                alt={`Hình ảnh minh họa giải thích câu ${questionNumber}`}
-                caption="Hình ảnh minh họa giải thích"
-                size="thumbnail"
-              />
-            ) : null}
-          </CollapsibleContent>
-        </Collapsible>
+              ))}
+              {question.explanationImageUrl ? (
+                <ZoomableImage
+                  src={question.explanationImageUrl}
+                  alt={`Hình ảnh minh họa giải thích câu ${questionNumber}`}
+                  caption="Hình ảnh minh họa giải thích"
+                  size="thumbnail"
+                />
+              ) : null}
+            </CollapsibleContent>
+          </Collapsible>
+        ) : question.explanationImageUrl ? (
+          <ZoomableImage
+            src={question.explanationImageUrl}
+            alt={`Hình ảnh minh họa giải thích câu ${questionNumber}`}
+            caption="Hình ảnh minh họa giải thích"
+            size="thumbnail"
+          />
+        ) : null}
       </CardContent>
     </Card>
   )

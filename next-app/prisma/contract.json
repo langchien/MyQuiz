@@ -94,6 +94,18 @@
               {
                 "name": "SINGLE_CHOICE",
                 "value": "SINGLE_CHOICE"
+              },
+              {
+                "name": "MULTIPLE_CHOICE",
+                "value": "MULTIPLE_CHOICE"
+              },
+              {
+                "name": "FILL_BLANK",
+                "value": "FILL_BLANK"
+              },
+              {
+                "name": "TRUE_FALSE",
+                "value": "TRUE_FALSE"
               }
             ]
           }
@@ -510,6 +522,13 @@
           },
           "Question": {
             "fields": {
+              "caseSensitive": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/bool@1",
+                  "kind": "scalar"
+                }
+              },
               "content": {
                 "nullable": false,
                 "type": {
@@ -666,6 +685,9 @@
             },
             "storage": {
               "fields": {
+                "caseSensitive": {
+                  "column": "case_sensitive"
+                },
                 "content": {
                   "column": "content"
                 },
@@ -1770,12 +1792,21 @@
             "questions": {
               "checks": [
                 {
-                  "expression": "\"type\" IN ('SINGLE_CHOICE')",
-                  "name": "questions_type_check_d535d7f2",
+                  "expression": "\"type\" IN ('SINGLE_CHOICE', 'MULTIPLE_CHOICE', 'FILL_BLANK', 'TRUE_FALSE')",
+                  "name": "questions_type_check_715ede39",
                   "prefix": "questions_type_check"
                 }
               ],
               "columns": {
+                "case_sensitive": {
+                  "codecId": "pg/bool@1",
+                  "dataType": "pg/bool",
+                  "default": {
+                    "kind": "literal",
+                    "value": false
+                  },
+                  "nullable": false
+                },
                 "content": {
                   "codecId": "pg/text@1",
                   "dataType": "pg/text",
@@ -2343,7 +2374,10 @@
             "QuestionType": {
               "kind": "valueSet",
               "values": [
-                "SINGLE_CHOICE"
+                "SINGLE_CHOICE",
+                "MULTIPLE_CHOICE",
+                "FILL_BLANK",
+                "TRUE_FALSE"
               ]
             }
           }
@@ -2352,7 +2386,7 @@
         "kind": "postgres-schema"
       }
     },
-    "storageHash": "d9cd9bc01a4354ce41a3b39441fbff07413fde8a5868fc047df7c36237b342f9"
+    "storageHash": "a7b8e0e104ec40e8c00ef7de92453d2b0ba220595758805eca806021312f5434"
   },
   "execution": {
     "executionHash": "d5cc7104bd5e1d1d9f4132a8d8403e29bb357826952c854fa1043d1665c71ddc",

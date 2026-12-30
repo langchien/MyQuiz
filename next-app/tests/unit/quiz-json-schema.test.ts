@@ -241,7 +241,7 @@ describe('validateQuizImportJson — blocking errors', () => {
       title: 'Bộ đề nhiều lỗi',
       questions: [
         {
-          type: 'FILL_BLANK',
+          type: 'MATCHING_PAIRS',
           question: '   ',
           hint: 'Gợi ý',
           options: [{ text: 'Chỉ 1 đáp án', isCorrect: true, explanation: 'OK' }],
@@ -440,5 +440,213 @@ describe('validateQuizImportJson — non-blocking warnings', () => {
     assert.equal(nonArrayRes.valid, true)
     assert.deepEqual(nonArrayRes.data?.tags, [])
     assert.ok(nonArrayRes.warnings.some((w) => w.code === 'INVALID_TAGS'))
+  })
+})
+
+describe('validateQuizImportJson — M13 multi-type & backward compatibility', () => {
+  it('validates a mixed quiz containing SINGLE_CHOICE, MULTIPLE_CHOICE, TRUE_FALSE (full & shorthand), and FILL_BLANK', () => {
+    const payload = {
+      title: 'Đề hỗn hợp 4 dạng bài',
+      tags: ['m13', 'tong-hop'],
+      questions: [
+        {
+          // Legacy M1 format: omitted type defaults to SINGLE_CHOICE
+          question: 'Câu 1 dạng cũ thiếu trường type',
+          hint: 'Gợi ý 1',
+          options: [
+            { text: 'A', isCorrect: true, explanation: 'Đúng' },
+            { text: 'B', isCorrect: false, explanation: 'Sai' },
+            { text: 'C', isCorrect: false, explanation: 'Sai' },
+            { text: 'D', isCorrect: false, explanation: 'Sai' },
+          ],
+        },
+        {
+          type: 'MULTIPLE_CHOICE',
+          question: 'Chọn các giao thức thuộc tầng giao vận (Transport Layer):',
+          hint: 'Nghĩ tới 2 giao thức phổ biến nhất của TCP/IP.',
+          explanation: 'TCP và UDP hoạt động ở tầng Transport.',
+          options: [
+            { text: 'TCP', isCorrect: true, explanation: 'Đúng.' },
+            { text: 'UDP', isCorrect: true, explanation: 'Đúng.' },
+            { text: 'HTTP', isCorrect: false, explanation: 'Sai, tầng Application.' },
+            { text: 'IP', isCorrect: false, explanation: 'Sai, tầng Network.' },
+          ],
+        },
+        {
+          type: 'TRUE_FALSE',
+          question: 'Nhận định: HTTP GET nên là idempotent.',
+          hint: 'GET chỉ đọc dữ liệu.',
+          options: [
+            { text: 'Đúng', isCorrect: true, explanation: 'Đúng theo RFC 9110.' },
+            { text: 'Sai', isCorrect: false, explanation: 'Sai.' },
+          ],
+        },
+        {
+          type: 'TRUE_FALSE',
+          question: 'Nhận định dạng gọn: POST luôn idempotent.',
+          hint: 'POST có thể tạo tài nguyên mới mỗi lần gọi.',
+          correctAnswer: false,
+          explanation: 'POST không có bảo đảm idempotent.',
+        },
+        {
+          type: 'FILL_BLANK',
+          question: 'Lệnh đo thời gian thực thi thật trong PostgreSQL là `____`.',
+          hint: 'EXPLAIN + ...',
+          acceptedAnswers: ['EXPLAIN ANALYZE', 'EXPLAIN (ANALYZE)'],
+          caseSensitive: false,
+          explanation: 'EXPLAIN ANALYZE chạy thật truy vấn.',
+        },
+      ],
+    }
+
+    const res = validateQuizImportJson(JSON.stringify(payload))
+    assert.equal(res.valid, true, res.errors.map((e) => e.message).join('; '))
+    assert.equal(res.errors.length, 0)
+    assert.equal(res.warnings.length, 0)
+    assert.ok(res.data)
+    assert.deepEqual(
+      res.data.questions.map((q) => q.type),
+      ['SINGLE_CHOICE', 'MULTIPLE_CHOICE', 'TRUE_FALSE', 'TRUE_FALSE', 'FILL_BLANK'],
+    )
+    // TRUE_FALSE shorthand auto-generated 2 options
+    assert.deepEqual(
+      res.data.questions[3]!.options.map((o) => ({ text: o.text, isCorrect: o.isCorrect })),
+      [
+        { text: 'Đúng', isCorrect: false },
+        { text: 'Sai', isCorrect: true },
+      ],
+    )
+    // FILL_BLANK mapped to accepted options
+    assert.equal(res.data.questions[4]!.caseSensitive, false)
+    assert.deepEqual(
+      res.data.questions[4]!.options.map((o) => ({ text: o.text, isCorrect: o.isCorrect })),
+      [
+        { text: 'EXPLAIN ANALYZE', isCorrect: true },
+        { text: 'EXPLAIN (ANALYZE)', isCorrect: true },
+      ],
+    )
+  })
+
+  it('enforces blocking rules and emits warnings properly for MULTIPLE_CHOICE, TRUE_FALSE, and FILL_BLANK', () => {
+    // 1. MULTIPLE_CHOICE with only 1 correct option -> blocking error TOO_FEW_CORRECT_OPTIONS
+    const mcTooFew = validateQuizImportJson(
+      JSON.stringify({
+        title: 'MC lỗi',
+        questions: [
+          {
+            type: 'MULTIPLE_CHOICE',
+            question: 'Chỉ 1 đáp án đúng',
+            hint: 'Gợi ý',
+            options: [
+              { text: 'A', isCorrect: true, explanation: 'Đúng' },
+              { text: 'B', isCorrect: false, explanation: 'Sai' },
+            ],
+          },
+        ],
+      }),
+    )
+    assert.equal(mcTooFew.valid, false)
+    assert.ok(mcTooFew.errors.some((e) => e.code === 'TOO_FEW_CORRECT_OPTIONS'))
+
+    // 2. MULTIPLE_CHOICE with all options correct -> warning ALL_OPTIONS_CORRECT but valid=true
+    const mcAllCorrect = validateQuizImportJson(
+      JSON.stringify({
+        title: 'MC tất cả đúng',
+        questions: [
+          {
+            type: 'MULTIPLE_CHOICE',
+            question: 'Cả 2 đều đúng',
+            hint: 'Gợi ý',
+            options: [
+              { text: 'A', isCorrect: true, explanation: 'Đúng' },
+              { text: 'B', isCorrect: true, explanation: 'Đúng' },
+            ],
+          },
+        ],
+      }),
+    )
+    assert.equal(mcAllCorrect.valid, true)
+    assert.ok(mcAllCorrect.warnings.some((w) => w.code === 'ALL_OPTIONS_CORRECT'))
+
+    // 3. TRUE_FALSE with 3 options or invalid correctAnswer -> blocking error
+    const tfInvalid = validateQuizImportJson(
+      JSON.stringify({
+        title: 'TF lỗi',
+        questions: [
+          {
+            type: 'TRUE_FALSE',
+            question: 'Có 3 phương án',
+            hint: 'Gợi ý',
+            options: [
+              { text: 'Đúng', isCorrect: true, explanation: 'OK' },
+              { text: 'Sai', isCorrect: false, explanation: 'NO' },
+              { text: 'Không rõ', isCorrect: false, explanation: 'NO' },
+            ],
+          },
+          {
+            type: 'TRUE_FALSE',
+            question: 'correctAnswer không phải boolean',
+            hint: 'Gợi ý',
+            correctAnswer: 'true',
+          },
+        ],
+      }),
+    )
+    assert.equal(tfInvalid.valid, false)
+    assert.ok(
+      tfInvalid.errors.some(
+        (e) => e.code === 'INVALID_TRUE_FALSE_OPTION_COUNT' && e.questionNumber === 1,
+      ),
+    )
+    assert.ok(
+      tfInvalid.errors.some((e) => e.code === 'INVALID_CORRECT_ANSWER' && e.questionNumber === 2),
+    )
+
+    // 4. FILL_BLANK blocking errors (missing/empty acceptedAnswers, invalid caseSensitive)
+    const fbErrors = validateQuizImportJson(
+      JSON.stringify({
+        title: 'FB lỗi',
+        questions: [
+          {
+            type: 'FILL_BLANK',
+            question: 'Thiếu acceptedAnswers',
+            hint: 'Gợi ý',
+            caseSensitive: 'yes',
+          },
+          {
+            type: 'FILL_BLANK',
+            question: 'acceptedAnswers rỗng',
+            hint: 'Gợi ý',
+            acceptedAnswers: [],
+          },
+        ],
+      }),
+    )
+    assert.equal(fbErrors.valid, false)
+    assert.ok(fbErrors.errors.some((e) => e.code === 'MISSING_ACCEPTED_ANSWERS'))
+    assert.ok(
+      fbErrors.errors.some((e) => e.code === 'INVALID_FIELD_TYPE' && e.field === 'caseSensitive'),
+    )
+    assert.ok(fbErrors.errors.some((e) => e.code === 'EMPTY_ACCEPTED_ANSWERS'))
+
+    // 5. FILL_BLANK deduplicates normalized answers and warns on duplicate + missing explanation
+    const fbWarnings = validateQuizImportJson(
+      JSON.stringify({
+        title: 'FB cảnh báo',
+        questions: [
+          {
+            type: 'FILL_BLANK',
+            question: 'Điền từ mẫu',
+            hint: 'Gợi ý',
+            acceptedAnswers: ['Explain Analyze', '  explain\u3000analyze  '],
+            caseSensitive: false,
+          },
+        ],
+      }),
+    )
+    assert.equal(fbWarnings.valid, true)
+    assert.equal(fbWarnings.data?.questions[0]?.options.length, 1)
+    assert.ok(fbWarnings.warnings.some((w) => w.code === 'DUPLICATE_ACCEPTED_ANSWER'))
+    assert.ok(fbWarnings.warnings.some((w) => w.code === 'MISSING_QUESTION_EXPLANATION'))
   })
 })

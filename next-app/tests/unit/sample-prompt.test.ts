@@ -25,6 +25,11 @@ describe('sample-prompt presets', () => {
       '"tags"',
       '"questions"',
       '"SINGLE_CHOICE"',
+      '"MULTIPLE_CHOICE"',
+      '"TRUE_FALSE"',
+      '"FILL_BLANK"',
+      '"acceptedAnswers"',
+      '"caseSensitive"',
       '"question"',
       '"hint"',
       '"options"',
@@ -64,6 +69,13 @@ describe('sample-prompt presets', () => {
       assert.ok(
         (validation.data?.tags.length ?? 0) > 0,
         `${preset.id}: embedded JSON example should include sample tags`,
+      )
+
+      const questionTypes = new Set((validation.data?.questions ?? []).map((q) => q.type))
+      assert.deepEqual(
+        questionTypes,
+        new Set(['SINGLE_CHOICE', 'MULTIPLE_CHOICE', 'TRUE_FALSE', 'FILL_BLANK']),
+        `${preset.id}: embedded JSON example should demonstrate all 4 question types`,
       )
     }
   })

@@ -18,6 +18,7 @@ import { cleanupUnreferencedUploads } from '@/lib/image-cleanup'
 import { readUploadedImageFile, saveUploadedImageBuffer } from '@/lib/image-storage'
 import { extractManagedUploadFilename } from '@/lib/image-upload-config'
 import type { PrismaDb } from '@/lib/prisma'
+import type { SupportedQuestionType } from '@/lib/question-types'
 import {
   MAX_BACKUP_RESTORE_BYTES,
   MAX_BRANCH_IMPORT_BYTES,
@@ -288,12 +289,13 @@ export async function importFolderBranch(
           const questionRows: Array<{
             id: string
             quizSetId: string
-            type: 'SINGLE_CHOICE'
+            type: SupportedQuestionType
             content: string
             hint: string | null
             explanation: string | null
             imageUrl: string | null
             explanationImageUrl: string | null
+            caseSensitive: boolean
             position: number
           }> = []
 
@@ -329,6 +331,7 @@ export async function importFolderBranch(
               explanation: q.explanation,
               imageUrl: q.imageUrl,
               explanationImageUrl: q.explanationImageUrl,
+              caseSensitive: q.type === 'FILL_BLANK' ? q.caseSensitive : false,
               position: qPos,
             })
 
@@ -621,6 +624,7 @@ export async function restoreFullBackup(
           explanation: q.explanation,
           imageUrl: q.imageUrl,
           explanationImageUrl: q.explanationImageUrl,
+          caseSensitive: q.type === 'FILL_BLANK' ? q.caseSensitive : false,
           position: q.position,
           createdAt: new Date(q.createdAt),
           updatedAt: new Date(q.updatedAt),
@@ -967,12 +971,13 @@ export async function restoreFullBackup(
     const questionsToInsert: Array<{
       id: string
       quizSetId: string
-      type: 'SINGLE_CHOICE'
+      type: SupportedQuestionType
       content: string
       hint: string | null
       explanation: string | null
       imageUrl: string | null
       explanationImageUrl: string | null
+      caseSensitive: boolean
       position: number
       createdAt: Date
       updatedAt: Date
@@ -1001,6 +1006,7 @@ export async function restoreFullBackup(
         explanation: q.explanation,
         imageUrl: q.imageUrl,
         explanationImageUrl: q.explanationImageUrl,
+        caseSensitive: q.type === 'FILL_BLANK' ? q.caseSensitive : false,
         position: q.position,
         createdAt: new Date(q.createdAt),
         updatedAt: new Date(q.updatedAt),

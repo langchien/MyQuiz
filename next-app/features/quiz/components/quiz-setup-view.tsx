@@ -21,6 +21,11 @@ import {
   FieldLabel,
 } from '@/components/ui/field'
 import { Switch } from '@/components/ui/switch'
+import {
+  SUPPORTED_QUESTION_TYPES,
+  getQuestionTypeShortLabel,
+  type SupportedQuestionType,
+} from '@/lib/question-types'
 import { hasQuestionHint } from '../engine'
 import { DEFAULT_BACK_LABEL, type PracticeQuizData } from '../schemas'
 
@@ -41,6 +46,10 @@ export function QuizSetupView({
   onStart,
 }: QuizSetupViewProps) {
   const hintCount = data.questions.filter(hasQuestionHint).length
+  const typeCounts = SUPPORTED_QUESTION_TYPES.map((type) => ({
+    type,
+    count: data.questions.filter((q) => q.type === type).length,
+  })).filter((entry): entry is { type: SupportedQuestionType; count: number } => entry.count > 0)
 
   return (
     <Card className="mx-auto w-full max-w-2xl">
@@ -61,6 +70,14 @@ export function QuizSetupView({
             <LightbulbIcon data-icon="inline-start" />
             {hintCount} câu có gợi ý
           </Badge>
+          {typeCounts.length > 1 ||
+          (typeCounts.length === 1 && typeCounts[0]?.type !== 'SINGLE_CHOICE')
+            ? typeCounts.map((entry) => (
+                <Badge key={entry.type} variant="outline" className="tabular-nums">
+                  {getQuestionTypeShortLabel(entry.type)}: {entry.count}
+                </Badge>
+              ))
+            : null}
         </div>
       </CardHeader>
 
@@ -70,8 +87,8 @@ export function QuizSetupView({
             <AlertTriangleIcon className="text-warning" />
             <AlertTitle>Một số câu hỏi được tạm bỏ qua</AlertTitle>
             <AlertDescription>
-              Có {data.skippedInvalidQuestionCount} câu hỏi chưa đủ điều kiện hợp lệ (cần tối thiểu
-              2 phương án và đúng 1 đáp án đúng) nên sẽ tạm bỏ qua trong phiên này.
+              Có {data.skippedInvalidQuestionCount} câu hỏi chưa đủ điều kiện hợp lệ theo dạng bài
+              nên sẽ tạm bỏ qua trong phiên này.
             </AlertDescription>
           </Alert>
         ) : null}
@@ -84,7 +101,8 @@ export function QuizSetupView({
             <FieldContent>
               <FieldLabel htmlFor="shuffle-questions">Đảo thứ tự câu hỏi</FieldLabel>
               <FieldDescription>
-                Vị trí các đáp án A/B/C/D luôn tự động đảo ngẫu nhiên ở mỗi phiên làm bài.
+                Phương án của câu 1 đáp án &amp; nhiều đáp án luôn tự động đảo ngẫu nhiên (câu Đúng
+                / Sai giữ nguyên thứ tự cố định).
               </FieldDescription>
             </FieldContent>
             <Switch
@@ -104,7 +122,7 @@ export function QuizSetupView({
                 <span className="text-muted-foreground">/</span>
                 <kbd className={KBD_CLASS}>A–G</kbd>
               </div>
-              <span className="text-muted-foreground">Chọn nhanh phương án</span>
+              <span className="text-muted-foreground">Chọn / bật-tắt phương án</span>
             </div>
             <div className="flex items-center gap-2">
               <kbd className={KBD_CLASS}>H</kbd>
@@ -116,7 +134,7 @@ export function QuizSetupView({
                 <span className="text-muted-foreground">/</span>
                 <kbd className={KBD_CLASS}>→</kbd>
               </div>
-              <span className="text-muted-foreground">Sang câu tiếp theo</span>
+              <span className="text-muted-foreground">Kiểm tra đáp án / sang câu tiếp</span>
             </div>
             <div className="flex items-center gap-2">
               <kbd className={KBD_CLASS}>←</kbd>

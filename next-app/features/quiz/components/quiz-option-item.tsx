@@ -41,7 +41,7 @@ export function QuizOptionItem({
     )
   }
 
-  const isSelected = answer.selectedOptionId === option.id
+  const isSelected = answer.selectedOptionIds.includes(option.id)
   const isCorrect = option.isCorrect
   const isWrongSelection = isSelected && !isCorrect
 

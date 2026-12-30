@@ -103,7 +103,8 @@ export function CustomPracticeOptionsCard({
             <FieldContent>
               <FieldLabel htmlFor={shuffleId}>Đảo thứ tự câu hỏi</FieldLabel>
               <FieldDescription>
-                Tắt để giữ thứ tự theo bộ đề; vị trí đáp án A/B/C/D luôn được đảo ngẫu nhiên.
+                Tắt để giữ thứ tự theo bộ đề; phương án câu 1 đáp án &amp; nhiều đáp án luôn tự đảo
+                ngẫu nhiên (câu Đúng / Sai giữ cố định).
               </FieldDescription>
             </FieldContent>
             <Switch

@@ -96,6 +96,7 @@ function makeValidFullBackup(): FullBackupExportPayload {
           explanation: 'しゅっぱつ',
           imageUrl: '/api/uploads/kanji.png',
           explanationImageUrl: null,
+          caseSensitive: false,
           position: 0,
           createdAt: ISO,
           updatedAt: ISO,
@@ -555,6 +556,131 @@ describe('validateFullBackupJson', () => {
     const badMimeRes = validateFullBackupJson(JSON.stringify(badMime))
     assert.equal(badMimeRes.valid, false)
     assert.ok(badMimeRes.errors.some((e) => e.code === 'ASSET_MIME_MISMATCH'))
+  })
+
+  it('validates v4 full backup with all 4 question types and stays backward compatible with v3 backups missing caseSensitive', () => {
+    // 1. Legacy v3 backup where question row has no caseSensitive property -> defaults to false
+    const legacyV3 = makeValidFullBackup()
+    legacyV3.schemaVersion = 3
+    const legacyRaw = JSON.parse(JSON.stringify(legacyV3)) as Record<string, unknown>
+    const legacyQuestions = (legacyRaw['data'] as Record<string, unknown>)['questions'] as Array<
+      Record<string, unknown>
+    >
+    delete legacyQuestions[0]!['caseSensitive']
+
+    const legacyRes = validateFullBackupJson(JSON.stringify(legacyRaw))
+    assert.equal(legacyRes.valid, true, legacyRes.errors.map((e) => e.message).join('; '))
+    assert.equal(legacyRes.data?.data.questions[0]?.caseSensitive, false)
+
+    // 2. Full backup v4 containing MULTIPLE_CHOICE, TRUE_FALSE, and FILL_BLANK
+    const v4 = makeValidFullBackup()
+    const qMc = '0195b000-0000-7000-8000-000000000033'
+    const qTf = '0195b000-0000-7000-8000-000000000034'
+    const qFb = '0195b000-0000-7000-8000-000000000035'
+    v4.data.questions.push(
+      {
+        id: qMc,
+        quizSetId: UUID.set1,
+        type: 'MULTIPLE_CHOICE',
+        content: 'Chọn 2 đáp án',
+        hint: null,
+        explanation: null,
+        imageUrl: null,
+        explanationImageUrl: null,
+        caseSensitive: false,
+        position: 1,
+        createdAt: ISO,
+        updatedAt: ISO,
+      },
+      {
+        id: qTf,
+        quizSetId: UUID.set1,
+        type: 'TRUE_FALSE',
+        content: 'Đúng hay Sai?',
+        hint: null,
+        explanation: null,
+        imageUrl: null,
+        explanationImageUrl: null,
+        caseSensitive: false,
+        position: 2,
+        createdAt: ISO,
+        updatedAt: ISO,
+      },
+      {
+        id: qFb,
+        quizSetId: UUID.set1,
+        type: 'FILL_BLANK',
+        content: 'Điền từ ____',
+        hint: null,
+        explanation: 'Giải thích',
+        imageUrl: null,
+        explanationImageUrl: null,
+        caseSensitive: true,
+        position: 3,
+        createdAt: ISO,
+        updatedAt: ISO,
+      },
+    )
+    v4.data.questionOptions.push(
+      {
+        id: '0195b000-0000-7000-8000-000000000101',
+        questionId: qMc,
+        text: 'A',
+        isCorrect: true,
+        explanation: null,
+        position: 0,
+      },
+      {
+        id: '0195b000-0000-7000-8000-000000000102',
+        questionId: qMc,
+        text: 'B',
+        isCorrect: true,
+        explanation: null,
+        position: 1,
+      },
+      {
+        id: '0195b000-0000-7000-8000-000000000103',
+        questionId: qMc,
+        text: 'C',
+        isCorrect: false,
+        explanation: null,
+        position: 2,
+      },
+      {
+        id: '0195b000-0000-7000-8000-000000000104',
+        questionId: qTf,
+        text: 'Đúng',
+        isCorrect: true,
+        explanation: null,
+        position: 0,
+      },
+      {
+        id: '0195b000-0000-7000-8000-000000000105',
+        questionId: qTf,
+        text: 'Sai',
+        isCorrect: false,
+        explanation: null,
+        position: 1,
+      },
+      {
+        id: '0195b000-0000-7000-8000-000000000106',
+        questionId: qFb,
+        text: 'EXPLAIN ANALYZE',
+        isCorrect: true,
+        explanation: null,
+        position: 0,
+      },
+    )
+
+    const v4Res = validateFullBackupJson(JSON.stringify(v4))
+    assert.equal(v4Res.valid, true, v4Res.errors.map((e) => e.message).join('; '))
+    assert.equal(v4Res.data?.data.questions[3]?.caseSensitive, true)
+
+    // 3. Reject FILL_BLANK option with isCorrect: false
+    v4.data.questionOptions[v4.data.questionOptions.length - 1]!.isCorrect = false
+    const badFbRes = validateFullBackupJson(JSON.stringify(v4))
+    assert.equal(badFbRes.valid, false)
+    assert.ok(badFbRes.errors.some((e) => e.code === 'INVALID_QUESTION_OPTIONS'))
   })
 })
 

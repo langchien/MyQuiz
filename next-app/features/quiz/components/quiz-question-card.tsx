@@ -15,6 +15,7 @@ import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardFooter, CardHeader } from '@/components/ui/card'
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/components/ui/collapsible'
+import { getQuestionTypeShortLabel, type SupportedQuestionType } from '@/lib/question-types'
 import { cn } from '@/lib/utils'
 import {
   getOptionLetter,
@@ -25,6 +26,8 @@ import {
 } from '../engine'
 import type { AnswerRecord, PracticeQuestion } from '../schemas'
 import { QuestionImageSlot } from './question-image-slot'
+import { QuizFillBlankPanel } from './quiz-fill-blank-panel'
+import { QuizMultipleChoicePanel } from './quiz-multiple-choice-panel'
 import { QuizOptionItem } from './quiz-option-item'
 
 export interface QuizQuestionCardProps {
@@ -32,23 +35,41 @@ export interface QuizQuestionCardProps {
   questionNumber: number
   answer: AnswerRecord | undefined
   feedback: QuestionFeedbackModel | null
+  pendingOptionIds: readonly string[]
+  pendingText: string
   isHintOpen: boolean
   isHintRecorded: boolean
   isLastQuestion: boolean
   canGoPrev: boolean
   onToggleHint: () => void
   onSelectOption: (optionId: string) => void
+  onToggleMultiOption: (optionId: string) => void
+  onSubmitMultiChoice: () => void
+  onChangeFillBlankText: (text: string) => void
+  onSubmitFillBlank: () => void
   onPrev: () => void
   onNext: () => void
   onQuickEdit?: () => void
 }
 
-function formatOptionShortcutHint(optionCount: number): string {
+function formatFooterShortcutHint(
+  type: SupportedQuestionType,
+  optionCount: number,
+  hasPendingMulti: boolean,
+): string {
+  if (type === 'FILL_BLANK') {
+    return 'Gõ đáp án và nhấn Enter để kiểm tra'
+  }
   if (optionCount <= 0) {
     return ''
   }
   const maxNumber = Math.min(optionCount, 8)
   const maxLetter = getOptionLetter(Math.min(optionCount, 7) - 1)
+  if (type === 'MULTIPLE_CHOICE') {
+    return hasPendingMulti
+      ? `Nhấn 1–${maxNumber} để chọn thêm · Enter để kiểm tra`
+      : `Nhấn 1–${maxNumber} / A–${maxLetter} để chọn nhiều đáp án`
+  }
   return maxNumber === 1
     ? 'Nhấn 1 / A để chọn đáp án'
     : `Nhấn 1–${maxNumber} / A–${maxLetter} để chọn đáp án`
@@ -105,12 +126,18 @@ export function QuizQuestionCard({
   questionNumber,
   answer,
   feedback,
+  pendingOptionIds,
+  pendingText,
   isHintOpen,
   isHintRecorded,
   isLastQuestion,
   canGoPrev,
   onToggleHint,
   onSelectOption,
+  onToggleMultiOption,
+  onSubmitMultiChoice,
+  onChangeFillBlankText,
+  onSubmitFillBlank,
   onPrev,
   onNext,
   onQuickEdit,
@@ -118,7 +145,8 @@ export function QuizQuestionCard({
   const hasHint = hasQuestionHint(question)
   const outcome = getQuestionOutcome(answer)
   const showHintBadge = Boolean(answer ? answer.usedHint : isHintRecorded)
-  const canUseQuickEditShortcut = question.options.length < 5 || Boolean(answer)
+  const canUseQuickEditShortcut =
+    question.type === 'FILL_BLANK' || question.options.length < 5 || Boolean(answer)
 
   return (
     <Card className="mx-auto w-full max-w-3xl">
@@ -127,6 +155,9 @@ export function QuizQuestionCard({
           <span className="text-muted-foreground text-sm font-semibold tabular-nums">
             Câu {questionNumber}
           </span>
+          <Badge variant="outline" className="text-xs">
+            {getQuestionTypeShortLabel(question.type)}
+          </Badge>
           {question.sourceQuizSetTitle ? (
             <Badge
               variant="secondary"
@@ -213,18 +244,38 @@ export function QuizQuestionCard({
           </Alert>
         ) : null}
 
-        <div className="flex flex-col gap-2.5">
-          {question.options.map((option, index) => (
-            <QuizOptionItem
-              key={option.id}
-              option={option}
-              letter={getOptionLetter(index)}
-              answer={answer}
-              feedback={feedback}
-              onSelect={onSelectOption}
-            />
-          ))}
-        </div>
+        {question.type === 'MULTIPLE_CHOICE' ? (
+          <QuizMultipleChoicePanel
+            question={question}
+            answer={answer}
+            feedback={feedback}
+            pendingOptionIds={pendingOptionIds}
+            onToggleOption={onToggleMultiOption}
+            onSubmit={onSubmitMultiChoice}
+          />
+        ) : question.type === 'FILL_BLANK' ? (
+          <QuizFillBlankPanel
+            question={question}
+            answer={answer}
+            feedback={feedback}
+            pendingText={pendingText}
+            onChangeText={onChangeFillBlankText}
+            onSubmit={onSubmitFillBlank}
+          />
+        ) : (
+          <div className="flex flex-col gap-2.5">
+            {question.options.map((option, index) => (
+              <QuizOptionItem
+                key={option.id}
+                option={option}
+                letter={getOptionLetter(index)}
+                answer={answer}
+                feedback={feedback}
+                onSelect={onSelectOption}
+              />
+            ))}
+          </div>
+        )}
 
         {answer && feedback ? (
           <div className="flex flex-col gap-3">
@@ -263,7 +314,11 @@ export function QuizQuestionCard({
         <span className="text-muted-foreground hidden text-xs sm:inline">
           {answer
             ? 'Nhấn Enter hoặc → để tiếp tục'
-            : formatOptionShortcutHint(question.options.length)}
+            : formatFooterShortcutHint(
+                question.type,
+                question.options.length,
+                pendingOptionIds.length > 0,
+              )}
         </span>
 
         <Button type="button" disabled={!answer} onClick={onNext}>

@@ -196,9 +196,9 @@ export function JsonInputStep({
                 />
 
                 <FieldDescription>
-                  Hỗ trợ Markdown trong câu hỏi, đáp án, gợi ý và giải thích. Bạn có thể dán nguyên
-                  phản hồi của Gemini kể cả khi có lời mở đầu hoặc dấu bao mã, sau đó bấm{' '}
-                  <span className="font-mono">Ctrl+Enter</span> để xem trước nhanh.
+                  Hỗ trợ cả 4 dạng bài (1 đáp án, nhiều đáp án, Đúng/Sai, điền từ) và Markdown. Bạn
+                  có thể dán nguyên phản hồi của Gemini kể cả khi có lời mở đầu hoặc dấu bao mã, sau
+                  đó bấm <span className="font-mono">Ctrl+Enter</span> để xem trước nhanh.
                 </FieldDescription>
               </Field>
             </FieldGroup>

@@ -183,11 +183,26 @@ export function QuizPracticeWorkspace({
 
   const handleSelectOptionIndex = useCallback(
     (index: number) => {
-      const option = currentQuestion?.options[index]
-      if (option) dispatch({ type: 'SELECT_OPTION', optionId: option.id })
+      if (!currentQuestion) return
+      const option = currentQuestion.options[index]
+      if (!option) return
+      if (currentQuestion.type === 'MULTIPLE_CHOICE') {
+        dispatch({ type: 'TOGGLE_MULTI_OPTION', optionId: option.id })
+      } else if (
+        currentQuestion.type === 'SINGLE_CHOICE' ||
+        currentQuestion.type === 'TRUE_FALSE'
+      ) {
+        dispatch({ type: 'SELECT_OPTION', optionId: option.id })
+      }
     },
     [currentQuestion],
   )
+  const handleSubmitPending = useCallback(() => {
+    if (!currentQuestion) return
+    if (currentQuestion.type === 'MULTIPLE_CHOICE') {
+      dispatch({ type: 'SUBMIT_MULTI_CHOICE' })
+    }
+  }, [currentQuestion])
   const handleToggleHint = useCallback(() => dispatch({ type: 'TOGGLE_HINT' }), [])
   const handleGoNext = useCallback(() => dispatch({ type: 'GO_NEXT' }), [])
   const handleGoPrev = useCallback(() => dispatch({ type: 'GO_PREV' }), [])
@@ -211,7 +226,7 @@ export function QuizPracticeWorkspace({
       question: patched,
       regradeAnswered: editContext === 'in_progress',
     })
-    toast.add(getQuickEditToast(editContext, patched, existingAnswer))
+    toast.add(getQuickEditToast(editContext, patched, existingAnswer, previous?.type))
   }
 
   useQuizKeyboard({
@@ -220,12 +235,19 @@ export function QuizPracticeWorkspace({
       pendingAction === null &&
       !menuOpen &&
       editingTarget === null,
+    questionType: currentQuestion?.type ?? 'SINGLE_CHOICE',
     optionCount: currentQuestion?.options.length ?? 0,
     canSelectOption: Boolean(currentQuestion && !currentAnswer),
+    canSubmitPending: Boolean(
+      currentQuestion?.type === 'MULTIPLE_CHOICE' &&
+      !currentAnswer &&
+      state.pendingOptionIds.length > 0,
+    ),
     hasHint: Boolean(currentQuestion && hasQuestionHint(currentQuestion)),
     canGoNext: Boolean(currentAnswer),
     canGoPrev: state.currentIndex > 0,
     onSelectOptionIndex: handleSelectOptionIndex,
+    onSubmitPending: handleSubmitPending,
     onToggleHint: handleToggleHint,
     onGoNext: handleGoNext,
     onGoPrev: handleGoPrev,
@@ -294,12 +316,20 @@ export function QuizPracticeWorkspace({
               questionNumber={state.currentIndex + 1}
               answer={currentAnswer}
               feedback={currentFeedback}
+              pendingOptionIds={state.pendingOptionIds}
+              pendingText={state.pendingText}
               isHintOpen={state.activeHintOpen}
               isHintRecorded={state.revealedHintIds.includes(currentQuestion.id)}
               isLastQuestion={state.currentIndex === state.questions.length - 1}
               canGoPrev={state.currentIndex > 0}
               onToggleHint={handleToggleHint}
               onSelectOption={(optionId) => dispatch({ type: 'SELECT_OPTION', optionId })}
+              onToggleMultiOption={(optionId) =>
+                dispatch({ type: 'TOGGLE_MULTI_OPTION', optionId })
+              }
+              onSubmitMultiChoice={() => dispatch({ type: 'SUBMIT_MULTI_CHOICE' })}
+              onChangeFillBlankText={(text) => dispatch({ type: 'SET_FILL_BLANK_TEXT', text })}
+              onSubmitFillBlank={() => dispatch({ type: 'SUBMIT_FILL_BLANK' })}
               onPrev={handleGoPrev}
               onNext={handleGoNext}
               onQuickEdit={handleOpenCurrentQuickEdit}

@@ -31,6 +31,7 @@ async function loadQuizSetWithQuestions(dbClient: PrismaDb, quizSetId: string) {
           'explanation',
           'imageUrl',
           'explanationImageUrl',
+          'caseSensitive',
           'position',
         )
         .include('options', (o) =>
@@ -86,6 +87,7 @@ export async function fetchEditableQuizSet(
     explanation: question.explanation,
     imageUrl: question.imageUrl,
     explanationImageUrl: question.explanationImageUrl,
+    caseSensitive: question.caseSensitive,
     position: question.position,
     attemptAnswerCount: question.attemptAnswers,
     options: question.options.map((opt) => ({
@@ -153,6 +155,7 @@ export const getEditableQuizSet = cache(
       explanation: question.explanation,
       imageUrl: question.imageUrl,
       explanationImageUrl: question.explanationImageUrl,
+      caseSensitive: question.caseSensitive,
       position: question.position,
       attemptAnswerCount: question.attemptAnswers,
       options: question.options.map((opt) => ({
