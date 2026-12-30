@@ -128,7 +128,7 @@ export function JsonInputStep({
       <CardHeader>
         <CardTitle className="text-base">Bước 1 — Nhập dữ liệu JSON</CardTitle>
         <CardDescription>
-          Dán trực tiếp kết quả từ Gemini (ứng dụng tự bóc khung mã{' '}
+          Dán trực tiếp kết quả từ AI (Gemini, ChatGPT, Claude... — ứng dụng tự bóc khung mã{' '}
           <code className="bg-muted rounded px-1 py-0.5 font-mono text-xs">```json</code>) hoặc tải
           file <code className="bg-muted rounded px-1 py-0.5 font-mono text-xs">.json</code> từ máy
           tính.

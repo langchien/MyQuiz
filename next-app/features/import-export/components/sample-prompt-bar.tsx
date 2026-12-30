@@ -3,6 +3,7 @@
 import * as React from 'react'
 import {
   BookOpenCheckIcon,
+  BracesIcon,
   CheckIcon,
   ChevronDownIcon,
   CopyIcon,
@@ -15,11 +16,13 @@ import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/component
 import { toast } from '@/components/ui/toast'
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group'
 import {
+  FLASHCARD_JSON_STRUCTURE_PROMPT,
   FLASHCARD_SAMPLE_PROMPT_PRESETS,
   getFlashcardSamplePromptPreset,
 } from '@/lib/flashcard-sample-prompt'
 import {
   DEFAULT_SAMPLE_PROMPT_ID,
+  QUIZ_JSON_STRUCTURE_PROMPT,
   SAMPLE_PROMPT_PRESETS,
   getSamplePromptPreset,
   type SamplePromptPresetId,
@@ -27,6 +30,7 @@ import {
 import { cn } from '@/lib/utils'
 
 export type SamplePromptDomain = 'quiz' | 'flashcards'
+type CopyTarget = 'prompt' | 'schema'
 
 const SHORT_PRESET_LABELS: Record<SamplePromptPresetId, string> = {
   general: 'Đa năng',
@@ -40,16 +44,28 @@ export interface SamplePromptBarProps {
 
 export function SamplePromptBar({ initialDomain = 'quiz' }: SamplePromptBarProps) {
   const [domain, setDomain] = React.useState<SamplePromptDomain>(initialDomain)
+  const [prevInitialDomain, setPrevInitialDomain] =
+    React.useState<SamplePromptDomain>(initialDomain)
   const [presetId, setPresetId] = React.useState<SamplePromptPresetId>(DEFAULT_SAMPLE_PROMPT_ID)
-  const [copied, setCopied] = React.useState(false)
+  const [copiedTarget, setCopiedTarget] = React.useState<CopyTarget | null>(null)
+  const [previewMode, setPreviewMode] = React.useState<CopyTarget>('prompt')
   const [promptOpen, setPromptOpen] = React.useState(false)
   const copyTimerRef = React.useRef<ReturnType<typeof setTimeout> | null>(null)
+
+  if (initialDomain !== prevInitialDomain) {
+    setPrevInitialDomain(initialDomain)
+    setDomain(initialDomain)
+    setCopiedTarget(null)
+  }
 
   const presets = domain === 'flashcards' ? FLASHCARD_SAMPLE_PROMPT_PRESETS : SAMPLE_PROMPT_PRESETS
   const currentPreset =
     domain === 'flashcards'
       ? getFlashcardSamplePromptPreset(presetId)
       : getSamplePromptPreset(presetId)
+  const currentStructurePrompt =
+    domain === 'flashcards' ? FLASHCARD_JSON_STRUCTURE_PROMPT : QUIZ_JSON_STRUCTURE_PROMPT
+  const domainLabel = domain === 'flashcards' ? 'Flashcard' : 'Trắc nghiệm'
 
   React.useEffect(() => {
     return () => {
@@ -59,33 +75,45 @@ export function SamplePromptBar({ initialDomain = 'quiz' }: SamplePromptBarProps
     }
   }, [])
 
-  const handleCopyPrompt = async () => {
+  const copyTextToClipboard = async (target: CopyTarget, content: string) => {
     try {
       if (!navigator.clipboard?.writeText) {
         throw new Error('Clipboard API unavailable')
       }
-      await navigator.clipboard.writeText(currentPreset.prompt)
-      setCopied(true)
+      await navigator.clipboard.writeText(content)
+      setPreviewMode(target)
+      setCopiedTarget(target)
       if (copyTimerRef.current) {
         clearTimeout(copyTimerRef.current)
       }
-      copyTimerRef.current = setTimeout(() => setCopied(false), 2000)
+      copyTimerRef.current = setTimeout(() => setCopiedTarget(null), 2000)
 
-      toast.add({
-        type: 'success',
-        title: 'Đã sao chép Prompt mẫu',
-        description: `Mẫu ${domain === 'flashcards' ? 'Flashcard' : 'Trắc nghiệm'} "${currentPreset.label}" đã sẵn sàng để dán vào Gemini.`,
-      })
+      if (target === 'schema') {
+        toast.add({
+          type: 'success',
+          title: 'Đã sao chép cấu trúc JSON',
+          description: `Cấu trúc JSON ${domainLabel} kèm lưu ý bắt buộc đã sẵn sàng để dán cho bất kỳ AI nào.`,
+        })
+      } else {
+        toast.add({
+          type: 'success',
+          title: 'Đã sao chép Prompt mẫu',
+          description: `Mẫu ${domainLabel} "${currentPreset.label}" đã sẵn sàng để dán vào AI.`,
+        })
+      }
     } catch {
+      setPreviewMode(target)
       setPromptOpen(true)
       toast.add({
         type: 'warning',
         title: 'Không thể tự động sao chép',
         description:
-          'Trình duyệt đang chặn truy cập clipboard. Hãy copy thủ công từ khung Prompt vừa mở.',
+          'Trình duyệt đang chặn truy cập clipboard. Hãy copy thủ công từ khung nội dung vừa mở.',
       })
     }
   }
+
+  const previewContent = previewMode === 'schema' ? currentStructurePrompt : currentPreset.prompt
 
   return (
     <Card>
@@ -93,19 +121,32 @@ export function SamplePromptBar({ initialDomain = 'quiz' }: SamplePromptBarProps
         <div className="flex flex-col gap-1">
           <CardTitle className="flex items-center gap-2 text-base">
             <SparklesIcon className="text-primary size-4 shrink-0" aria-hidden="true" />
-            <span>Prompt mẫu cho Gemini</span>
+            <span>Prompt &amp; Cấu trúc JSON cho AI</span>
           </CardTitle>
           <CardDescription>{currentPreset.description}</CardDescription>
         </div>
 
         <div className="flex shrink-0 flex-wrap items-center gap-2">
-          <Button type="button" onClick={handleCopyPrompt}>
-            {copied ? (
+          <Button
+            type="button"
+            variant="outline"
+            onClick={() => copyTextToClipboard('schema', currentStructurePrompt)}
+          >
+            {copiedTarget === 'schema' ? (
+              <CheckIcon data-icon="inline-start" aria-hidden="true" />
+            ) : (
+              <BracesIcon data-icon="inline-start" aria-hidden="true" />
+            )}
+            {copiedTarget === 'schema' ? 'Đã copy cấu trúc' : 'Copy cấu trúc JSON'}
+          </Button>
+
+          <Button type="button" onClick={() => copyTextToClipboard('prompt', currentPreset.prompt)}>
+            {copiedTarget === 'prompt' ? (
               <CheckIcon data-icon="inline-start" aria-hidden="true" />
             ) : (
               <CopyIcon data-icon="inline-start" aria-hidden="true" />
             )}
-            {copied ? 'Đã sao chép' : 'Copy Prompt mẫu'}
+            {copiedTarget === 'prompt' ? 'Đã sao chép' : 'Copy Prompt mẫu'}
           </Button>
         </div>
       </CardHeader>
@@ -119,12 +160,12 @@ export function SamplePromptBar({ initialDomain = 'quiz' }: SamplePromptBarProps
                 const next = values[0] as SamplePromptDomain | undefined
                 if (next) {
                   setDomain(next)
-                  setCopied(false)
+                  setCopiedTarget(null)
                 }
               }}
               variant="outline"
               size="sm"
-              aria-label="Chọn loại Prompt mẫu"
+              aria-label="Chọn loại dữ liệu"
             >
               <ToggleGroupItem value="quiz" className="gap-1.5">
                 <BookOpenCheckIcon className="size-3.5" aria-hidden="true" />
@@ -142,7 +183,7 @@ export function SamplePromptBar({ initialDomain = 'quiz' }: SamplePromptBarProps
                 const next = values[0] as SamplePromptPresetId | undefined
                 if (next) {
                   setPresetId(next)
-                  setCopied(false)
+                  setCopiedTarget(null)
                 }
               }}
               variant="outline"
@@ -164,12 +205,38 @@ export function SamplePromptBar({ initialDomain = 'quiz' }: SamplePromptBarProps
                 className={cn('transition-transform duration-150', promptOpen && 'rotate-180')}
                 aria-hidden="true"
               />
-              {promptOpen ? 'Ẩn nội dung Prompt' : 'Xem nội dung Prompt'}
+              {promptOpen ? 'Ẩn nội dung' : 'Xem nội dung'}
             </CollapsibleTrigger>
 
-            <CollapsibleContent className="w-full">
-              <pre className="border-border bg-muted/60 text-foreground mt-1 max-h-72 overflow-auto rounded-xl border p-3.5 font-mono text-xs leading-relaxed whitespace-pre-wrap select-all">
-                {currentPreset.prompt}
+            <CollapsibleContent className="flex w-full flex-col gap-2 pt-1">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <ToggleGroup
+                  value={[previewMode]}
+                  onValueChange={(values) => {
+                    const next = values[0] as CopyTarget | undefined
+                    if (next) {
+                      setPreviewMode(next)
+                    }
+                  }}
+                  variant="outline"
+                  size="sm"
+                  aria-label="Chọn nội dung xem trước"
+                >
+                  <ToggleGroupItem value="prompt">
+                    Prompt mẫu ({SHORT_PRESET_LABELS[presetId]})
+                  </ToggleGroupItem>
+                  <ToggleGroupItem value="schema">Cấu trúc JSON ({domainLabel})</ToggleGroupItem>
+                </ToggleGroup>
+
+                <span className="text-muted-foreground text-xs">
+                  {previewMode === 'schema'
+                    ? 'Chỉ gồm cấu trúc JSON đầy đủ và lưu ý bắt buộc để dán cho bất kỳ AI nào.'
+                    : 'Prompt hoàn chỉnh theo môn học, sẵn sàng dán chủ đề để AI tạo đề.'}
+                </span>
+              </div>
+
+              <pre className="border-border bg-muted/60 text-foreground max-h-72 overflow-auto rounded-xl border p-3.5 font-mono text-xs leading-relaxed whitespace-pre-wrap select-all">
+                {previewContent}
               </pre>
             </CollapsibleContent>
           </Collapsible>
