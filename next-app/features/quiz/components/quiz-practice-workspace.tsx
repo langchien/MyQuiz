@@ -8,6 +8,7 @@ import {
   buildSummaryReviewItems,
   computeSessionSummary,
   createInitialQuizSessionState,
+  createPrestartedQuizSessionState,
   getHighestReachableIndex,
   getRetryQuestions,
   hasQuestionHint,
@@ -20,6 +21,7 @@ import type {
   PracticeQuizData,
   QuizSessionSummary,
 } from '../schemas'
+import { getQuickEditToast, toPracticeQuestion } from '../quick-edit-helpers'
 import { useAttemptHistorySaver } from '../use-attempt-history-saver'
 import { useQuizKeyboard } from '../use-quiz-keyboard'
 import { useQuizPreferences } from '../use-quiz-preferences'
@@ -32,6 +34,10 @@ import { QuizSummaryView } from './quiz-summary-view'
 
 export interface QuizPracticeWorkspaceProps {
   data: PracticeQuizData
+  /** Bắt đầu ngay phiên đã xáo trộn sẵn từ server (phiên tổng hợp), bỏ qua màn thiết lập. */
+  initialSession?: { attemptId: string; shuffleQuestions: boolean }
+  /** Hiển thị nút "Rút bộ câu mới" ở màn Tổng kết. */
+  onResampleSession?: () => void
   onSessionCompleted?: (payload: { summary: QuizSessionSummary; answers: AnswerRecord[] }) => void
 }
 
@@ -40,68 +46,23 @@ type EditingTarget = {
   context: 'in_progress' | 'summary'
 } | null
 
-function toPracticeQuestion(saved: EditableQuestion): PracticeQuestion {
-  return {
-    id: saved.id,
-    type: saved.type,
-    content: saved.content,
-    hint: saved.hint,
-    explanation: saved.explanation,
-    imageUrl: saved.imageUrl,
-    explanationImageUrl: saved.explanationImageUrl,
-    position: saved.position,
-    options: saved.options.map((opt) => ({ ...opt })),
-  }
-}
-
-function getQuickEditToast(
-  editContext: 'in_progress' | 'summary',
-  patched: PracticeQuestion,
-  existingAnswer: AnswerRecord | undefined,
-): { type: 'success' | 'info'; title: string; description: string } {
-  if (editContext === 'in_progress' && existingAnswer) {
-    const matched = patched.options.find((opt) => opt.id === existingAnswer.selectedOptionId)
-    if (!matched) {
-      return {
-        type: 'info',
-        title: 'Đã lưu chỉnh sửa & mở khóa câu hỏi',
-        description:
-          'Phương án bạn vừa chọn đã bị xóa nên câu hỏi được mở khóa để bạn chọn lại đáp án.',
-      }
-    }
-    if (matched.isCorrect !== existingAnswer.isCorrect) {
-      return {
-        type: 'success',
-        title: 'Đã lưu chỉnh sửa & tính lại kết quả',
-        description: matched.isCorrect
-          ? 'Trạng thái câu này đã cập nhật thành Đúng theo đáp án mới.'
-          : 'Trạng thái câu này đã cập nhật thành Chưa chính xác theo đáp án mới.',
-      }
-    }
-  }
-  if (editContext === 'summary') {
-    return {
-      type: 'success',
-      title: 'Đã cập nhật câu hỏi',
-      description:
-        'Đề gốc, danh sách xem lại và nguồn làm lại đã được cập nhật. Điểm lịch sử đã lưu vẫn giữ nguyên.',
-    }
-  }
-  return {
-    type: 'success',
-    title: 'Đã lưu chỉnh sửa câu hỏi',
-    description: 'Nội dung mới đã được cập nhật ngay trong phiên luyện tập.',
-  }
-}
-
-export function QuizPracticeWorkspace({ data, onSessionCompleted }: QuizPracticeWorkspaceProps) {
+export function QuizPracticeWorkspace({
+  data,
+  initialSession,
+  onResampleSession,
+  onSessionCompleted,
+}: QuizPracticeWorkspaceProps) {
   const router = useRouter()
   const { shuffleQuestions, setShuffleQuestions } = useQuizPreferences()
   const [sourceQuestions, setSourceQuestions] = useState<PracticeQuestion[]>(() => data.questions)
-  const [state, dispatch] = useReducer(
-    quizSessionReducer,
-    { shuffleQuestions: false },
-    createInitialQuizSessionState,
+  const [state, dispatch] = useReducer(quizSessionReducer, initialSession ?? null, (init) =>
+    init
+      ? createPrestartedQuizSessionState({
+          questions: data.questions,
+          attemptId: init.attemptId,
+          shuffleQuestions: init.shuffleQuestions,
+        })
+      : createInitialQuizSessionState({ shuffleQuestions: false }),
   )
   const [pendingAction, setPendingAction] = useState<PendingAction>(null)
   const [menuOpen, setMenuOpen] = useState(false)
@@ -235,7 +196,11 @@ export function QuizPracticeWorkspace({ data, onSessionCompleted }: QuizPractice
   }, [currentQuestion])
 
   const handleQuickEditSaved = (saved: EditableQuestion) => {
-    const patched = toPracticeQuestion(saved)
+    const previous = sourceQuestions.find((q) => q.id === saved.id)
+    const patched: PracticeQuestion = {
+      ...toPracticeQuestion(saved),
+      sourceQuizSetTitle: previous?.sourceQuizSetTitle ?? null,
+    }
     const editContext =
       editingTarget?.context ?? (state.phase === 'completed' ? 'summary' : 'in_progress')
     const existingAnswer = state.answersByQuestionId[patched.id]
@@ -273,6 +238,7 @@ export function QuizPracticeWorkspace({ data, onSessionCompleted }: QuizPractice
         title={data.title}
         folderName={data.folderName}
         backHref={data.backHref}
+        backLabel={data.backLabel}
         phase={state.phase}
         sessionMode={state.mode}
         shuffleQuestions={state.config.shuffleQuestions}
@@ -351,6 +317,7 @@ export function QuizPracticeWorkspace({ data, onSessionCompleted }: QuizPractice
             wrongAndHintRetryCount={completedData.wrongAndHintRetry.length}
             totalSetQuestionCount={sourceQuestions.length}
             backHref={data.backHref}
+            backLabel={data.backLabel}
             saveStatus={saveStatus}
             saveError={saveError}
             onRetrySave={retrySave}
@@ -359,6 +326,13 @@ export function QuizPracticeWorkspace({ data, onSessionCompleted }: QuizPractice
               startRetryNow('wrong_and_hint', completedData.wrongAndHintRetry)
             }
             onRestartFull={restartFullNow}
+            onResample={
+              onResampleSession &&
+              data.poolQuestionCount !== undefined &&
+              data.poolQuestionCount > sourceQuestions.length
+                ? onResampleSession
+                : undefined
+            }
             onEditQuestion={(question) => setEditingTarget({ question, context: 'summary' })}
           />
         ) : null}
@@ -383,6 +357,7 @@ export function QuizPracticeWorkspace({ data, onSessionCompleted }: QuizPractice
         pendingAction={pendingAction}
         answeredCount={summary.answeredCount}
         totalQuestions={summary.totalQuestions}
+        exitLabel={data.backLabel}
         onCancel={() => setPendingAction(null)}
         onConfirm={handleConfirmPendingAction}
       />

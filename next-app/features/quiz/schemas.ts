@@ -32,6 +32,8 @@ export interface PracticeQuestion {
   explanationImageUrl: string | null
   position: number
   options: PracticeOption[]
+  /** Tên bộ đề gốc — chỉ có ở phiên làm bài tổng hợp (nhiều bộ đề trộn chung). */
+  sourceQuizSetTitle?: string | null
 }
 
 export interface PracticeQuizData {
@@ -42,9 +44,15 @@ export interface PracticeQuizData {
   folderId: string | null
   folderName: string | null
   backHref: string
+  /** Nhãn nút quay lại; mặc định "Quay về bộ đề". */
+  backLabel?: string
   questions: PracticeQuestion[]
   skippedInvalidQuestionCount: number
+  /** Tổng số câu hợp lệ trong nguồn trước khi lấy mẫu (phiên tổng hợp). */
+  poolQuestionCount?: number
 }
+
+export const DEFAULT_BACK_LABEL = 'Quay về bộ đề'
 
 export type QuestionOutcome = 'unanswered' | 'correct' | 'correct_with_hint' | 'wrong'
 

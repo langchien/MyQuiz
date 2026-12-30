@@ -1,7 +1,14 @@
 import * as React from 'react'
 import Link from 'next/link'
 import { notFound } from 'next/navigation'
-import { FileTextIcon, FileUpIcon, FolderIcon, FolderOpenIcon, PlayIcon } from 'lucide-react'
+import {
+  FileTextIcon,
+  FileUpIcon,
+  FolderIcon,
+  FolderOpenIcon,
+  PlayIcon,
+  ShuffleIcon,
+} from 'lucide-react'
 import { Badge } from '@/components/ui/badge'
 import {
   Breadcrumb,
@@ -108,6 +115,16 @@ export default async function FolderDetailPage({ params }: { params: Promise<{ i
           </div>
 
           <div className="flex flex-wrap items-center gap-2">
+            {detail.subtreeStats.quizSetCount > 0 ? (
+              <Button
+                variant="secondary"
+                render={<Link href={`/practice/custom?folderId=${detail.folder.id}`} />}
+                nativeButton={false}
+              >
+                <ShuffleIcon data-icon="inline-start" aria-hidden="true" />
+                Ôn tập tổng hợp
+              </Button>
+            ) : null}
             <CreateQuizSetButton
               folderId={detail.folder.id}
               folderName={detail.folder.name}

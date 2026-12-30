@@ -7,6 +7,7 @@ import {
   HashIcon,
   PencilIcon,
   PlayIcon,
+  ShuffleIcon,
   TagIcon,
 } from 'lucide-react'
 import { Badge } from '@/components/ui/badge'
@@ -86,13 +87,25 @@ export default async function TagDetailPage({ params }: { params: Promise<{ id: 
             </p>
           </div>
 
-          <TagDetailHeaderActions
-            tag={{
-              id: detail.tag.id,
-              name: detail.tag.name,
-              quizSetCount: detail.tag.quizSetCount,
-            }}
-          />
+          <div className="flex flex-wrap items-center gap-2">
+            {detail.tag.quizSetCount > 0 ? (
+              <Button
+                variant="secondary"
+                render={<Link href={`/practice/custom?tagIds=${detail.tag.id}`} />}
+                nativeButton={false}
+              >
+                <ShuffleIcon data-icon="inline-start" aria-hidden="true" />
+                Ôn tập tổng hợp
+              </Button>
+            ) : null}
+            <TagDetailHeaderActions
+              tag={{
+                id: detail.tag.id,
+                name: detail.tag.name,
+                quizSetCount: detail.tag.quizSetCount,
+              }}
+            />
+          </div>
         </div>
       </div>
 

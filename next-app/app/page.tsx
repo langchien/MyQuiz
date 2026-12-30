@@ -6,6 +6,7 @@ import {
   FileUpIcon,
   FolderIcon,
   FolderTreeIcon,
+  ShuffleIcon,
   TagIcon,
 } from 'lucide-react'
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert'
@@ -53,6 +54,16 @@ export default async function HomePage() {
             <Button render={<Link href="/import" />} nativeButton={false}>
               <FileUpIcon data-icon="inline-start" aria-hidden="true" />
               Import JSON
+            </Button>
+          ) : null}
+          {sidebarData.ok && sidebarData.totalQuizSets > 0 ? (
+            <Button
+              variant="secondary"
+              render={<Link href="/practice/custom" />}
+              nativeButton={false}
+            >
+              <ShuffleIcon data-icon="inline-start" aria-hidden="true" />
+              Làm bài tổng hợp
             </Button>
           ) : null}
           <HomeCreateFolderButton variant="outline" disabled={!sidebarData.ok} />

@@ -22,12 +22,13 @@ import {
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
-import type { PracticePhase, QuizSessionMode } from '../schemas'
+import { DEFAULT_BACK_LABEL, type PracticePhase, type QuizSessionMode } from '../schemas'
 
 export interface QuizFocusHeaderProps {
   title: string
   folderName: string | null
   backHref: string
+  backLabel?: string
   phase: PracticePhase
   sessionMode?: QuizSessionMode
   shuffleQuestions?: boolean
@@ -49,6 +50,7 @@ export function QuizFocusHeader({
   title,
   folderName,
   backHref,
+  backLabel = DEFAULT_BACK_LABEL,
   phase,
   sessionMode,
   shuffleQuestions = false,
@@ -72,24 +74,24 @@ export function QuizFocusHeader({
               type="button"
               variant="ghost"
               size="sm"
-              aria-label="Quay về bộ đề"
+              aria-label={backLabel}
               onClick={onRequestExit}
               className="shrink-0"
             >
               <ArrowLeftIcon data-icon="inline-start" />
-              <span className="hidden sm:inline">Quay về bộ đề</span>
+              <span className="hidden sm:inline">{backLabel}</span>
             </Button>
           ) : (
             <Button
               variant="ghost"
               size="sm"
-              aria-label="Quay về bộ đề"
+              aria-label={backLabel}
               render={<Link href={backHref} />}
               nativeButton={false}
               className="shrink-0"
             >
               <ArrowLeftIcon data-icon="inline-start" />
-              <span className="hidden sm:inline">Quay về bộ đề</span>
+              <span className="hidden sm:inline">{backLabel}</span>
             </Button>
           )}
 

@@ -348,6 +348,15 @@ export function QuizSummaryReviewList({ items, onEditQuestion }: QuizSummaryRevi
                         Câu {item.questionNumber}
                       </span>
                       <OutcomeBadge item={item} />
+                      {item.question.sourceQuizSetTitle ? (
+                        <Badge
+                          variant="secondary"
+                          className="max-w-48 truncate"
+                          title={item.question.sourceQuizSetTitle}
+                        >
+                          {item.question.sourceQuizSetTitle}
+                        </Badge>
+                      ) : null}
                     </div>
                     <p className="text-foreground line-clamp-2 text-sm font-medium">
                       {previewText || `Câu hỏi ${item.questionNumber}`}

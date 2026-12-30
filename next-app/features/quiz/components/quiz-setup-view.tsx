@@ -22,7 +22,7 @@ import {
 } from '@/components/ui/field'
 import { Switch } from '@/components/ui/switch'
 import { hasQuestionHint } from '../engine'
-import type { PracticeQuizData } from '../schemas'
+import { DEFAULT_BACK_LABEL, type PracticeQuizData } from '../schemas'
 
 export interface QuizSetupViewProps {
   data: PracticeQuizData
@@ -128,7 +128,7 @@ export function QuizSetupView({
 
       <CardFooter className="border-border flex flex-wrap items-center justify-between gap-3 border-t">
         <Button variant="outline" render={<Link href={data.backHref} />} nativeButton={false}>
-          Quay về bộ đề
+          {data.backLabel ?? DEFAULT_BACK_LABEL}
         </Button>
         <Button type="button" size="lg" onClick={onStart}>
           <PlayIcon data-icon="inline-start" />

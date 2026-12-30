@@ -15,11 +15,15 @@ import {
   SheetTrigger,
 } from '@/components/ui/sheet'
 import type { SidebarFolderData } from '@/features/folders/schemas'
+import { QuickSearch } from '@/features/search/public-client'
 import type { SidebarTagData } from '@/features/tags/schemas'
 
 function isPracticeFocusRoute(pathname: string | null): boolean {
   if (!pathname) return false
-  return /^\/sets\/[^/]+\/practice(?:\/|$)/.test(pathname)
+  return (
+    /^\/sets\/[^/]+\/practice(?:\/|$)/.test(pathname) ||
+    /^\/practice\/custom\/session(?:\/|$)/.test(pathname)
+  )
 }
 
 export function AppShell({
@@ -75,6 +79,7 @@ export function AppShell({
           </div>
 
           <div className="flex items-center gap-2">
+            <QuickSearch sidebarData={sidebarData} tagData={tagData} />
             <ThemeToggle />
           </div>
         </header>

@@ -2,7 +2,7 @@
 
 import Link from 'next/link'
 import { usePathname } from 'next/navigation'
-import { FileUpIcon, SparklesIcon } from 'lucide-react'
+import { FileUpIcon, ShuffleIcon, SparklesIcon } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Separator } from '@/components/ui/separator'
 import { FolderTreeSidebar } from '@/features/folders/components/folder-tree-sidebar'
@@ -18,6 +18,7 @@ export interface AppSidebarProps {
 export function AppSidebar({ data, tagData, onNavigate }: AppSidebarProps) {
   const pathname = usePathname()
   const isImportRoute = pathname === '/import'
+  const isCustomPracticeRoute = pathname === '/practice/custom'
 
   return (
     <div className="bg-sidebar text-sidebar-foreground flex h-full flex-col">
@@ -42,6 +43,17 @@ export function AppSidebar({ data, tagData, onNavigate }: AppSidebarProps) {
         >
           <FileUpIcon data-icon="inline-start" aria-hidden="true" />
           Import JSON
+        </Button>
+
+        <Button
+          variant={isCustomPracticeRoute ? 'secondary' : 'outline'}
+          size="sm"
+          className="w-full justify-start"
+          render={<Link href="/practice/custom" onClick={onNavigate} />}
+          nativeButton={false}
+        >
+          <ShuffleIcon data-icon="inline-start" aria-hidden="true" />
+          Làm bài tổng hợp
         </Button>
 
         <FolderTreeSidebar data={data} onNavigate={onNavigate} />

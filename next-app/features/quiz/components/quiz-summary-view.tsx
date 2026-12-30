@@ -7,6 +7,7 @@ import {
   CheckIcon,
   LightbulbIcon,
   RotateCcwIcon,
+  ShuffleIcon,
   XCircleIcon,
 } from 'lucide-react'
 import Link from 'next/link'
@@ -22,11 +23,12 @@ import {
   CardTitle,
 } from '@/components/ui/card'
 import { Spinner } from '@/components/ui/spinner'
-import type {
-  PracticeQuestion,
-  QuizSessionMode,
-  QuizSessionSummary,
-  QuizSummaryReviewItem,
+import {
+  DEFAULT_BACK_LABEL,
+  type PracticeQuestion,
+  type QuizSessionMode,
+  type QuizSessionSummary,
+  type QuizSummaryReviewItem,
 } from '../schemas'
 import type { AttemptSaveStatus } from '../use-attempt-history-saver'
 import { QuizSummaryReviewList } from './quiz-summary-review-list'
@@ -40,12 +42,14 @@ export interface QuizSummaryViewProps {
   wrongAndHintRetryCount: number
   totalSetQuestionCount: number
   backHref: string
+  backLabel?: string
   saveStatus: AttemptSaveStatus
   saveError: string | null
   onRetrySave: () => void
   onRetryWrong: () => void
   onRetryWrongAndHint: () => void
   onRestartFull: () => void
+  onResample?: () => void
   onEditQuestion?: (question: PracticeQuestion) => void
 }
 
@@ -69,12 +73,14 @@ export function QuizSummaryView({
   wrongAndHintRetryCount,
   totalSetQuestionCount,
   backHref,
+  backLabel = DEFAULT_BACK_LABEL,
   saveStatus,
   saveError,
   onRetrySave,
   onRetryWrong,
   onRetryWrongAndHint,
   onRestartFull,
+  onResample,
   onEditQuestion,
 }: QuizSummaryViewProps) {
   const correctTotal = summary.correctWithoutHintCount + summary.correctWithHintCount
@@ -224,12 +230,18 @@ export function QuizSummaryView({
               <RotateCcwIcon data-icon="inline-start" />
               Làm lại toàn bộ ({totalSetQuestionCount})
             </Button>
+            {onResample ? (
+              <Button type="button" variant="secondary" onClick={onResample}>
+                <ShuffleIcon data-icon="inline-start" />
+                Rút bộ câu mới
+              </Button>
+            ) : null}
           </div>
 
           <div className="flex w-full justify-center sm:justify-start">
             <Button variant="ghost" render={<Link href={backHref} />} nativeButton={false}>
               <ArrowLeftIcon data-icon="inline-start" />
-              Quay về bộ đề
+              {backLabel}
             </Button>
           </div>
         </CardFooter>

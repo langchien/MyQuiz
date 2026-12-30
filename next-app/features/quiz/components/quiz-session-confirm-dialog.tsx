@@ -19,14 +19,19 @@ export type PendingAction =
   | { kind: 'toggle-shuffle'; nextShuffle: boolean }
   | { kind: 'setup' }
 
-export function getConfirmDialogCopy(action: PendingAction, answered: number, total: number) {
+export function getConfirmDialogCopy(
+  action: PendingAction,
+  answered: number,
+  total: number,
+  exitLabel?: string,
+) {
   const progress = `${answered}/${total} câu`
   switch (action?.kind) {
     case 'exit':
       return {
         title: 'Thoát phiên làm bài?',
         description: `Bạn đã trả lời ${progress}. Nếu rời đi lúc này, tiến độ của phiên làm bài tạm thời sẽ không được lưu.`,
-        confirmLabel: 'Thoát về bộ đề',
+        confirmLabel: exitLabel ?? 'Thoát về bộ đề',
       }
     case 'setup':
       return {
@@ -61,6 +66,7 @@ export interface QuizSessionConfirmDialogProps {
   pendingAction: PendingAction
   answeredCount: number
   totalQuestions: number
+  exitLabel?: string
   onCancel: () => void
   onConfirm: () => void
 }
@@ -69,10 +75,11 @@ export function QuizSessionConfirmDialog({
   pendingAction,
   answeredCount,
   totalQuestions,
+  exitLabel,
   onCancel,
   onConfirm,
 }: QuizSessionConfirmDialogProps) {
-  const dialogCopy = getConfirmDialogCopy(pendingAction, answeredCount, totalQuestions)
+  const dialogCopy = getConfirmDialogCopy(pendingAction, answeredCount, totalQuestions, exitLabel)
 
   return (
     <AlertDialog

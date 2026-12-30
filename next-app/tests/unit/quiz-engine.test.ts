@@ -6,12 +6,14 @@ import {
   buildSummaryReviewItems,
   computeSessionSummary,
   createInitialQuizSessionState,
+  createPrestartedQuizSessionState,
   filterSummaryReviewItems,
   fisherYatesShuffle,
   getHighestReachableIndex,
   getQuestionOutcome,
   getRetryQuestions,
   hasQuestionHint,
+  isValidSingleChoiceQuestion,
   mergePatchedQuestion,
   quizSessionReducer,
   resolveQuestionFeedback,
@@ -1164,5 +1166,75 @@ describe('quizSessionReducer PATCH_QUESTION', () => {
       regradeAnswered: true,
     })
     assert.equal(next, state)
+  })
+
+  it('createPrestartedQuizSessionState initializes in_progress without randomness and preserves sourceQuizSetTitle across quick edits', () => {
+    const prestartedEmpty = createPrestartedQuizSessionState({
+      questions: [],
+      attemptId: '0195c000-0000-7000-8000-000000000201',
+      shuffleQuestions: true,
+    })
+    assert.equal(prestartedEmpty.phase, 'setup')
+    assert.equal(prestartedEmpty.attemptId, null)
+
+    const mixedQuestions = [
+      makeQuestion({ id: 'q-mix-1', sourceQuizSetTitle: 'Kanji N4 Bài 1' }),
+      makeQuestion({ id: 'q-mix-2', sourceQuizSetTitle: 'TCP/IP Cơ bản' }),
+    ]
+    const state = createPrestartedQuizSessionState({
+      questions: mixedQuestions,
+      attemptId: '0195c000-0000-7000-8000-000000000202',
+      shuffleQuestions: true,
+    })
+    assert.equal(state.phase, 'in_progress')
+    assert.equal(state.attemptId, '0195c000-0000-7000-8000-000000000202')
+    assert.equal(state.sessionSeq, 1)
+    assert.equal(state.questions.length, 2)
+    assert.equal(state.questions[0]?.sourceQuizSetTitle, 'Kanji N4 Bài 1')
+
+    // Patching question preserves sourceQuizSetTitle even if patched payload omits it
+    const patched = mergePatchedQuestion(
+      state.questions[0]!,
+      makeQuestion({ id: 'q-mix-1', content: 'Nội dung mới' }),
+    )
+    assert.equal(patched.content, 'Nội dung mới')
+    assert.equal(patched.sourceQuizSetTitle, 'Kanji N4 Bài 1')
+
+    // isValidSingleChoiceQuestion checks type, >= 2 options, and exactly 1 correct option
+    assert.equal(
+      isValidSingleChoiceQuestion({
+        type: 'SINGLE_CHOICE',
+        options: [{ isCorrect: true }, { isCorrect: false }],
+      }),
+      true,
+    )
+    assert.equal(
+      isValidSingleChoiceQuestion({
+        type: 'SINGLE_CHOICE',
+        options: [{ isCorrect: true }],
+      }),
+      false,
+    )
+    assert.equal(
+      isValidSingleChoiceQuestion({
+        type: 'SINGLE_CHOICE',
+        options: [{ isCorrect: false }, { isCorrect: false }],
+      }),
+      false,
+    )
+    assert.equal(
+      isValidSingleChoiceQuestion({
+        type: 'SINGLE_CHOICE',
+        options: [{ isCorrect: true }, { isCorrect: true }],
+      }),
+      false,
+    )
+    assert.equal(
+      isValidSingleChoiceQuestion({
+        type: 'MULTIPLE_CHOICE',
+        options: [{ isCorrect: true }, { isCorrect: false }],
+      }),
+      false,
+    )
   })
 })

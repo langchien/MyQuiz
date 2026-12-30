@@ -87,6 +87,24 @@ export function mergePatchedQuestion(
   }
 }
 
+/**
+ * Câu hỏi đủ điều kiện làm bài ở MVP: dạng `SINGLE_CHOICE`, tối thiểu 2 phương án và đúng 1 đáp án đúng.
+ * Dùng chung cho làm bài 1 bộ đề và làm bài tổng hợp để số câu luôn khớp nhau.
+ */
+export function isValidSingleChoiceQuestion(question: {
+  type: string
+  options: ReadonlyArray<{ isCorrect: boolean }>
+}): boolean {
+  if (question.type !== 'SINGLE_CHOICE' || question.options.length < 2) {
+    return false
+  }
+  let correctCount = 0
+  for (const option of question.options) {
+    if (option.isCorrect) correctCount += 1
+  }
+  return correctCount === 1
+}
+
 export function hasQuestionHint(question: Pick<PracticeQuestion, 'hint'>): boolean {
   return Boolean(question.hint && question.hint.trim().length > 0)
 }
@@ -298,6 +316,35 @@ export function createInitialQuizSessionState(config: QuizSessionConfig): QuizSe
     revealedHintIds: [],
     activeHintOpen: false,
     sessionSeq: 0,
+  }
+}
+
+/**
+ * Khởi tạo sẵn phiên `in_progress` từ danh sách câu đã được xáo trộn phía server
+ * (không gọi `Math.random()` / `randomUUID()` ở client nên SSR và hydrate luôn khớp nhau).
+ */
+export function createPrestartedQuizSessionState(params: {
+  questions: readonly PracticeQuestion[]
+  attemptId: string
+  shuffleQuestions: boolean
+  mode?: QuizSessionMode
+}): QuizSessionState {
+  const questions = params.questions.map(cloneQuestion)
+  if (questions.length === 0) {
+    return createInitialQuizSessionState({ shuffleQuestions: params.shuffleQuestions })
+  }
+  return {
+    phase: 'in_progress',
+    config: { shuffleQuestions: params.shuffleQuestions },
+    mode: params.mode ?? 'full',
+    attemptId: params.attemptId,
+    activeSourceQuestions: params.questions.map(cloneQuestion),
+    questions,
+    currentIndex: 0,
+    answersByQuestionId: {},
+    revealedHintIds: [],
+    activeHintOpen: false,
+    sessionSeq: 1,
   }
 }
 

@@ -127,6 +127,15 @@ export function QuizQuestionCard({
           <span className="text-muted-foreground text-sm font-semibold tabular-nums">
             Câu {questionNumber}
           </span>
+          {question.sourceQuizSetTitle ? (
+            <Badge
+              variant="secondary"
+              className="max-w-48 truncate"
+              title={question.sourceQuizSetTitle}
+            >
+              {question.sourceQuizSetTitle}
+            </Badge>
+          ) : null}
           {outcome === 'correct' ? (
             <Badge className="bg-success/15 text-success border-success/30 border">
               Đúng hoàn toàn
