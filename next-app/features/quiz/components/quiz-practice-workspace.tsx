@@ -1,7 +1,7 @@
 'use client'
 
 import { useRouter } from 'next/navigation'
-import { useCallback, useEffect, useMemo, useReducer, useRef, useState } from 'react'
+import { useCallback, useMemo, useReducer, useState } from 'react'
 import {
   AlertDialog,
   AlertDialogAction,
@@ -13,21 +13,24 @@ import {
   AlertDialogTitle,
 } from '@/components/ui/alert-dialog'
 import {
+  buildSummaryReviewItems,
   computeSessionSummary,
   createInitialQuizSessionState,
   getHighestReachableIndex,
+  getRetryQuestions,
   hasQuestionHint,
   quizSessionReducer,
   resolveQuestionFeedback,
 } from '../engine'
 import type { AnswerRecord, PracticeQuizData, QuizSessionSummary } from '../schemas'
+import { useAttemptHistorySaver } from '../use-attempt-history-saver'
 import { useQuizKeyboard } from '../use-quiz-keyboard'
 import { useQuizPreferences } from '../use-quiz-preferences'
-import { QuizCompletionPreview } from './quiz-completion-preview'
 import { QuizFocusHeader } from './quiz-focus-header'
 import { QuizProgressBar } from './quiz-progress-bar'
 import { QuizQuestionCard } from './quiz-question-card'
 import { QuizSetupView } from './quiz-setup-view'
+import { QuizSummaryView } from './quiz-summary-view'
 
 export interface QuizPracticeWorkspaceProps {
   data: PracticeQuizData
@@ -38,42 +41,45 @@ type PendingAction =
   | null
   | { kind: 'exit' }
   | { kind: 'restart'; nextShuffle: boolean }
+  | { kind: 'restart-full' }
   | { kind: 'toggle-shuffle'; nextShuffle: boolean }
   | { kind: 'setup' }
 
-function getConfirmDialogCopy(
-  action: PendingAction,
-  answeredCount: number,
-  totalQuestions: number,
-) {
-  const progress = `${answeredCount}/${totalQuestions} câu`
-  if (action?.kind === 'exit') {
-    return {
-      title: 'Thoát phiên làm bài?',
-      description: `Bạn đã trả lời ${progress}. Nếu rời đi lúc này, tiến độ của phiên làm bài tạm thời sẽ không được lưu.`,
-      confirmLabel: 'Thoát về bộ đề',
-    }
-  }
-  if (action?.kind === 'setup') {
-    return {
-      title: 'Về màn hình thiết lập?',
-      description: `Bạn đã trả lời ${progress}. Quay lại màn hình thiết lập sẽ hủy tiến độ phiên làm bài hiện tại.`,
-      confirmLabel: 'Về màn hình thiết lập',
-    }
-  }
-  if (action?.kind === 'toggle-shuffle') {
-    return {
-      title: action.nextShuffle
-        ? 'Bật đảo thứ tự câu hỏi và bắt đầu lại?'
-        : 'Tắt đảo thứ tự câu hỏi và bắt đầu lại?',
-      description: `Bạn đã trả lời ${progress}. Đổi chế độ đảo thứ tự câu hỏi sẽ hủy tiến độ hiện tại để tạo phiên mới.`,
-      confirmLabel: action.nextShuffle ? 'Bật & làm lại' : 'Tắt & làm lại',
-    }
-  }
-  return {
-    title: 'Bắt đầu lại phiên làm bài?',
-    description: `Bạn đã trả lời ${progress}. Bắt đầu lại sẽ xóa tiến độ hiện tại và trộn lại phương án cho phiên mới.`,
-    confirmLabel: 'Bắt đầu lại',
+function getConfirmDialogCopy(action: PendingAction, answered: number, total: number) {
+  const progress = `${answered}/${total} câu`
+  switch (action?.kind) {
+    case 'exit':
+      return {
+        title: 'Thoát phiên làm bài?',
+        description: `Bạn đã trả lời ${progress}. Nếu rời đi lúc này, tiến độ của phiên làm bài tạm thời sẽ không được lưu.`,
+        confirmLabel: 'Thoát về bộ đề',
+      }
+    case 'setup':
+      return {
+        title: 'Về màn hình thiết lập?',
+        description: `Bạn đã trả lời ${progress}. Quay lại màn hình thiết lập sẽ hủy tiến độ phiên làm bài hiện tại.`,
+        confirmLabel: 'Về màn hình thiết lập',
+      }
+    case 'restart-full':
+      return {
+        title: 'Làm lại toàn bộ bộ đề?',
+        description: `Bạn đã trả lời ${progress}. Chuyển sang làm lại toàn bộ bộ đề sẽ xóa tiến độ phiên rút gọn hiện tại.`,
+        confirmLabel: 'Làm lại toàn bộ',
+      }
+    case 'toggle-shuffle':
+      return {
+        title: action.nextShuffle
+          ? 'Bật đảo thứ tự câu hỏi và bắt đầu lại?'
+          : 'Tắt đảo thứ tự câu hỏi và bắt đầu lại?',
+        description: `Bạn đã trả lời ${progress}. Đổi chế độ đảo thứ tự câu hỏi sẽ hủy tiến độ hiện tại để tạo phiên mới.`,
+        confirmLabel: action.nextShuffle ? 'Bật & làm lại' : 'Tắt & làm lại',
+      }
+    default:
+      return {
+        title: 'Bắt đầu lại phiên làm bài?',
+        description: `Bạn đã trả lời ${progress}. Bắt đầu lại sẽ xóa tiến độ hiện tại và trộn lại phương án cho phiên mới.`,
+        confirmLabel: 'Bắt đầu lại',
+      }
   }
 }
 
@@ -87,18 +93,15 @@ export function QuizPracticeWorkspace({ data, onSessionCompleted }: QuizPractice
   )
   const [pendingAction, setPendingAction] = useState<PendingAction>(null)
   const [menuOpen, setMenuOpen] = useState(false)
-  const completedSessionSeqRef = useRef(0)
 
   const summary = useMemo(
     () => computeSessionSummary(state.questions, state.answersByQuestionId),
     [state.questions, state.answersByQuestionId],
   )
-
   const highestReachableIndex = useMemo(
     () => getHighestReachableIndex(state.questions, state.answersByQuestionId),
     [state.questions, state.answersByQuestionId],
   )
-
   const currentQuestion = state.questions[state.currentIndex]
   const currentAnswer = currentQuestion ? state.answersByQuestionId[currentQuestion.id] : undefined
   const currentFeedback = useMemo(
@@ -108,40 +111,74 @@ export function QuizPracticeWorkspace({ data, onSessionCompleted }: QuizPractice
         : null,
     [currentQuestion, currentAnswer],
   )
-
-  useEffect(() => {
-    if (
-      state.phase !== 'completed' ||
-      state.sessionSeq === 0 ||
-      completedSessionSeqRef.current === state.sessionSeq
-    ) {
-      return
+  const completedData = useMemo(() => {
+    if (state.phase !== 'completed') {
+      return { wrongRetry: [], wrongAndHintRetry: [], reviewItems: [] }
     }
-    completedSessionSeqRef.current = state.sessionSeq
-    onSessionCompleted?.({
-      summary,
-      answers: state.questions
-        .map((question) => state.answersByQuestionId[question.id])
-        .filter((item): item is AnswerRecord => Boolean(item)),
-    })
-  }, [
-    onSessionCompleted,
-    state.answersByQuestionId,
-    state.phase,
-    state.questions,
-    state.sessionSeq,
+    return {
+      wrongRetry: getRetryQuestions(
+        state.questions,
+        state.answersByQuestionId,
+        'wrong_only',
+        data.questions,
+      ),
+      wrongAndHintRetry: getRetryQuestions(
+        state.questions,
+        state.answersByQuestionId,
+        'wrong_and_hint',
+        data.questions,
+      ),
+      reviewItems: buildSummaryReviewItems(state.questions, state.answersByQuestionId),
+    }
+  }, [state.phase, state.questions, state.answersByQuestionId, data.questions])
+
+  const { saveStatus, saveError, retrySave } = useAttemptHistorySaver({
+    phase: state.phase,
+    attemptId: state.attemptId,
+    quizSetId: data.quizSetId,
+    sourceType: data.sourceType,
+    sourceTitle: data.title,
+    questions: state.questions,
+    answersByQuestionId: state.answersByQuestionId,
     summary,
-  ])
+    onSessionCompleted,
+  })
 
   const hasUnfinishedProgress = state.phase === 'in_progress' && summary.answeredCount > 0
 
-  const restartNow = (nextShuffle: boolean) => {
+  const restartActiveNow = (nextShuffle: boolean) => {
     setMenuOpen(false)
     setShuffleQuestions(nextShuffle)
     dispatch({
       type: 'RESTART_SESSION',
-      sourceQuestions: data.questions,
+      sourceQuestions:
+        state.activeSourceQuestions.length > 0 ? state.activeSourceQuestions : data.questions,
       shuffleQuestions: nextShuffle,
+      mode: state.mode,
+    })
+  }
+
+  const restartFullNow = () => {
+    setMenuOpen(false)
+    dispatch({
+      type: 'RESTART_SESSION',
+      sourceQuestions: data.questions,
+      shuffleQuestions: state.config.shuffleQuestions,
+      mode: 'full',
+    })
+  }
+
+  const startRetryNow = (
+    retryMode: 'wrong_only' | 'wrong_and_hint',
+    sourceQuestions: typeof completedData.wrongRetry,
+  ) => {
+    if (sourceQuestions.length === 0) return
+    setMenuOpen(false)
+    dispatch({
+      type: 'RESTART_SESSION',
+      sourceQuestions,
+      shuffleQuestions: state.config.shuffleQuestions,
+      mode: retryMode,
     })
   }
 
@@ -159,8 +196,9 @@ export function QuizPracticeWorkspace({ data, onSessionCompleted }: QuizPractice
     const action = pendingAction
     setPendingAction(null)
     if (action.kind === 'exit') router.push(data.backHref)
+    else if (action.kind === 'restart-full') restartFullNow()
     else if (action.kind === 'restart' || action.kind === 'toggle-shuffle')
-      restartNow(action.nextShuffle)
+      restartActiveNow(action.nextShuffle)
     else dispatch({ type: 'RETURN_TO_SETUP', shuffleQuestions: state.config.shuffleQuestions })
   }
 
@@ -201,18 +239,20 @@ export function QuizPracticeWorkspace({ data, onSessionCompleted }: QuizPractice
         folderName={data.folderName}
         backHref={data.backHref}
         phase={state.phase}
+        sessionMode={state.mode}
         shuffleQuestions={state.config.shuffleQuestions}
         onMenuOpenChange={setMenuOpen}
         onRequestExit={() => runOrConfirm({ kind: 'exit' }, () => router.push(data.backHref))}
         onRequestToggleShuffle={() => {
           const nextShuffle = !state.config.shuffleQuestions
-          runOrConfirm({ kind: 'toggle-shuffle', nextShuffle }, () => restartNow(nextShuffle))
+          runOrConfirm({ kind: 'toggle-shuffle', nextShuffle }, () => restartActiveNow(nextShuffle))
         }}
         onRequestRestart={() =>
           runOrConfirm({ kind: 'restart', nextShuffle: state.config.shuffleQuestions }, () =>
-            restartNow(state.config.shuffleQuestions),
+            restartActiveNow(state.config.shuffleQuestions),
           )
         }
+        onRequestRestartFull={() => runOrConfirm({ kind: 'restart-full' }, restartFullNow)}
         onRequestReturnToSetup={() =>
           runOrConfirm({ kind: 'setup' }, () =>
             dispatch({ type: 'RETURN_TO_SETUP', shuffleQuestions: state.config.shuffleQuestions }),
@@ -266,14 +306,24 @@ export function QuizPracticeWorkspace({ data, onSessionCompleted }: QuizPractice
         ) : null}
 
         {state.phase === 'completed' ? (
-          <div className="flex flex-1 items-center">
-            <QuizCompletionPreview
-              title={data.title}
-              summary={summary}
-              backHref={data.backHref}
-              onRestart={() => restartNow(state.config.shuffleQuestions)}
-            />
-          </div>
+          <QuizSummaryView
+            title={data.title}
+            mode={state.mode}
+            summary={summary}
+            reviewItems={completedData.reviewItems}
+            wrongRetryCount={completedData.wrongRetry.length}
+            wrongAndHintRetryCount={completedData.wrongAndHintRetry.length}
+            totalSetQuestionCount={data.questions.length}
+            backHref={data.backHref}
+            saveStatus={saveStatus}
+            saveError={saveError}
+            onRetrySave={retrySave}
+            onRetryWrong={() => startRetryNow('wrong_only', completedData.wrongRetry)}
+            onRetryWrongAndHint={() =>
+              startRetryNow('wrong_and_hint', completedData.wrongAndHintRetry)
+            }
+            onRestartFull={restartFullNow}
+          />
         ) : null}
       </main>
 

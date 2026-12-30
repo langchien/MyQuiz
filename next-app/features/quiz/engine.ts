@@ -5,10 +5,17 @@ import type {
   PracticeQuestion,
   QuestionOutcome,
   QuizSessionConfig,
+  QuizSessionMode,
   QuizSessionSummary,
+  QuizSummaryReviewItem,
+  SummaryReviewFilter,
 } from './schemas'
 
 export const OPTION_LETTERS = ['A', 'B', 'C', 'D', 'E', 'F', 'G', 'H'] as const
+
+export function createAttemptId(): string {
+  return globalThis.crypto.randomUUID()
+}
 
 export function getOptionLetter(index: number): string {
   return OPTION_LETTERS[index] ?? String(index + 1)
@@ -121,9 +128,85 @@ export function computeSessionSummary(
   }
 }
 
+export function getRetryQuestions(
+  sessionQuestions: readonly PracticeQuestion[],
+  answersByQuestionId: Readonly<Record<string, AnswerRecord>>,
+  mode: 'wrong_only' | 'wrong_and_hint',
+  originalSourceQuestions?: readonly PracticeQuestion[],
+): PracticeQuestion[] {
+  const targetIds = new Set<string>()
+
+  for (const question of sessionQuestions) {
+    const answer = answersByQuestionId[question.id]
+    const outcome = getQuestionOutcome(answer)
+    if (outcome === 'wrong') {
+      targetIds.add(question.id)
+    } else if (
+      mode === 'wrong_and_hint' &&
+      (outcome === 'correct_with_hint' || Boolean(answer?.usedHint))
+    ) {
+      targetIds.add(question.id)
+    }
+  }
+
+  if (targetIds.size === 0) {
+    return []
+  }
+
+  const orderedPool = originalSourceQuestions ?? sessionQuestions
+  const seenIds = new Set<string>()
+  const result: PracticeQuestion[] = []
+
+  for (const question of orderedPool) {
+    if (targetIds.has(question.id) && !seenIds.has(question.id)) {
+      seenIds.add(question.id)
+      result.push(question)
+    }
+  }
+
+  return result
+}
+
+export function buildSummaryReviewItems(
+  questions: readonly PracticeQuestion[],
+  answersByQuestionId: Readonly<Record<string, AnswerRecord>>,
+): QuizSummaryReviewItem[] {
+  const items: QuizSummaryReviewItem[] = []
+
+  for (let i = 0; i < questions.length; i += 1) {
+    const question = questions[i]!
+    const answer = answersByQuestionId[question.id]
+    const outcome = getQuestionOutcome(answer)
+    if (!answer || outcome === 'unanswered') {
+      continue
+    }
+    items.push({
+      question,
+      questionNumber: i + 1,
+      answer,
+      outcome,
+    })
+  }
+
+  return items
+}
+
+export function filterSummaryReviewItems(
+  items: readonly QuizSummaryReviewItem[],
+  filter: SummaryReviewFilter,
+): QuizSummaryReviewItem[] {
+  if (filter === 'all') {
+    return items.slice()
+  }
+  return items.filter((item) => item.outcome === filter)
+}
+
 export interface QuizSessionState {
   phase: PracticePhase
   config: QuizSessionConfig
+  mode: QuizSessionMode
+  attemptId: string | null
+  activeSourceQuestions: PracticeQuestion[]
   questions: PracticeQuestion[]
   currentIndex: number
   answersByQuestionId: Record<string, AnswerRecord>
@@ -137,6 +220,8 @@ export type QuizSessionAction =
       type: 'START_SESSION'
       sourceQuestions: readonly PracticeQuestion[]
       shuffleQuestions: boolean
+      mode?: QuizSessionMode
+      attemptId?: string
       rng?: () => number
     }
   | { type: 'TOGGLE_HINT' }
@@ -149,6 +234,8 @@ export type QuizSessionAction =
       type: 'RESTART_SESSION'
       sourceQuestions: readonly PracticeQuestion[]
       shuffleQuestions?: boolean
+      mode?: QuizSessionMode
+      attemptId?: string
       rng?: () => number
     }
   | { type: 'RETURN_TO_SETUP'; shuffleQuestions?: boolean }
@@ -157,6 +244,9 @@ export function createInitialQuizSessionState(config: QuizSessionConfig): QuizSe
   return {
     phase: 'setup',
     config: { shuffleQuestions: config.shuffleQuestions },
+    mode: 'full',
+    attemptId: null,
+    activeSourceQuestions: [],
     questions: [],
     currentIndex: 0,
     answersByQuestionId: {},
@@ -166,19 +256,32 @@ export function createInitialQuizSessionState(config: QuizSessionConfig): QuizSe
   }
 }
 
+function cloneSourceQuestions(sourceQuestions: readonly PracticeQuestion[]): PracticeQuestion[] {
+  return sourceQuestions.map((question) => ({
+    ...question,
+    options: question.options.map((option) => ({ ...option })),
+  }))
+}
+
 function startNewSession(
   state: QuizSessionState,
   sourceQuestions: readonly PracticeQuestion[],
   shuffleQuestions: boolean,
+  mode: QuizSessionMode,
+  attemptId?: string,
   rng?: () => number,
 ): QuizSessionState {
-  const questions = buildPracticeQuestions(sourceQuestions, { shuffleQuestions, rng })
+  const activeSourceQuestions = cloneSourceQuestions(sourceQuestions)
+  const questions = buildPracticeQuestions(activeSourceQuestions, { shuffleQuestions, rng })
 
   if (questions.length === 0) {
     return {
       ...state,
       phase: 'setup',
       config: { shuffleQuestions },
+      mode: 'full',
+      attemptId: null,
+      activeSourceQuestions: [],
       questions: [],
       currentIndex: 0,
       answersByQuestionId: {},
@@ -190,6 +293,9 @@ function startNewSession(
   return {
     phase: 'in_progress',
     config: { shuffleQuestions },
+    mode,
+    attemptId: attemptId ?? createAttemptId(),
+    activeSourceQuestions,
     questions,
     currentIndex: 0,
     answersByQuestionId: {},
@@ -212,13 +318,22 @@ export function quizSessionReducer(
 ): QuizSessionState {
   switch (action.type) {
     case 'START_SESSION':
-      return startNewSession(state, action.sourceQuestions, action.shuffleQuestions, action.rng)
+      return startNewSession(
+        state,
+        action.sourceQuestions,
+        action.shuffleQuestions,
+        action.mode ?? 'full',
+        action.attemptId,
+        action.rng,
+      )
 
     case 'RESTART_SESSION':
       return startNewSession(
         state,
         action.sourceQuestions,
         action.shuffleQuestions ?? state.config.shuffleQuestions,
+        action.mode ?? state.mode,
+        action.attemptId,
         action.rng,
       )
 
@@ -227,6 +342,9 @@ export function quizSessionReducer(
         ...state,
         phase: 'setup',
         config: { shuffleQuestions: action.shuffleQuestions ?? state.config.shuffleQuestions },
+        mode: 'full',
+        attemptId: null,
+        activeSourceQuestions: [],
         questions: [],
         currentIndex: 0,
         answersByQuestionId: {},

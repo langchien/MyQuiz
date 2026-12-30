@@ -36,9 +36,9 @@ và docs/human-checklist.md xem có thiếu sót, mock thừa hoặc vi phạm n
 | **GĐ 0: Nền tảng**         | `M0`  | Khởi tạo `next-app/`, Docker, Prisma 8 & Cổng kiểm tra (R1–R10) |   `[x]`    |
 | **GĐ 1: MVP**              | `M1`  | Database Contract (MVP), chuẩn JSON Import & Prompt mẫu         |   `[x]`    |
 |                            | `M2`  | Quản lý Cây thư mục đa cấp                                      |   `[x]`    |
-|                            | `M3`  | Import JSON (dán/tải file), Copy Prompt mẫu & Preview kiểm lỗi  |   `[ ]`    |
-|                            | `M4`  | Trải nghiệm làm bài trắc nghiệm chuẩn Gemini                    |   `[ ]`    |
-|                            | `M5`  | Màn hình Tổng kết, làm lại nhanh, lưu lịch sử & Chốt MVP        |   `[ ]`    |
+|                            | `M3`  | Import JSON (dán/tải file), Copy Prompt mẫu & Preview kiểm lỗi  |   `[x]`    |
+|                            | `M4`  | Trải nghiệm làm bài trắc nghiệm chuẩn Gemini                    |   `[x]`    |
+|                            | `M5`  | Màn hình Tổng kết, làm lại nhanh, lưu lịch sử & Chốt MVP        |   `[x]`    |
 | **GĐ 2: Dùng hằng ngày**   | `M6`  | Chỉnh sửa trực tiếp câu hỏi/đáp án/giải thích                   |   `[ ]`    |
 |                            | `M7`  | Hệ thống Tag & Sidebar 2 phân khu song song                     |   `[ ]`    |
 |                            | `M8`  | Tìm kiếm nhanh (`cmdk`) & Làm bài tổng hợp                      |   `[ ]`    |

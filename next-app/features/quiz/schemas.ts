@@ -58,6 +58,17 @@ export interface AnswerRecord {
 
 export type PracticePhase = 'setup' | 'in_progress' | 'completed'
 
+export type QuizSessionMode = 'full' | 'wrong_only' | 'wrong_and_hint'
+
+export type SummaryReviewFilter = 'all' | 'wrong' | 'correct_with_hint' | 'correct'
+
+export interface QuizSummaryReviewItem {
+  question: PracticeQuestion
+  questionNumber: number
+  answer: AnswerRecord
+  outcome: Exclude<QuestionOutcome, 'unanswered'>
+}
+
 export interface QuizSessionSummary {
   totalQuestions: number
   answeredCount: number

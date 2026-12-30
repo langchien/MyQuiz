@@ -3,11 +3,14 @@ import { describe, it } from 'node:test'
 import {
   OPTION_LETTERS,
   buildPracticeQuestions,
+  buildSummaryReviewItems,
   computeSessionSummary,
   createInitialQuizSessionState,
+  filterSummaryReviewItems,
   fisherYatesShuffle,
   getHighestReachableIndex,
   getQuestionOutcome,
+  getRetryQuestions,
   hasQuestionHint,
   quizSessionReducer,
   resolveQuestionFeedback,
@@ -244,9 +247,14 @@ describe('quizSessionReducer', () => {
       type: 'START_SESSION',
       sourceQuestions: [],
       shuffleQuestions: true,
+      mode: 'wrong_only',
+      attemptId: '00000000-0000-4000-8000-000000000001',
     })
 
     assert.equal(next.phase, 'setup')
+    assert.equal(next.mode, 'full')
+    assert.equal(next.attemptId, null)
+    assert.deepEqual(next.activeSourceQuestions, [])
     assert.equal(next.questions.length, 0)
     assert.equal(next.config.shuffleQuestions, true)
     assert.equal(next.sessionSeq, 0)
@@ -392,25 +400,57 @@ describe('quizSessionReducer', () => {
 
   it('supports RESTART_SESSION and RETURN_TO_SETUP', () => {
     const initial = createInitialQuizSessionState({ shuffleQuestions: true })
+    assert.equal(initial.attemptId, null)
+    assert.equal(initial.mode, 'full')
+    assert.deepEqual(initial.activeSourceQuestions, [])
+
     let state = quizSessionReducer(initial, {
       type: 'START_SESSION',
       sourceQuestions,
       shuffleQuestions: true,
       rng: () => 0.1,
     })
+    assert.equal(state.mode, 'full')
+    assert.ok(state.attemptId)
+    assert.deepEqual(
+      state.activeSourceQuestions.map((q) => q.id),
+      ['q1', 'q2', 'q3'],
+    )
+    const firstAttemptId = state.attemptId
+
     state = quizSessionReducer(state, { type: 'TOGGLE_HINT' })
     state = quizSessionReducer(state, {
       type: 'SELECT_OPTION',
       optionId: getCorrectOptionId(state.questions[0]!),
     })
 
-    const restarted = quizSessionReducer(state, {
+    const subsetRestarted = quizSessionReducer(state, {
       type: 'RESTART_SESSION',
-      sourceQuestions,
+      sourceQuestions: [sourceQuestions[0]!, sourceQuestions[2]!],
+      mode: 'wrong_only',
+      attemptId: '00000000-0000-4000-8000-000000000099',
       rng: () => 0.9,
     })
+    assert.equal(subsetRestarted.phase, 'in_progress')
+    assert.equal(subsetRestarted.sessionSeq, 2)
+    assert.equal(subsetRestarted.mode, 'wrong_only')
+    assert.equal(subsetRestarted.attemptId, '00000000-0000-4000-8000-000000000099')
+    assert.notEqual(subsetRestarted.attemptId, firstAttemptId)
+    assert.deepEqual(
+      subsetRestarted.activeSourceQuestions.map((q) => q.id),
+      ['q1', 'q3'],
+    )
+
+    const restarted = quizSessionReducer(subsetRestarted, {
+      type: 'RESTART_SESSION',
+      sourceQuestions: subsetRestarted.activeSourceQuestions,
+      rng: () => 0.4,
+    })
     assert.equal(restarted.phase, 'in_progress')
-    assert.equal(restarted.sessionSeq, 2)
+    assert.equal(restarted.sessionSeq, 3)
+    assert.equal(restarted.mode, 'wrong_only')
+    assert.ok(restarted.attemptId)
+    assert.notEqual(restarted.attemptId, subsetRestarted.attemptId)
     assert.equal(restarted.config.shuffleQuestions, true)
     assert.equal(restarted.currentIndex, 0)
     assert.deepEqual(restarted.answersByQuestionId, {})
@@ -419,6 +459,9 @@ describe('quizSessionReducer', () => {
 
     const returned = quizSessionReducer(restarted, { type: 'RETURN_TO_SETUP' })
     assert.equal(returned.phase, 'setup')
+    assert.equal(returned.mode, 'full')
+    assert.equal(returned.attemptId, null)
+    assert.deepEqual(returned.activeSourceQuestions, [])
     assert.equal(returned.config.shuffleQuestions, true)
     assert.deepEqual(returned.questions, [])
     assert.deepEqual(returned.answersByQuestionId, {})
@@ -428,6 +471,113 @@ describe('quizSessionReducer', () => {
       shuffleQuestions: false,
     })
     assert.equal(returnedWithOverride.config.shuffleQuestions, false)
+  })
+})
+
+describe('summary review and retry helpers', () => {
+  const q1 = makeQuestion({ id: 'q1', position: 0 })
+  const q2 = makeQuestion({ id: 'q2', position: 1 })
+  const q3 = makeQuestion({ id: 'q3', position: 2 })
+  const q4 = makeQuestion({ id: 'q4', position: 3 })
+  const originalOrder = [q1, q2, q3, q4]
+  const shuffledSession = [q4, q2, q3, q1]
+
+  const answers: Record<string, AnswerRecord> = {
+    q1: {
+      questionId: 'q1',
+      selectedOptionId: 'q1-a',
+      isCorrect: true,
+      usedHint: false,
+      answeredAtIso: '2026-01-01T00:00:01.000Z',
+    },
+    q2: {
+      questionId: 'q2',
+      selectedOptionId: 'q2-a',
+      isCorrect: true,
+      usedHint: true,
+      answeredAtIso: '2026-01-01T00:00:02.000Z',
+    },
+    q3: {
+      questionId: 'q3',
+      selectedOptionId: 'q3-b',
+      isCorrect: false,
+      usedHint: false,
+      answeredAtIso: '2026-01-01T00:00:03.000Z',
+    },
+    q4: {
+      questionId: 'q4',
+      selectedOptionId: 'q4-b',
+      isCorrect: false,
+      usedHint: true,
+      answeredAtIso: '2026-01-01T00:00:04.000Z',
+    },
+  }
+
+  it('getRetryQuestions filters wrong_only and wrong_and_hint without duplicates and preserves original order', () => {
+    const wrongOnly = getRetryQuestions(shuffledSession, answers, 'wrong_only', originalOrder)
+    assert.deepEqual(
+      wrongOnly.map((q) => q.id),
+      ['q3', 'q4'],
+    )
+
+    const wrongAndHint = getRetryQuestions(
+      shuffledSession,
+      answers,
+      'wrong_and_hint',
+      originalOrder,
+    )
+    // q4 is both wrong and usedHint -> must appear only once
+    assert.deepEqual(
+      wrongAndHint.map((q) => q.id),
+      ['q2', 'q3', 'q4'],
+    )
+
+    const sessionOrder = getRetryQuestions(shuffledSession, answers, 'wrong_and_hint')
+    assert.deepEqual(
+      sessionOrder.map((q) => q.id),
+      ['q4', 'q2', 'q3'],
+    )
+  })
+
+  it('getRetryQuestions returns empty array when no matching questions exist', () => {
+    const allCorrectNoHint: Record<string, AnswerRecord> = {
+      q1: { ...answers.q1! },
+      q2: { ...answers.q1!, questionId: 'q2', selectedOptionId: 'q2-a' },
+    }
+    assert.deepEqual(getRetryQuestions([q1, q2], allCorrectNoHint, 'wrong_only'), [])
+    assert.deepEqual(getRetryQuestions([q1, q2], allCorrectNoHint, 'wrong_and_hint'), [])
+    assert.deepEqual(getRetryQuestions([], {}, 'wrong_and_hint'), [])
+  })
+
+  it('buildSummaryReviewItems and filterSummaryReviewItems preserve question numbers and outcomes', () => {
+    const items = buildSummaryReviewItems(shuffledSession, answers)
+    assert.deepEqual(
+      items.map((item) => [item.questionNumber, item.question.id, item.outcome]),
+      [
+        [1, 'q4', 'wrong'],
+        [2, 'q2', 'correct_with_hint'],
+        [3, 'q3', 'wrong'],
+        [4, 'q1', 'correct'],
+      ],
+    )
+
+    assert.equal(filterSummaryReviewItems(items, 'all').length, 4)
+    assert.deepEqual(
+      filterSummaryReviewItems(items, 'wrong').map((item) => item.question.id),
+      ['q4', 'q3'],
+    )
+    assert.deepEqual(
+      filterSummaryReviewItems(items, 'correct_with_hint').map((item) => item.question.id),
+      ['q2'],
+    )
+    assert.deepEqual(
+      filterSummaryReviewItems(items, 'correct').map((item) => item.question.id),
+      ['q1'],
+    )
+
+    const partial = buildSummaryReviewItems([q1, q2], { q1: answers.q1! })
+    assert.equal(partial.length, 1)
+    assert.equal(partial[0]!.question.id, 'q1')
   })
 })
 

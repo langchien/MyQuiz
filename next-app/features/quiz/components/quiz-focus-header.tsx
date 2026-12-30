@@ -22,19 +22,27 @@ import {
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
-import type { PracticePhase } from '../schemas'
+import type { PracticePhase, QuizSessionMode } from '../schemas'
 
 export interface QuizFocusHeaderProps {
   title: string
   folderName: string | null
   backHref: string
   phase: PracticePhase
+  sessionMode?: QuizSessionMode
   shuffleQuestions?: boolean
   onMenuOpenChange?: (open: boolean) => void
   onRequestExit?: () => void
   onRequestToggleShuffle?: () => void
   onRequestRestart?: () => void
+  onRequestRestartFull?: () => void
   onRequestReturnToSetup?: () => void
+}
+
+function getSessionModeLabel(mode: QuizSessionMode | undefined): string | null {
+  if (mode === 'wrong_only') return 'Làm lại câu sai'
+  if (mode === 'wrong_and_hint') return 'Làm lại sai + gợi ý'
+  return null
 }
 
 export function QuizFocusHeader({
@@ -42,14 +50,18 @@ export function QuizFocusHeader({
   folderName,
   backHref,
   phase,
+  sessionMode,
   shuffleQuestions = false,
   onMenuOpenChange,
   onRequestExit,
   onRequestToggleShuffle,
   onRequestRestart,
+  onRequestRestartFull,
   onRequestReturnToSetup,
 }: QuizFocusHeaderProps) {
   const isInProgress = phase === 'in_progress'
+  const isSubsetSession = isInProgress && Boolean(sessionMode && sessionMode !== 'full')
+  const modeLabel = isSubsetSession ? getSessionModeLabel(sessionMode) : null
 
   return (
     <header className="border-border bg-background/95 sticky top-0 z-20 border-b backdrop-blur-xs">
@@ -84,6 +96,12 @@ export function QuizFocusHeader({
           <h1 className="font-heading min-w-0 truncate text-sm font-semibold sm:text-base">
             {title}
           </h1>
+
+          {modeLabel ? (
+            <Badge variant="outline" className="hidden shrink-0 sm:inline-flex">
+              {modeLabel}
+            </Badge>
+          ) : null}
 
           {folderName ? (
             <Badge variant="secondary" className="hidden max-w-44 truncate sm:inline-flex">
@@ -126,6 +144,12 @@ export function QuizFocusHeader({
                       <RotateCcwIcon />
                       <span>Làm lại phiên mới</span>
                     </DropdownMenuItem>
+                    {isSubsetSession && onRequestRestartFull ? (
+                      <DropdownMenuItem onClick={onRequestRestartFull}>
+                        <RotateCcwIcon />
+                        <span>Làm lại toàn bộ bộ đề</span>
+                      </DropdownMenuItem>
+                    ) : null}
                   </DropdownMenuGroup>
                   <DropdownMenuSeparator />
                   <DropdownMenuGroup>
