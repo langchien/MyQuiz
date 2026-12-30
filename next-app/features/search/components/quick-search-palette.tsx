@@ -1,6 +1,14 @@
 'use client'
 
-import { FileTextIcon, FileUpIcon, FolderIcon, HashIcon, HomeIcon, ShuffleIcon } from 'lucide-react'
+import {
+  BarChart3Icon,
+  FileTextIcon,
+  FileUpIcon,
+  FolderIcon,
+  HashIcon,
+  HomeIcon,
+  ShuffleIcon,
+} from 'lucide-react'
 import { useRouter } from 'next/navigation'
 import * as React from 'react'
 import { Badge } from '@/components/ui/badge'
@@ -40,6 +48,13 @@ const QUICK_ACTIONS: QuickAction[] = [
     href: '/import',
     keywords: ['nhập đề', 'tải lên', 'import'],
     icon: <FileUpIcon aria-hidden="true" />,
+  },
+  {
+    id: 'stats',
+    label: 'Thống kê học tập',
+    href: '/stats',
+    keywords: ['thống kê', 'lịch sử', 'tiến độ', 'điểm yếu', 'stats', 'history'],
+    icon: <BarChart3Icon aria-hidden="true" />,
   },
   {
     id: 'home',

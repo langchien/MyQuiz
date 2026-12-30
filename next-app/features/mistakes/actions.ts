@@ -40,6 +40,7 @@ export async function markMistakesResolvedAction(
   try {
     const data = await markMistakesResolved(db, parsed.data)
     revalidatePath('/mistakes')
+    revalidatePath('/stats')
     revalidatePath('/', 'layout')
     return { ok: true, data }
   } catch (error) {
@@ -62,6 +63,7 @@ export async function reopenMistakesAction(
   try {
     const data = await reopenMistakes(db, parsed.data)
     revalidatePath('/mistakes')
+    revalidatePath('/stats')
     revalidatePath('/', 'layout')
     return { ok: true, data }
   } catch (error) {

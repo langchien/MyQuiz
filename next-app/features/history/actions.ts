@@ -27,6 +27,7 @@ export async function saveQuizAttemptAction(
     const data = await saveQuizAttempt(db, parsed.data)
     if (!data.deduplicated) {
       revalidatePath('/mistakes')
+      revalidatePath('/stats')
       revalidatePath('/', 'layout')
     }
     return { ok: true, data }

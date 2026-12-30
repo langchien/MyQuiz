@@ -2,7 +2,14 @@
 
 import Link from 'next/link'
 import { usePathname } from 'next/navigation'
-import { BookXIcon, DatabaseBackupIcon, FileUpIcon, ShuffleIcon, SparklesIcon } from 'lucide-react'
+import {
+  BarChart3Icon,
+  BookXIcon,
+  DatabaseBackupIcon,
+  FileUpIcon,
+  ShuffleIcon,
+  SparklesIcon,
+} from 'lucide-react'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Separator } from '@/components/ui/separator'
@@ -22,6 +29,7 @@ export function AppSidebar({ data, tagData, activeMistakeCount, onNavigate }: Ap
   const isImportRoute = pathname === '/import'
   const isCustomPracticeRoute = pathname === '/practice/custom'
   const isMistakesRoute = pathname === '/mistakes' || pathname.startsWith('/mistakes/')
+  const isStatsRoute = pathname === '/stats' || pathname.startsWith('/stats/')
   const isBackupRoute = pathname === '/backup'
 
   return (
@@ -76,6 +84,17 @@ export function AppSidebar({ data, tagData, activeMistakeCount, onNavigate }: Ap
               {activeMistakeCount}
             </Badge>
           ) : null}
+        </Button>
+
+        <Button
+          variant={isStatsRoute ? 'secondary' : 'outline'}
+          size="sm"
+          className="w-full justify-start"
+          render={<Link href="/stats" onClick={onNavigate} />}
+          nativeButton={false}
+        >
+          <BarChart3Icon data-icon="inline-start" aria-hidden="true" />
+          Thống kê học tập
         </Button>
 
         <FolderTreeSidebar data={data} onNavigate={onNavigate} />
