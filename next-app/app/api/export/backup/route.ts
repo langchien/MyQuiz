@@ -5,9 +5,13 @@ import { db } from '@/lib/prisma'
 
 export const dynamic = 'force-dynamic'
 
-export async function GET() {
+export async function GET(request: Request) {
+  const url = new URL(request.url)
+  const includeAssetsParam = url.searchParams.get('includeAssets')
+  const includeAssets = includeAssetsParam !== '0' && includeAssetsParam !== 'false'
+
   try {
-    const result = await exportFullBackup(db)
+    const result = await exportFullBackup(db, { includeAssets })
     return new Response(JSON.stringify(result.payload, null, 2), {
       status: 200,
       headers: {

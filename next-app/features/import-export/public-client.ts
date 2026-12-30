@@ -10,8 +10,11 @@ export function getFolderBranchExportUrl(folderId: string): string {
   return `/api/export/folder/${encodeURIComponent(folderId)}`
 }
 
-export function getFullBackupExportUrl(): string {
-  return '/api/export/backup'
+export function getFullBackupExportUrl(options: { includeAssets?: boolean } = {}): string {
+  if (options.includeAssets === false) {
+    return '/api/export/backup?includeAssets=0'
+  }
+  return '/api/export/backup?includeAssets=1'
 }
 
 function parseFilenameFromContentDisposition(

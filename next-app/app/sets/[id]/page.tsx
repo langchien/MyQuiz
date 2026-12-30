@@ -1,8 +1,9 @@
 import * as React from 'react'
 import Link from 'next/link'
 import { notFound } from 'next/navigation'
-import { FileTextIcon, HelpCircleIcon, LightbulbIcon, PlusIcon } from 'lucide-react'
+import { FileTextIcon, HelpCircleIcon, ImageIcon, LightbulbIcon, PlusIcon } from 'lucide-react'
 import { MarkdownContent } from '@/components/markdown-content'
+import { ZoomableImage } from '@/components/zoomable-image'
 import { Badge } from '@/components/ui/badge'
 import {
   Breadcrumb,
@@ -162,6 +163,12 @@ export default async function QuizSetDetailPage({ params }: { params: Promise<{ 
                           Có gợi ý
                         </Badge>
                       ) : null}
+                      {question.hasImage ? (
+                        <Badge variant="outline" className="gap-1">
+                          <ImageIcon className="size-3" aria-hidden="true" />
+                          Có ảnh
+                        </Badge>
+                      ) : null}
                     </div>
                   </div>
                   <MarkdownContent
@@ -169,6 +176,14 @@ export default async function QuizSetDetailPage({ params }: { params: Promise<{ 
                     compact
                     className="text-foreground/90 pt-1"
                   />
+                  {question.imageUrl ? (
+                    <ZoomableImage
+                      src={question.imageUrl}
+                      alt={`Hình ảnh minh họa câu ${index + 1}`}
+                      size="thumbnail"
+                      className="mt-2"
+                    />
+                  ) : null}
                 </CardHeader>
                 <CardContent className="text-muted-foreground pt-0 text-xs">
                   Loại: <span className="font-mono">{question.type}</span>

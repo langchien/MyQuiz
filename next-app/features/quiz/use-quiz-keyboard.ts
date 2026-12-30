@@ -40,6 +40,13 @@ function isInteractiveButtonOrLink(target: EventTarget | null): boolean {
   )
 }
 
+function hasOpenModalDialog(): boolean {
+  if (typeof document === 'undefined') {
+    return false
+  }
+  return document.querySelector('[role="dialog"], [role="alertdialog"]') !== null
+}
+
 export function useQuizKeyboard({
   enabled,
   optionCount,
@@ -60,6 +67,9 @@ export function useQuizKeyboard({
 
     const handleKeyDown = (event: KeyboardEvent) => {
       if (event.ctrlKey || event.metaKey || event.altKey || event.isComposing) {
+        return
+      }
+      if (hasOpenModalDialog()) {
         return
       }
       if (isEditableTarget(event.target)) {

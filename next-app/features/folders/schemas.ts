@@ -188,6 +188,9 @@ export interface QuizSetQuestionPreview {
   type: string
   content: string
   hasHint: boolean
+  hasImage: boolean
+  imageUrl: string | null
+  explanationImageUrl: string | null
   optionCount: number
 }
 

@@ -20,6 +20,7 @@ import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardHeader } from '@/components/ui/card'
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/components/ui/collapsible'
 import { Input } from '@/components/ui/input'
+import { ZoomableImage } from '@/components/zoomable-image'
 import { cn } from '@/lib/utils'
 import type { EditableQuestion } from '../schemas'
 
@@ -210,6 +211,14 @@ export function EditorQuestionCard({
         </div>
 
         <MarkdownContent content={question.content} compact className="pt-0.5" />
+        {question.imageUrl ? (
+          <ZoomableImage
+            src={question.imageUrl}
+            alt={`Hình ảnh minh họa câu ${questionNumber}`}
+            size="thumbnail"
+            className="mt-1"
+          />
+        ) : null}
       </CardHeader>
 
       <CardContent className="flex flex-col gap-3 pt-0">
@@ -280,6 +289,14 @@ export function EditorQuestionCard({
                 ) : null}
               </div>
             ))}
+            {question.explanationImageUrl ? (
+              <ZoomableImage
+                src={question.explanationImageUrl}
+                alt={`Hình ảnh minh họa giải thích câu ${questionNumber}`}
+                caption="Hình ảnh minh họa giải thích"
+                size="thumbnail"
+              />
+            ) : null}
           </CollapsibleContent>
         </Collapsible>
       </CardContent>

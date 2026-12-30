@@ -145,9 +145,14 @@ export function isValidUuid(value: string): boolean {
 export function isValidImageUrl(value: string): boolean {
   const trimmed = value.trim()
   if (trimmed.length === 0) return false
+  if (/[\u0000-\u001f\u007f]/.test(trimmed)) return false
 
   if (INTERNAL_UPLOAD_PATH_REGEX.test(trimmed)) {
-    return !trimmed.includes('..')
+    if (trimmed.includes('..') || trimmed.includes('\\')) {
+      return false
+    }
+    const lower = trimmed.toLowerCase()
+    return !lower.includes('%2e') && !lower.includes('%2f') && !lower.includes('%5c')
   }
 
   try {

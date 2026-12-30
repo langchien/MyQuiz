@@ -6,6 +6,8 @@ import {
   CheckCircle2Icon,
   ChevronDownIcon,
   FileJsonIcon,
+  ImageIcon,
+  InfoIcon,
   ShieldCheckIcon,
 } from 'lucide-react'
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert'
@@ -14,6 +16,7 @@ import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/components/ui/collapsible'
 import type { FullBackupValidationResult } from '@/lib/export-json-schema'
+import { formatImageByteSize } from '@/lib/image-upload-config'
 import { cn } from '@/lib/utils'
 import type { BackupOverviewStats, RestoreFullBackupResult } from '../export-schemas'
 
@@ -91,6 +94,14 @@ export function BackupPreviewPanel({
 
         {formattedExportedAt ? (
           <Badge variant="outline">Sao lưu lúc: {formattedExportedAt}</Badge>
+        ) : null}
+
+        {validation.assetSummary && validation.assetSummary.embeddedAssets > 0 ? (
+          <Badge variant="outline" className="gap-1">
+            <ImageIcon className="size-3.5" aria-hidden="true" />
+            Kèm {validation.assetSummary.embeddedAssets} ảnh (
+            {formatImageByteSize(validation.assetSummary.embeddedBytes)})
+          </Badge>
         ) : null}
 
         {validation.valid ? (
@@ -200,6 +211,23 @@ export function BackupPreviewPanel({
         </Card>
       ) : null}
 
+      {validation.valid &&
+      validation.assetSummary &&
+      validation.assetSummary.missingEmbeddedAssets > 0 ? (
+        <Alert className="border-warning/40 bg-warning/10">
+          <InfoIcon className="text-warning" />
+          <AlertTitle className="text-xs font-medium">
+            Có {validation.assetSummary.missingEmbeddedAssets} đường dẫn ảnh cục bộ không được nhúng
+            trong tệp sao lưu
+          </AlertTitle>
+          <AlertDescription className="text-xs">
+            Dữ liệu câu hỏi vẫn được khôi phục bình thường. Nếu khôi phục sang máy mới, hãy chép kèm
+            thư mục <span className="font-mono">uploads/</span> (hoặc Docker volume{' '}
+            <span className="font-mono">gemini_quiz_uploads</span>) để ảnh hiển thị đầy đủ.
+          </AlertDescription>
+        </Alert>
+      ) : null}
+
       {restoreResult ? (
         <Alert className="border-success/40 bg-success/10">
           <CheckCircle2Icon className="text-success" />
@@ -216,6 +244,21 @@ export function BackupPreviewPanel({
               <strong>{restoreResult.restored.quizAttempts}</strong> phiên lịch sử và{' '}
               <strong>{restoreResult.restored.mistakeRecords}</strong> bản ghi Kho câu sai.
             </p>
+            {restoreResult.assets.restored > 0 || restoreResult.assets.skippedExisting > 0 ? (
+              <p>
+                Hình ảnh cục bộ: khôi phục <strong>{restoreResult.assets.restored}</strong> tệp mới
+                {restoreResult.assets.skippedExisting > 0
+                  ? `, giữ nguyên ${restoreResult.assets.skippedExisting} tệp đã có sẵn`
+                  : ''}
+                .
+              </p>
+            ) : null}
+            {restoreResult.assets.missingLocalRefs > 0 ? (
+              <p className="text-warning">
+                Lưu ý: còn {restoreResult.assets.missingLocalRefs} đường dẫn ảnh cục bộ chưa tìm
+                thấy tệp trên đĩa (cần chép thư mục uploads/ nếu chuyển từ máy khác).
+              </p>
+            ) : null}
             {restoreResult.mode === 'merge' &&
             (restoreResult.skipped.folders > 0 ||
               restoreResult.skipped.mergedFolders > 0 ||

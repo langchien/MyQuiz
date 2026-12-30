@@ -7,6 +7,7 @@ import { SheetDescription, SheetFooter, SheetHeader, SheetTitle } from '@/compon
 import { Spinner } from '@/components/ui/spinner'
 import { toast } from '@/components/ui/toast'
 import { createQuestionAction, updateQuestionAction } from '../actions'
+import { deleteTemporaryUpload } from '../image-upload-client'
 import {
   createEmptyQuestionDraft,
   draftToQuestionPayload,
@@ -66,18 +67,54 @@ export function QuestionEditorSheetBody({
   const [hasSubmitted, setHasSubmitted] = React.useState(false)
   const [deletedCorrectWarning, setDeletedCorrectWarning] = React.useState(false)
   const [submitError, setSubmitError] = React.useState<string | null>(null)
+  const [uploadingCount, setUploadingCount] = React.useState(0)
   const [isPending, startTransition] = React.useTransition()
 
+  // Keeps latest draft readable synchronously for async image upload callbacks without
+  // triggering side effects or sibling setState calls inside React state updaters.
+  const draftRef = React.useRef<QuestionDraft>(draft)
+
+  // Tracks newly uploaded managed URLs created during this open sheet session so
+  // unsaved or replaced temporary uploads are cleaned up automatically without touching DB-saved images.
+  const sessionUploadedUrlsRef = React.useRef<Set<string>>(new Set())
+
+  const isUploading = uploadingCount > 0
+  const isBusy = isPending || isUploading
+
   React.useEffect(() => {
+    draftRef.current = draft
+  }, [draft])
+
+  React.useEffect(() => {
+    onPendingChange(isBusy)
+  }, [isBusy, onPendingChange])
+
+  React.useEffect(() => {
+    const uploadedSet = sessionUploadedUrlsRef.current
     return () => {
       onDirtyChange(false)
       onPendingChange(false)
+      if (uploadedSet.size > 0) {
+        const urlsToCleanup = [...uploadedSet]
+        uploadedSet.clear()
+        for (const url of urlsToCleanup) {
+          void deleteTemporaryUpload(url, { keepalive: true })
+        }
+      }
     }
   }, [onDirtyChange, onPendingChange])
 
-  const applyDraftUpdate = React.useCallback(
-    (updater: (prev: QuestionDraft) => QuestionDraft) => {
-      const next = updater(draft)
+  const handleUploadingChange = React.useCallback((uploading: boolean) => {
+    setUploadingCount((prev) => Math.max(0, prev + (uploading ? 1 : -1)))
+  }, [])
+
+  const handleUploadedNewUrl = React.useCallback((url: string) => {
+    sessionUploadedUrlsRef.current.add(url)
+  }, [])
+
+  const commitDraft = React.useCallback(
+    (next: QuestionDraft) => {
+      draftRef.current = next
       setDraft(next)
       onDirtyChange(isQuestionDraftDirty(initialDraft, next))
       if (hasSubmitted) {
@@ -87,7 +124,37 @@ export function QuestionEditorSheetBody({
         setSubmitError(null)
       }
     },
-    [draft, hasSubmitted, initialDraft, onDirtyChange, submitError],
+    [hasSubmitted, initialDraft, onDirtyChange, submitError],
+  )
+
+  const applyDraftUpdate = React.useCallback(
+    (updater: (prev: QuestionDraft) => QuestionDraft) => {
+      const next = updater(draftRef.current)
+      commitDraft(next)
+    },
+    [commitDraft],
+  )
+
+  const handleChangeImageUrl = React.useCallback(
+    (field: 'imageUrl' | 'explanationImageUrl', nextUrl: string | null) => {
+      const prev = draftRef.current
+      const prevUrl = prev[field]
+      const otherUrl = field === 'imageUrl' ? prev.explanationImageUrl : prev.imageUrl
+
+      const next: QuestionDraft = { ...prev, [field]: nextUrl }
+      commitDraft(next)
+
+      if (
+        prevUrl &&
+        prevUrl !== nextUrl &&
+        prevUrl !== otherUrl &&
+        sessionUploadedUrlsRef.current.has(prevUrl)
+      ) {
+        sessionUploadedUrlsRef.current.delete(prevUrl)
+        void deleteTemporaryUpload(prevUrl)
+      }
+    },
+    [commitDraft],
   )
 
   const handleSelectCorrectOption = React.useCallback(
@@ -106,30 +173,28 @@ export function QuestionEditorSheetBody({
 
   const handleRemoveOption = React.useCallback(
     (clientKey: string) => {
-      if (draft.options.length <= MIN_OPTIONS_PER_QUESTION) {
+      const current = draftRef.current
+      if (current.options.length <= MIN_OPTIONS_PER_QUESTION) {
         return
       }
-      const removed = draft.options.find((opt) => opt.clientKey === clientKey)
+      const removed = current.options.find((opt) => opt.clientKey === clientKey)
       const next: QuestionDraft = {
-        ...draft,
-        options: draft.options.filter((opt) => opt.clientKey !== clientKey),
+        ...current,
+        options: current.options.filter((opt) => opt.clientKey !== clientKey),
       }
-      setDraft(next)
       if (removed?.isCorrect) {
         setDeletedCorrectWarning(true)
       }
-      onDirtyChange(isQuestionDraftDirty(initialDraft, next))
-      if (hasSubmitted) {
-        setErrors(validateQuestionDraftClient(next))
-      }
-      if (submitError) {
-        setSubmitError(null)
-      }
+      commitDraft(next)
     },
-    [draft, hasSubmitted, initialDraft, onDirtyChange, submitError],
+    [commitDraft],
   )
 
   const handleSubmit = () => {
+    if (isUploading) {
+      return
+    }
+
     const nextErrors = validateQuestionDraftClient(draft)
     setErrors(nextErrors)
     setHasSubmitted(true)
@@ -173,6 +238,20 @@ export function QuestionEditorSheetBody({
           return
         }
 
+        // Keep URLs that were actually persisted; clean up any leftover temp uploads from this session.
+        const persistedUrls = new Set(
+          [result.data.imageUrl, result.data.explanationImageUrl].filter((url): url is string =>
+            Boolean(url),
+          ),
+        )
+        const unusedTempUrls = [...sessionUploadedUrlsRef.current].filter(
+          (url) => !persistedUrls.has(url),
+        )
+        sessionUploadedUrlsRef.current.clear()
+        for (const url of unusedTempUrls) {
+          void deleteTemporaryUpload(url)
+        }
+
         onDirtyChange(false)
         onPendingChange(false)
         if (!suppressSuccessToast) {
@@ -182,7 +261,7 @@ export function QuestionEditorSheetBody({
             description:
               mode === 'create'
                 ? 'Câu hỏi đã được thêm vào cuối bộ đề.'
-                : 'Nội dung câu hỏi và đáp án đã được cập nhật vào cơ sở dữ liệu.',
+                : 'Nội dung câu hỏi, hình ảnh và đáp án đã được cập nhật vào cơ sở dữ liệu.',
           })
         }
         onSavedSuccess(result.data)
@@ -220,11 +299,12 @@ export function QuestionEditorSheetBody({
             onActiveTabChange={setActiveTab}
             errors={errors}
             deletedCorrectWarning={deletedCorrectWarning}
-            imageUrl={mode === 'edit' ? (question?.imageUrl ?? null) : null}
-            explanationImageUrl={mode === 'edit' ? (question?.explanationImageUrl ?? null) : null}
             disabled={isPending}
             submitError={submitError}
             onChangeDraft={applyDraftUpdate}
+            onChangeImageUrl={handleChangeImageUrl}
+            onUploadedNewUrl={handleUploadedNewUrl}
+            onUploadingChange={handleUploadingChange}
             onSelectCorrectOption={handleSelectCorrectOption}
             onRemoveOption={handleRemoveOption}
             onSubmit={handleSubmit}
@@ -234,19 +314,23 @@ export function QuestionEditorSheetBody({
 
       <SheetFooter className="border-border bg-popover mt-0 shrink-0 flex-row items-center justify-between gap-3 border-t px-6 py-4">
         <span className="text-muted-foreground text-xs">
-          {isDirty ? 'Có thay đổi chưa lưu' : 'Chưa có thay đổi'}
+          {isUploading
+            ? 'Đang tải hình ảnh lên...'
+            : isDirty
+              ? 'Có thay đổi chưa lưu'
+              : 'Chưa có thay đổi'}
         </span>
         <div className="flex items-center gap-2">
-          <Button type="button" variant="outline" onClick={onRequestClose} disabled={isPending}>
+          <Button type="button" variant="outline" onClick={onRequestClose} disabled={isBusy}>
             Hủy
           </Button>
-          <Button type="submit" form={formId} disabled={isPending}>
-            {isPending ? (
+          <Button type="submit" form={formId} disabled={isBusy}>
+            {isBusy ? (
               <Spinner data-icon="inline-start" />
             ) : (
               <SaveIcon data-icon="inline-start" aria-hidden="true" />
             )}
-            {mode === 'create' ? 'Thêm câu hỏi' : 'Lưu thay đổi'}
+            {isUploading ? 'Đang tải ảnh...' : mode === 'create' ? 'Thêm câu hỏi' : 'Lưu thay đổi'}
           </Button>
         </div>
       </SheetFooter>

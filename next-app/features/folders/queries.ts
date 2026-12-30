@@ -181,7 +181,7 @@ export const getQuizSetDetail = cache(
         )
         .include('questions', (q) =>
           q
-            .select('id', 'position', 'type', 'content', 'hint')
+            .select('id', 'position', 'type', 'content', 'hint', 'imageUrl', 'explanationImageUrl')
             .include('options', (o) => o.count())
             .orderBy([(item) => item.position.asc(), (item) => item.id.asc()]),
         )
@@ -228,6 +228,9 @@ export const getQuizSetDetail = cache(
         type: q.type,
         content: q.content,
         hasHint: Boolean(q.hint && q.hint.trim().length > 0),
+        hasImage: Boolean(q.imageUrl || q.explanationImageUrl),
+        imageUrl: q.imageUrl,
+        explanationImageUrl: q.explanationImageUrl,
         optionCount: q.options,
       })),
     }

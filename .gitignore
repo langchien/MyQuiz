@@ -33,3 +33,6 @@ npm-debug.log*
 pnpm-debug.log*
 .DS_Store
 Thumbs.db
+
+# Local uploaded images
+next-app/uploads/

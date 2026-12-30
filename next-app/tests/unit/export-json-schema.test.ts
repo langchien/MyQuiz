@@ -359,7 +359,7 @@ describe('validateFolderBranchJson', () => {
 })
 
 describe('validateFullBackupJson', () => {
-  it('accepts a valid 9-table v2 full backup including mistakeRecords and nullable historical links', () => {
+  it('accepts a valid 9-table full backup including mistakeRecords and nullable historical links', () => {
     const backup = makeValidFullBackup()
     backup.data.quizAttempts.push({
       id: '0195b000-0000-7000-8000-000000000052',
@@ -386,7 +386,7 @@ describe('validateFullBackupJson', () => {
 
     const res = validateFullBackupJson(JSON.stringify(backup))
     assert.equal(res.valid, true)
-    assert.equal(res.schemaVersion, 2)
+    assert.equal(res.schemaVersion, EXPORT_SCHEMA_VERSION)
     assert.equal(res.totalErrorCount, 0)
     assert.equal(res.stats?.folders, 2)
     assert.equal(res.stats?.quizAttempts, 2)
@@ -496,6 +496,65 @@ describe('validateFullBackupJson', () => {
     const twoCorrectRes = validateFullBackupJson(JSON.stringify(twoCorrect))
     assert.equal(twoCorrectRes.valid, false)
     assert.ok(twoCorrectRes.errors.some((e) => e.code === 'INVALID_QUESTION_OPTIONS'))
+  })
+
+  it('validates v3 embedded local image assets and rejects unsafe asset filenames or MIME mismatches', () => {
+    const assetFilename = '0195b000-0000-7000-8000-000000000888.png'
+    const pngBase64 = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]).toString(
+      'base64',
+    )
+
+    // Valid v3 backup with embedded asset
+    const withAsset = makeValidFullBackup()
+    withAsset.data.questions[0]!.imageUrl = `/api/uploads/${assetFilename}`
+    withAsset.assets = {
+      [assetFilename]: {
+        mimeType: 'image/png',
+        base64: pngBase64,
+        size: 8,
+      },
+    }
+    const validAssetRes = validateFullBackupJson(JSON.stringify(withAsset))
+    assert.equal(validAssetRes.valid, true)
+    assert.equal(validAssetRes.assetSummary?.referencedLocalImages, 1)
+    assert.equal(validAssetRes.assetSummary?.embeddedAssets, 1)
+    assert.equal(validAssetRes.assetSummary?.missingEmbeddedAssets, 0)
+
+    // v2 backup without assets still validates cleanly and counts missing embedded local refs
+    const v2WithoutAsset = makeValidFullBackup()
+    v2WithoutAsset.schemaVersion = 2
+    v2WithoutAsset.data.questions[0]!.imageUrl = `/api/uploads/${assetFilename}`
+    const v2Res = validateFullBackupJson(JSON.stringify(v2WithoutAsset))
+    assert.equal(v2Res.valid, true)
+    assert.equal(v2Res.assetSummary?.referencedLocalImages, 1)
+    assert.equal(v2Res.assetSummary?.embeddedAssets, 0)
+    assert.equal(v2Res.assetSummary?.missingEmbeddedAssets, 1)
+
+    // Invalid filename (path traversal / SVG) in assets is rejected
+    const badFilename = makeValidFullBackup()
+    badFilename.assets = {
+      '../evil.png': {
+        mimeType: 'image/png',
+        base64: pngBase64,
+        size: 8,
+      },
+    }
+    const badFilenameRes = validateFullBackupJson(JSON.stringify(badFilename))
+    assert.equal(badFilenameRes.valid, false)
+    assert.ok(badFilenameRes.errors.some((e) => e.code === 'INVALID_ASSET_FILENAME'))
+
+    // Mismatched mimeType vs file extension is rejected
+    const badMime = makeValidFullBackup()
+    badMime.assets = {
+      [assetFilename]: {
+        mimeType: 'image/jpeg',
+        base64: pngBase64,
+        size: 8,
+      },
+    }
+    const badMimeRes = validateFullBackupJson(JSON.stringify(badMime))
+    assert.equal(badMimeRes.valid, false)
+    assert.ok(badMimeRes.errors.some((e) => e.code === 'ASSET_MIME_MISMATCH'))
   })
 })
 

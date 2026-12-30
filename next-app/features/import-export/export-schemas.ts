@@ -1,9 +1,10 @@
 import { z } from 'zod'
 import { folderNameSchema, uuidSchema } from '@/features/folders/schemas'
 import type { FolderBranchIssue, FullBackupValidationIssue } from '@/lib/export-json-schema'
+import type { LocalUploadStorageStats } from '@/lib/image-upload-config'
 
 export const MAX_BRANCH_IMPORT_BYTES = 10 * 1024 * 1024 // 10 MB
-export const MAX_BACKUP_RESTORE_BYTES = 25 * 1024 * 1024 // 25 MB
+export const MAX_BACKUP_RESTORE_BYTES = 50 * 1024 * 1024 // 50 MB (supports v3 embedded local image assets)
 export const REPLACE_CONFIRM_PHRASE = 'THAY THE'
 
 export const restoreModeSchema = z.enum(['merge', 'replace'])
@@ -59,7 +60,22 @@ export interface BackupOverviewStats {
   quizAttempts: number
   attemptAnswers: number
   mistakeRecords: number
+  localImages: LocalUploadStorageStats
   error?: string
+}
+
+export const cleanupOrphanUploadsInputSchema = z.object({
+  minAgeMs: z.number().int().min(0).max(86_400_000).optional(),
+})
+
+export type CleanupOrphanUploadsInput = z.input<typeof cleanupOrphanUploadsInputSchema>
+
+export interface CleanupOrphanUploadsData {
+  deletedCount: number
+  freedBytes: number
+  skippedRecentCount: number
+  failedCount: number
+  remainingStats: LocalUploadStorageStats
 }
 
 export interface ImportFolderBranchResult {
@@ -105,6 +121,12 @@ export interface RestoreFullBackupResult {
     quizAttempts: number
     attemptAnswers: number
     mistakeRecords: number
+  }
+  assets: {
+    restored: number
+    skippedExisting: number
+    missingLocalRefs: number
+    failed: number
   }
 }
 

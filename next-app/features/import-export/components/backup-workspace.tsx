@@ -33,6 +33,7 @@ import { downloadJsonExport, getFullBackupExportUrl } from '../public-client'
 import { BackupExportCard } from './backup-export-card'
 import { BackupFileDropzone } from './backup-file-dropzone'
 import { BackupPreviewPanel } from './backup-preview-panel'
+import { LocalImagesStorageCard } from './local-images-storage-card'
 import { ReplaceRestoreConfirmDialog } from './replace-restore-confirm-dialog'
 import { RestoreModeSelector } from './restore-mode-selector'
 
@@ -48,6 +49,7 @@ type LoadedBackupState =
 export function BackupWorkspace({ stats }: BackupWorkspaceProps) {
   const router = useRouter()
 
+  const [includeAssets, setIncludeAssets] = React.useState(stats.localImages.canEmbedInBackup)
   const [isDownloading, setIsDownloading] = React.useState(false)
   const [isReadingFile, setIsReadingFile] = React.useState(false)
   const [fileError, setFileError] = React.useState<string | null>(null)
@@ -61,7 +63,8 @@ export function BackupWorkspace({ stats }: BackupWorkspaceProps) {
   const handleDownloadBackup = async () => {
     setIsDownloading(true)
     try {
-      await downloadJsonExport(getFullBackupExportUrl(), {
+      const shouldEmbed = includeAssets && stats.localImages.canEmbedInBackup
+      await downloadJsonExport(getFullBackupExportUrl({ includeAssets: shouldEmbed }), {
         fallbackFilename: 'geminiquiz-backup.json',
         successTitle: 'Đã tải xuống bản sao lưu toàn bộ',
         errorTitle: 'Tạo bản sao lưu thất bại',
@@ -191,11 +194,15 @@ export function BackupWorkspace({ stats }: BackupWorkspaceProps) {
     <div className="flex flex-col gap-6">
       <BackupExportCard
         stats={stats}
+        includeAssets={includeAssets}
         isDownloading={isDownloading}
+        onIncludeAssetsChange={setIncludeAssets}
         onDownload={() => {
           void handleDownloadBackup()
         }}
       />
+
+      <LocalImagesStorageCard initialStats={stats.localImages} />
 
       <Card>
         <CardHeader>

@@ -14,6 +14,9 @@ import {
   type FullBackupValidationIssue,
   type NormalizedFolderBranchNode,
 } from '@/lib/export-json-schema'
+import { cleanupUnreferencedUploads } from '@/lib/image-cleanup'
+import { readUploadedImageFile, saveUploadedImageBuffer } from '@/lib/image-storage'
+import { extractManagedUploadFilename } from '@/lib/image-upload-config'
 import type { PrismaDb } from '@/lib/prisma'
 import {
   MAX_BACKUP_RESTORE_BYTES,
@@ -414,6 +417,63 @@ function resolveBackupMistakeRows(backup: FullBackupExportPayload): FullBackupMi
   return rows
 }
 
+async function restoreBackupEmbeddedAssets(
+  backup: FullBackupExportPayload,
+  uploadDir?: string,
+): Promise<RestoreFullBackupResult['assets']> {
+  let restored = 0
+  let skippedExisting = 0
+  let failed = 0
+
+  if (backup.assets) {
+    for (const [filename, entry] of Object.entries(backup.assets)) {
+      const existing = await readUploadedImageFile(filename, { uploadDir })
+      if (existing) {
+        skippedExisting += 1
+        continue
+      }
+      try {
+        const buffer = Buffer.from(entry.base64, 'base64')
+        await saveUploadedImageBuffer(buffer, {
+          uploadDir,
+          targetFilename: filename,
+          skipIfExists: true,
+        })
+        restored += 1
+      } catch {
+        failed += 1
+      }
+    }
+  }
+
+  const referencedManagedFiles = new Set<string>()
+  for (const q of backup.data.questions) {
+    const qFile = extractManagedUploadFilename(q.imageUrl)
+    if (qFile) referencedManagedFiles.add(qFile)
+    const expFile = extractManagedUploadFilename(q.explanationImageUrl)
+    if (expFile) referencedManagedFiles.add(expFile)
+  }
+
+  let missingLocalRefs = 0
+  for (const filename of referencedManagedFiles) {
+    const stored = await readUploadedImageFile(filename, { uploadDir })
+    if (!stored) {
+      missingLocalRefs += 1
+    }
+  }
+
+  return {
+    restored,
+    skippedExisting,
+    missingLocalRefs,
+    failed,
+  }
+}
+
+export interface RestoreFullBackupOptions {
+  uploadDir?: string
+}
+
 // ============================================================================
 // Level 3 Restore: Full Backup (atomic merge / replace)
 // ============================================================================
@@ -421,6 +481,7 @@ function resolveBackupMistakeRows(backup: FullBackupExportPayload): FullBackupMi
 export async function restoreFullBackup(
   dbClient: PrismaDb,
   rawInput: RestoreFullBackupInput,
+  options: RestoreFullBackupOptions = {},
 ): Promise<RestoreFullBackupResult> {
   const parsed = restoreFullBackupRequestSchema.safeParse(rawInput)
   if (!parsed.success) {
@@ -469,7 +530,18 @@ export async function restoreFullBackup(
   const sourceMistakeRows = resolveBackupMistakeRows(backup)
 
   if (mode === 'replace') {
-    return dbClient.transaction(async (tx) => {
+    const previousImageUrls: string[] = []
+
+    const txResult = await dbClient.transaction(async (tx) => {
+      const prevQuestions = await tx.orm.public.Question.select(
+        'imageUrl',
+        'explanationImageUrl',
+      ).all()
+      for (const q of prevQuestions) {
+        if (q.imageUrl) previousImageUrls.push(q.imageUrl)
+        if (q.explanationImageUrl) previousImageUrls.push(q.explanationImageUrl)
+      }
+
       // 1. Clear all tables in reverse FK order
       await tx.orm.public.MistakeRecord.where(all()).deleteAll()
       await tx.orm.public.AttemptAnswer.where(all()).deleteAll()
@@ -629,8 +701,8 @@ export async function restoreFullBackup(
       }
 
       return {
-        kind: 'full_backup',
-        mode: 'replace',
+        kind: 'full_backup' as const,
+        mode: 'replace' as const,
         schemaVersion: backup.schemaVersion,
         exportedAt: backup.exportedAt,
         restored: {
@@ -656,10 +728,22 @@ export async function restoreFullBackup(
         },
       }
     })
+
+    const assets = await restoreBackupEmbeddedAssets(backup, options.uploadDir)
+    if (previousImageUrls.length > 0) {
+      await cleanupUnreferencedUploads(dbClient, previousImageUrls, {
+        uploadDir: options.uploadDir,
+      })
+    }
+
+    return {
+      ...txResult,
+      assets,
+    }
   }
 
   // mode === 'merge': non-destructive, idempotent merge
-  return dbClient.transaction(async (tx) => {
+  const mergeResult = await dbClient.transaction(async (tx) => {
     const [
       existingFolders,
       existingTags,
@@ -1124,8 +1208,8 @@ export async function restoreFullBackup(
     }
 
     return {
-      kind: 'full_backup',
-      mode: 'merge',
+      kind: 'full_backup' as const,
+      mode: 'merge' as const,
       schemaVersion: backup.schemaVersion,
       exportedAt: backup.exportedAt,
       restored: {
@@ -1151,4 +1235,10 @@ export async function restoreFullBackup(
       },
     }
   })
+
+  const assets = await restoreBackupEmbeddedAssets(backup, options.uploadDir)
+  return {
+    ...mergeResult,
+    assets,
+  }
 }

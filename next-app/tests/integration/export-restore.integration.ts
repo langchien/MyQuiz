@@ -696,9 +696,9 @@ describe('M9 export & restore integration (PostgreSQL TEST_DATABASE_URL)', () =>
       ],
     })
 
-    // Export v2 backup
+    // Export current-version backup (with MistakeRecords)
     const v2Export = await exportFullBackup(testDb)
-    assert.equal(v2Export.payload.schemaVersion, 2)
+    assert.equal(v2Export.payload.schemaVersion, EXPORT_SCHEMA_VERSION)
     assert.equal(v2Export.payload.stats.mistakeRecords, 2)
 
     // 1. Replace restore v2 preserves both MistakeRecords identically

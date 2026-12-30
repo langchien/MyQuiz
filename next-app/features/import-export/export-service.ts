@@ -8,9 +8,17 @@ import {
   type ExportFolderNodePayload,
   type ExportQuestionPayload,
   type FolderBranchExportPayload,
+  type FullBackupAssets,
   type FullBackupExportPayload,
   type QuizSetExportPayload,
 } from '@/lib/export-json-schema'
+import { getLocalUploadStorageStats } from '@/lib/image-cleanup'
+import { readUploadedImageFile } from '@/lib/image-storage'
+import {
+  MAX_EMBEDDED_BACKUP_ASSETS_BYTES,
+  extractManagedUploadFilename,
+  type LocalUploadStorageStats,
+} from '@/lib/image-upload-config'
 import type { PrismaDb } from '@/lib/prisma'
 import { compareTags } from '@/lib/tag-utils'
 import type { BackupOverviewStats, ExportErrorCode } from './export-schemas'
@@ -337,14 +345,23 @@ export async function exportFolderBranch(
   })
 }
 
+export interface ExportFullBackupOptions {
+  includeAssets?: boolean
+  uploadDir?: string
+}
+
 /**
  * Level 3 Export: Full point-in-time consistent backup of all 9 tables
- * (folders, tags, quiz sets, tag links, questions, options, attempts, answers, mistake records).
+ * (folders, tags, quiz sets, tag links, questions, options, attempts, answers, mistake records)
+ * plus optional embedded local image assets (v3).
  */
 export async function exportFullBackup(
   dbClient: PrismaDb,
+  options: ExportFullBackupOptions = {},
 ): Promise<ExportResult<FullBackupExportPayload>> {
-  return dbClient.transaction(async (tx) => {
+  const { includeAssets = true, uploadDir } = options
+
+  const data: FullBackupExportPayload['data'] = await dbClient.transaction(async (tx) => {
     const [
       folders,
       tags,
@@ -442,7 +459,7 @@ export async function exportFullBackup(
         .all(),
     ])
 
-    const data: FullBackupExportPayload['data'] = {
+    return {
       folders: folders.map((f) => ({
         id: f.id,
         name: f.name,
@@ -527,46 +544,106 @@ export async function exportFullBackup(
         updatedAt: m.updatedAt.toISOString(),
       })),
     }
-
-    const exportedAt = new Date()
-    const payload: FullBackupExportPayload = {
-      schemaVersion: EXPORT_SCHEMA_VERSION,
-      exportType: 'full_backup',
-      exportedAt: exportedAt.toISOString(),
-      app: 'GeminiQuiz',
-      stats: {
-        folders: data.folders.length,
-        tags: data.tags.length,
-        quizSets: data.quizSets.length,
-        quizSetTags: data.quizSetTags.length,
-        questions: data.questions.length,
-        questionOptions: data.questionOptions.length,
-        quizAttempts: data.quizAttempts.length,
-        attemptAnswers: data.attemptAnswers.length,
-        mistakeRecords: data.mistakeRecords.length,
-      },
-      data,
-    }
-
-    return {
-      filenames: buildExportFilename('backup', undefined, exportedAt),
-      payload,
-    }
   })
+
+  let embeddedAssets: FullBackupAssets | undefined
+  if (includeAssets) {
+    const referencedFilenames = new Set<string>()
+    for (const q of data.questions) {
+      const qFile = extractManagedUploadFilename(q.imageUrl)
+      if (qFile) referencedFilenames.add(qFile)
+      const expFile = extractManagedUploadFilename(q.explanationImageUrl)
+      if (expFile) referencedFilenames.add(expFile)
+    }
+
+    if (referencedFilenames.size > 0) {
+      const assetsMap: FullBackupAssets = {}
+      let totalEmbeddedBytes = 0
+      let exceededBudget = false
+
+      for (const filename of [...referencedFilenames].sort()) {
+        const stored = await readUploadedImageFile(filename, { uploadDir })
+        if (!stored) continue
+        if (totalEmbeddedBytes + stored.size > MAX_EMBEDDED_BACKUP_ASSETS_BYTES) {
+          exceededBudget = true
+          break
+        }
+        totalEmbeddedBytes += stored.size
+        assetsMap[stored.filename] = {
+          mimeType: stored.mimeType,
+          base64: stored.buffer.toString('base64'),
+          size: stored.size,
+        }
+      }
+
+      if (!exceededBudget && Object.keys(assetsMap).length > 0) {
+        embeddedAssets = assetsMap
+      }
+    }
+  }
+
+  const exportedAt = new Date()
+  const payload: FullBackupExportPayload = {
+    schemaVersion: EXPORT_SCHEMA_VERSION,
+    exportType: 'full_backup',
+    exportedAt: exportedAt.toISOString(),
+    app: 'GeminiQuiz',
+    stats: {
+      folders: data.folders.length,
+      tags: data.tags.length,
+      quizSets: data.quizSets.length,
+      quizSetTags: data.quizSetTags.length,
+      questions: data.questions.length,
+      questionOptions: data.questionOptions.length,
+      quizAttempts: data.quizAttempts.length,
+      attemptAnswers: data.attemptAnswers.length,
+      mistakeRecords: data.mistakeRecords.length,
+    },
+    data,
+    ...(embeddedAssets ? { assets: embeddedAssets } : {}),
+  }
+
+  return {
+    filenames: buildExportFilename('backup', undefined, exportedAt),
+    payload,
+  }
 }
 
-export async function getBackupOverviewStats(dbClient: PrismaDb): Promise<BackupOverviewStats> {
+const EMPTY_LOCAL_IMAGES_STATS: LocalUploadStorageStats = {
+  totalFiles: 0,
+  totalBytes: 0,
+  referencedFiles: 0,
+  referencedBytes: 0,
+  orphanFiles: 0,
+  orphanBytes: 0,
+  recentUnreferencedFiles: 0,
+  canEmbedInBackup: true,
+}
+
+export async function getBackupOverviewStats(
+  dbClient: PrismaDb,
+  options: { uploadDir?: string } = {},
+): Promise<BackupOverviewStats> {
   try {
-    const [folders, tags, quizSets, questions, quizAttempts, attemptAnswers, mistakeRecords] =
-      await Promise.all([
-        dbClient.orm.public.Folder.aggregate((a) => ({ count: a.count() })),
-        dbClient.orm.public.Tag.aggregate((a) => ({ count: a.count() })),
-        dbClient.orm.public.QuizSet.aggregate((a) => ({ count: a.count() })),
-        dbClient.orm.public.Question.aggregate((a) => ({ count: a.count() })),
-        dbClient.orm.public.QuizAttempt.aggregate((a) => ({ count: a.count() })),
-        dbClient.orm.public.AttemptAnswer.aggregate((a) => ({ count: a.count() })),
-        dbClient.orm.public.MistakeRecord.aggregate((a) => ({ count: a.count() })),
-      ])
+    const [
+      folders,
+      tags,
+      quizSets,
+      questions,
+      quizAttempts,
+      attemptAnswers,
+      mistakeRecords,
+      localImages,
+    ] = await Promise.all([
+      dbClient.orm.public.Folder.aggregate((a) => ({ count: a.count() })),
+      dbClient.orm.public.Tag.aggregate((a) => ({ count: a.count() })),
+      dbClient.orm.public.QuizSet.aggregate((a) => ({ count: a.count() })),
+      dbClient.orm.public.Question.aggregate((a) => ({ count: a.count() })),
+      dbClient.orm.public.QuizAttempt.aggregate((a) => ({ count: a.count() })),
+      dbClient.orm.public.AttemptAnswer.aggregate((a) => ({ count: a.count() })),
+      dbClient.orm.public.MistakeRecord.aggregate((a) => ({ count: a.count() })),
+      getLocalUploadStorageStats(dbClient, { uploadDir: options.uploadDir }),
+    ])
 
     return {
       ok: true,
@@ -577,6 +654,7 @@ export async function getBackupOverviewStats(dbClient: PrismaDb): Promise<Backup
       quizAttempts: quizAttempts.count,
       attemptAnswers: attemptAnswers.count,
       mistakeRecords: mistakeRecords.count,
+      localImages,
     }
   } catch (error) {
     return {
@@ -588,6 +666,7 @@ export async function getBackupOverviewStats(dbClient: PrismaDb): Promise<Backup
       quizAttempts: 0,
       attemptAnswers: 0,
       mistakeRecords: 0,
+      localImages: EMPTY_LOCAL_IMAGES_STATS,
       error:
         error instanceof Error ? error.message : 'Không thể đọc thống kê dữ liệu từ PostgreSQL.',
     }

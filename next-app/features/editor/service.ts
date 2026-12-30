@@ -1,5 +1,6 @@
 import { and } from '@prisma/orm-postgres/orm-client'
 import { TagServiceError, resolveAndAttachTagsInTx } from '@/features/tags/service'
+import { cleanupUnreferencedUploads } from '@/lib/image-cleanup'
 import type { PrismaDb } from '@/lib/prisma'
 import {
   createQuestionInputSchema,
@@ -199,7 +200,8 @@ export async function createQuestion(
     )
   }
 
-  const { quizSetId, content, hint, explanation, options } = parsed.data
+  const { quizSetId, content, hint, explanation, imageUrl, explanationImageUrl, options } =
+    parsed.data
 
   return dbClient.transaction(async (tx) => {
     const quizSet = await tx.orm.public.QuizSet.select('id').first({ id: quizSetId })
@@ -228,8 +230,8 @@ export async function createQuestion(
       content,
       hint,
       explanation,
-      imageUrl: null,
-      explanationImageUrl: null,
+      imageUrl: imageUrl ?? null,
+      explanationImageUrl: explanationImageUrl ?? null,
       position: nextPosition,
     })
 
@@ -282,6 +284,7 @@ export async function createQuestion(
 export async function updateQuestion(
   dbClient: PrismaDb,
   rawInput: UpdateQuestionInput,
+  serviceOptions: { uploadDir?: string } = {},
 ): Promise<EditableQuestion> {
   const parsed = updateQuestionInputSchema.safeParse(rawInput)
   if (!parsed.success) {
@@ -291,10 +294,18 @@ export async function updateQuestion(
     )
   }
 
-  const { questionId, content, hint, explanation, options } = parsed.data
+  const { questionId, content, hint, explanation, imageUrl, explanationImageUrl, options } =
+    parsed.data
 
-  return dbClient.transaction(async (tx) => {
-    const existing = await tx.orm.public.Question.select('id', 'quizSetId')
+  const removedImageUrls: string[] = []
+
+  const updatedQuestion = await dbClient.transaction(async (tx) => {
+    const existing = await tx.orm.public.Question.select(
+      'id',
+      'quizSetId',
+      'imageUrl',
+      'explanationImageUrl',
+    )
       .include('options', (o) => o.select('id'))
       .first({ id: questionId })
 
@@ -308,12 +319,24 @@ export async function updateQuestion(
     }
 
     const now = new Date()
+    const nextImageUrl = imageUrl !== undefined ? imageUrl : existing.imageUrl
+    const nextExplanationImageUrl =
+      explanationImageUrl !== undefined ? explanationImageUrl : existing.explanationImageUrl
 
-    // Preserve Question.id, type, imageUrl, explanationImageUrl, position untouched
+    if (existing.imageUrl && existing.imageUrl !== nextImageUrl) {
+      removedImageUrls.push(existing.imageUrl)
+    }
+    if (existing.explanationImageUrl && existing.explanationImageUrl !== nextExplanationImageUrl) {
+      removedImageUrls.push(existing.explanationImageUrl)
+    }
+
+    // Preserve Question.id, type, position untouched while updating content/images
     await tx.orm.public.Question.where({ id: existing.id }).updateFirst({
       content,
       hint,
       explanation,
+      imageUrl: nextImageUrl,
+      explanationImageUrl: nextExplanationImageUrl,
       updatedAt: now,
     })
 
@@ -394,11 +417,20 @@ export async function updateQuestion(
 
     return refreshed
   })
+
+  if (removedImageUrls.length > 0) {
+    await cleanupUnreferencedUploads(dbClient, removedImageUrls, {
+      uploadDir: serviceOptions.uploadDir,
+    })
+  }
+
+  return updatedQuestion
 }
 
 export async function deleteQuestion(
   dbClient: PrismaDb,
   rawInput: DeleteQuestionInput,
+  serviceOptions: { uploadDir?: string } = {},
 ): Promise<DeleteQuestionData> {
   const parsed = deleteQuestionInputSchema.safeParse(rawInput)
   if (!parsed.success) {
@@ -409,14 +441,23 @@ export async function deleteQuestion(
   }
 
   const { questionId } = parsed.data
+  const candidateImageUrls: string[] = []
 
-  return dbClient.transaction(async (tx) => {
-    const existing = await tx.orm.public.Question.select('id', 'quizSetId').first({
+  const result = await dbClient.transaction(async (tx) => {
+    const existing = await tx.orm.public.Question.select(
+      'id',
+      'quizSetId',
+      'imageUrl',
+      'explanationImageUrl',
+    ).first({
       id: questionId,
     })
     if (!existing) {
       throw new EditorServiceError('QUESTION_NOT_FOUND', 'Câu hỏi không tồn tại hoặc đã bị xóa.')
     }
+
+    if (existing.imageUrl) candidateImageUrls.push(existing.imageUrl)
+    if (existing.explanationImageUrl) candidateImageUrls.push(existing.explanationImageUrl)
 
     const historyAgg = await tx.orm.public.AttemptAnswer.where({
       questionId: existing.id,
@@ -453,6 +494,14 @@ export async function deleteQuestion(
       remainingQuestionCount: remainingQuestions.length,
     }
   })
+
+  if (candidateImageUrls.length > 0) {
+    await cleanupUnreferencedUploads(dbClient, candidateImageUrls, {
+      uploadDir: serviceOptions.uploadDir,
+    })
+  }
+
+  return result
 }
 
 export async function reorderQuestions(

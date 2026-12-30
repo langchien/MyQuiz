@@ -20,6 +20,7 @@ import {
   CheckCircle2Icon,
   ChevronDownIcon,
   ExternalLinkIcon,
+  ImageIcon,
   PencilIcon,
   RotateCcwIcon,
 } from 'lucide-react'
@@ -140,6 +141,7 @@ export function createMistakeTableColumns({
       cell: ({ row }) => {
         const item = row.original
         const snippet = toPlainSnippet(item.question.content)
+        const hasImage = Boolean(item.question.imageUrl || item.question.explanationImageUrl)
         return (
           <div className="flex max-w-xl min-w-56 flex-col gap-1.5 whitespace-normal">
             <p className="text-foreground line-clamp-2 text-sm leading-snug font-medium">
@@ -156,6 +158,12 @@ export function createMistakeTableColumns({
               >
                 {item.quizSetTitle}
               </Link>
+              {hasImage ? (
+                <Badge variant="outline" className="gap-1 px-1.5 py-0 text-[11px]">
+                  <ImageIcon className="size-3" aria-hidden="true" />
+                  Ảnh
+                </Badge>
+              ) : null}
               {item.tags.slice(0, 3).map((tag) => (
                 <Badge key={tag.id} variant="outline" className="px-1.5 py-0 text-[11px]">
                   #{tag.name}

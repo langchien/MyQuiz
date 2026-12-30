@@ -13,6 +13,7 @@ import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Separator } from '@/components/ui/separator'
 import { Spinner } from '@/components/ui/spinner'
+import { ZoomableImage } from '@/components/zoomable-image'
 import { getOptionLetter } from '@/features/quiz/engine'
 import { cn } from '@/lib/utils'
 import type { MistakeItem } from '../schemas'
@@ -45,6 +46,9 @@ export function MistakeRowDetail({
   const hasHint = Boolean(question.hint && question.hint.trim().length > 0)
   const hasGeneralExplanation = Boolean(
     question.explanation && question.explanation.trim().length > 0,
+  )
+  const hasExplanationImage = Boolean(
+    question.explanationImageUrl && question.explanationImageUrl.trim().length > 0,
   )
 
   return (
@@ -99,11 +103,12 @@ export function MistakeRowDetail({
         </div>
       </div>
 
-      <div className="border-border bg-card flex flex-col gap-2 rounded-xl border p-4">
+      <div className="border-border bg-card flex flex-col gap-3 rounded-xl border p-4">
         <span className="text-muted-foreground text-xs font-medium tracking-wide uppercase">
           Nội dung câu hỏi
         </span>
         <MarkdownContent content={question.content} className="text-sm leading-relaxed" />
+        <ZoomableImage src={question.imageUrl} alt="Hình ảnh minh họa câu hỏi" size="compact" />
       </div>
 
       <div className="flex flex-col gap-2">
@@ -154,7 +159,7 @@ export function MistakeRowDetail({
         </div>
       </div>
 
-      {hasHint || hasGeneralExplanation ? (
+      {hasHint || hasGeneralExplanation || hasExplanationImage ? (
         <div className="grid gap-3 md:grid-cols-2">
           {hasHint ? (
             <div className="border-warning/30 bg-warning/10 flex flex-col gap-1.5 rounded-xl border p-3.5">
@@ -166,12 +171,19 @@ export function MistakeRowDetail({
             </div>
           ) : null}
 
-          {hasGeneralExplanation ? (
-            <div className="border-border bg-card flex flex-col gap-1.5 rounded-xl border p-3.5">
+          {hasGeneralExplanation || hasExplanationImage ? (
+            <div className="border-border bg-card flex flex-col gap-2.5 rounded-xl border p-3.5">
               <span className="text-muted-foreground text-xs font-medium">Giải thích chung</span>
-              <MarkdownContent
-                content={question.explanation!}
-                className="text-xs leading-relaxed"
+              {hasGeneralExplanation ? (
+                <MarkdownContent
+                  content={question.explanation!}
+                  className="text-xs leading-relaxed"
+                />
+              ) : null}
+              <ZoomableImage
+                src={question.explanationImageUrl}
+                alt="Hình ảnh minh họa giải thích"
+                size="compact"
               />
             </div>
           ) : null}

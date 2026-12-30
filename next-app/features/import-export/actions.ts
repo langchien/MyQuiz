@@ -2,7 +2,13 @@
 
 import { revalidatePath } from 'next/cache'
 import { z } from 'zod'
+import { getLocalUploadStorageStats, sweepOrphanUploads } from '@/lib/image-cleanup'
 import { db } from '@/lib/prisma'
+import {
+  cleanupOrphanUploadsInputSchema,
+  type CleanupOrphanUploadsData,
+  type CleanupOrphanUploadsInput,
+} from './export-schemas'
 import {
   importQuizSetInputSchema,
   type ImportActionResult,
@@ -52,4 +58,20 @@ export async function importQuizSetAction(
   return runImportAction(importQuizSetInputSchema, input, (validated) =>
     importQuizSet(db, validated),
   )
+}
+
+export async function cleanupOrphanUploadsAction(
+  input: CleanupOrphanUploadsInput = {},
+): Promise<ImportActionResult<CleanupOrphanUploadsData>> {
+  return runImportAction(cleanupOrphanUploadsInputSchema, input, async (validated) => {
+    const sweep = await sweepOrphanUploads(db, { minAgeMs: validated.minAgeMs })
+    const remainingStats = await getLocalUploadStorageStats(db)
+    return {
+      deletedCount: sweep.deletedCount,
+      freedBytes: sweep.freedBytes,
+      skippedRecentCount: sweep.skippedRecentCount,
+      failedCount: sweep.failedCount,
+      remainingStats,
+    }
+  })
 }

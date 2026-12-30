@@ -2,6 +2,7 @@ import type { Components } from 'react-markdown'
 import ReactMarkdown from 'react-markdown'
 import remarkGfm from 'remark-gfm'
 import { Separator } from '@/components/ui/separator'
+import { isValidImageUrl } from '@/lib/quiz-json-schema'
 import { cn } from '@/lib/utils'
 
 export interface MarkdownContentProps {
@@ -22,6 +23,20 @@ const markdownComponents: Components = {
       {children}
     </a>
   ),
+  img: ({ src, alt }) => {
+    if (typeof src !== 'string' || !isValidImageUrl(src)) {
+      return null
+    }
+    return (
+      /* eslint-disable-next-line @next/next/no-img-element */
+      <img
+        src={src.trim()}
+        alt={typeof alt === 'string' && alt.trim().length > 0 ? alt : 'Hình ảnh minh họa'}
+        loading="lazy"
+        className="border-border bg-image-canvas my-1.5 max-h-72 max-w-full rounded-xl border object-contain p-1"
+      />
+    )
+  },
   p: ({ children }) => <p className="leading-relaxed">{children}</p>,
   ul: ({ children }) => <ul className="flex list-disc flex-col gap-1 pl-5">{children}</ul>,
   ol: ({ children }) => <ol className="flex list-decimal flex-col gap-1 pl-5">{children}</ol>,

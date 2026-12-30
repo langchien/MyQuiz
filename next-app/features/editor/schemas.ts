@@ -11,7 +11,11 @@ import {
   quizTitleSchema,
 } from '@/features/import-export/schemas'
 import { newTagNamesArraySchema, tagIdsArraySchema, type TagSummary } from '@/features/tags/schemas'
-import { MAX_OPTIONS_PER_QUESTION, MIN_OPTIONS_PER_QUESTION } from '@/lib/quiz-json-schema'
+import {
+  MAX_OPTIONS_PER_QUESTION,
+  MIN_OPTIONS_PER_QUESTION,
+  isValidImageUrl,
+} from '@/lib/quiz-json-schema'
 
 export {
   MAX_OPTIONS_PER_QUESTION,
@@ -25,6 +29,7 @@ export const QUESTION_HINT_MAX_LENGTH = 4_000
 export const QUESTION_EXPLANATION_MAX_LENGTH = 10_000
 export const OPTION_TEXT_MAX_LENGTH = 2_000
 export const OPTION_EXPLANATION_MAX_LENGTH = 4_000
+export const IMAGE_URL_MAX_LENGTH = 2_048
 
 export function isValidEditorUuid(value: string): boolean {
   return isValidFolderUuid(value)
@@ -39,6 +44,36 @@ function optionalTrimmedText(maxLen: number, label: string) {
     .nullable()
     .optional()
     .transform((value) => value ?? null)
+}
+
+function optionalImageUrl(label: string) {
+  return z
+    .union([z.string(), z.null()])
+    .optional()
+    .superRefine((value, ctx) => {
+      if (value === undefined || value === null) return
+      const trimmed = value.trim()
+      if (trimmed.length === 0) return
+      if (trimmed.length > IMAGE_URL_MAX_LENGTH) {
+        ctx.addIssue({
+          code: 'custom',
+          message: `${label} tối đa ${IMAGE_URL_MAX_LENGTH} ký tự.`,
+        })
+        return
+      }
+      if (!isValidImageUrl(trimmed)) {
+        ctx.addIssue({
+          code: 'custom',
+          message: `${label} không hợp lệ (chỉ chấp nhận ảnh tải lên /api/uploads/... hoặc đường dẫn http(s)://).`,
+        })
+      }
+    })
+    .transform((value): string | null | undefined => {
+      if (value === undefined) return undefined
+      if (value === null) return null
+      const trimmed = value.trim()
+      return trimmed.length > 0 ? trimmed : null
+    })
 }
 
 export const editorOptionInputSchema = z.object({
@@ -80,6 +115,8 @@ const questionPayloadShape = {
     ),
   hint: optionalTrimmedText(QUESTION_HINT_MAX_LENGTH, 'Gợi ý'),
   explanation: optionalTrimmedText(QUESTION_EXPLANATION_MAX_LENGTH, 'Giải thích chung'),
+  imageUrl: optionalImageUrl('Đường dẫn ảnh câu hỏi'),
+  explanationImageUrl: optionalImageUrl('Đường dẫn ảnh giải thích'),
   options: z
     .array(editorOptionInputSchema)
     .min(

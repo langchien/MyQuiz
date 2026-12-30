@@ -1,16 +1,10 @@
 'use client'
 
-import * as React from 'react'
-import {
-  AlertTriangleIcon,
-  BookOpenIcon,
-  CheckCircle2Icon,
-  ImageOffIcon,
-  LightbulbIcon,
-} from 'lucide-react'
+import { AlertTriangleIcon, BookOpenIcon, CheckCircle2Icon, LightbulbIcon } from 'lucide-react'
 import { MarkdownContent } from '@/components/markdown-content'
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert'
 import { Badge } from '@/components/ui/badge'
+import { ZoomableImage } from '@/components/zoomable-image'
 import { cn } from '@/lib/utils'
 import type { QuestionDraft } from '../reorder'
 
@@ -22,50 +16,6 @@ export interface QuestionMarkdownPreviewProps {
 
 function getOptionLetter(index: number): string {
   return String.fromCharCode(65 + index)
-}
-
-function PreviewImageSlot({
-  src,
-  alt,
-  caption,
-}: {
-  src: string | null
-  alt: string
-  caption?: string
-}) {
-  const [failedSrc, setFailedSrc] = React.useState<string | null>(null)
-
-  if (!src) {
-    return null
-  }
-
-  if (failedSrc === src) {
-    return (
-      <Alert className="border-border bg-muted/30">
-        <ImageOffIcon className="text-muted-foreground" />
-        <AlertTitle>Không thể tải hình ảnh</AlertTitle>
-        <AlertDescription className="min-w-0 truncate font-mono text-xs">{src}</AlertDescription>
-      </Alert>
-    )
-  }
-
-  return (
-    <figure className="border-border bg-muted/20 rounded-xl border p-2">
-      {/* eslint-disable-next-line @next/next/no-img-element */}
-      <img
-        src={src}
-        alt={alt}
-        loading="lazy"
-        className="mx-auto max-h-64 w-auto rounded-lg object-contain"
-        onError={() => setFailedSrc(src)}
-      />
-      {caption ? (
-        <figcaption className="text-muted-foreground mt-2 text-center text-xs">
-          {caption}
-        </figcaption>
-      ) : null}
-    </figure>
-  )
 }
 
 export function QuestionMarkdownPreview({
@@ -94,7 +44,7 @@ export function QuestionMarkdownPreview({
           <p className="text-muted-foreground text-sm italic">Chưa nhập nội dung câu hỏi.</p>
         )}
 
-        <PreviewImageSlot src={imageUrl} alt="Hình ảnh minh họa câu hỏi" />
+        <ZoomableImage src={imageUrl} alt="Hình ảnh minh họa câu hỏi" size="compact" />
       </div>
 
       {hasHint ? (
@@ -180,7 +130,11 @@ export function QuestionMarkdownPreview({
           <AlertTitle>Kiến thức cốt lõi / Giải thích chung</AlertTitle>
           <AlertDescription className="text-foreground flex flex-col gap-3 pt-1">
             {hasExplanation ? <MarkdownContent content={draft.explanation} compact /> : null}
-            <PreviewImageSlot src={explanationImageUrl} alt="Hình ảnh minh họa giải thích" />
+            <ZoomableImage
+              src={explanationImageUrl}
+              alt="Hình ảnh minh họa giải thích"
+              size="compact"
+            />
           </AlertDescription>
         </Alert>
       ) : null}

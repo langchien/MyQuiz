@@ -150,9 +150,45 @@ describe('editor schemas', () => {
         content: 'Câu nhiều phương án',
         hint: 'Gợi ý nhỏ',
         explanation: 'Giải thích chung',
+        imageUrl: '/api/uploads/0195c000-0000-7000-8000-000000000999.png',
+        explanationImageUrl: 'https://example.com/diagram.webp',
         options,
       })
       assert.equal(parsed.success, true)
+      if (parsed.success) {
+        assert.equal(parsed.data.imageUrl, '/api/uploads/0195c000-0000-7000-8000-000000000999.png')
+        assert.equal(parsed.data.explanationImageUrl, 'https://example.com/diagram.webp')
+      }
+
+      // Invalid image URLs are rejected
+      assert.equal(
+        questionPayloadSchema.safeParse({
+          content: 'Ảnh không hợp lệ',
+          imageUrl: 'javascript:alert(1)',
+          options: buildValidOptions(),
+        }).success,
+        false,
+      )
+      assert.equal(
+        questionPayloadSchema.safeParse({
+          content: 'Ảnh path traversal',
+          explanationImageUrl: '/api/uploads/../secret.png',
+          options: buildValidOptions(),
+        }).success,
+        false,
+      )
+      // Blank image URL normalizes to null while omitted stays undefined
+      const blankImg = updateQuestionInputSchema.safeParse({
+        questionId: QUESTION_1,
+        content: 'Xóa ảnh',
+        imageUrl: '   ',
+        options: buildValidOptions(),
+      })
+      assert.equal(blankImg.success, true)
+      if (blankImg.success) {
+        assert.equal(blankImg.data.imageUrl, null)
+        assert.equal(blankImg.data.explanationImageUrl, undefined)
+      }
     })
 
     it('rejects empty content, oversized fields, or invalid option counts', () => {
@@ -340,6 +376,8 @@ describe('editor reorder & draft pure helpers', () => {
     assert.equal(empty.content, '')
     assert.equal(empty.hint, '')
     assert.equal(empty.explanation, '')
+    assert.equal(empty.imageUrl, null)
+    assert.equal(empty.explanationImageUrl, null)
     assert.equal(empty.options.length, 4)
     assert.equal(
       empty.options.every((opt) => opt.id === null && opt.isCorrect === false && opt.text === ''),
@@ -378,6 +416,8 @@ describe('editor reorder & draft pure helpers', () => {
     assert.equal(draft.content, 'Câu hỏi gốc')
     assert.equal(draft.hint, '')
     assert.equal(draft.explanation, 'Giải thích chung')
+    assert.equal(draft.imageUrl, 'https://example.com/q.png')
+    assert.equal(draft.explanationImageUrl, null)
     assert.deepEqual(
       draft.options.map((o) => ({ key: o.clientKey, id: o.id, text: o.text })),
       [
@@ -393,6 +433,8 @@ describe('editor reorder & draft pure helpers', () => {
       content: 'Câu hỏi 1',
       hint: 'Gợi ý',
       explanation: 'Giải thích',
+      imageUrl: '/api/uploads/0195c000-0000-7000-8000-000000000999.png',
+      explanationImageUrl: null,
       options: [
         { clientKey: OPT_1, id: OPT_1, text: 'A', isCorrect: true, explanation: 'Vì A' },
         { clientKey: OPT_2, id: OPT_2, text: 'B', isCorrect: false, explanation: '' },
@@ -406,12 +448,20 @@ describe('editor reorder & draft pure helpers', () => {
         ...base,
         content: '  Câu hỏi 1  ',
         hint: '  Gợi ý ',
+        imageUrl: '  /api/uploads/0195c000-0000-7000-8000-000000000999.png  ',
         options: [
           { ...base.options[0]!, text: ' A ', explanation: ' Vì A  ' },
           { ...base.options[1]!, explanation: '   ' },
         ],
       }),
       false,
+    )
+
+    // Image change -> dirty
+    assert.equal(isQuestionDraftDirty(base, { ...base, imageUrl: null }), true)
+    assert.equal(
+      isQuestionDraftDirty(base, { ...base, explanationImageUrl: 'https://example.com/e.png' }),
+      true,
     )
 
     // Content change -> dirty
@@ -452,6 +502,8 @@ describe('editor reorder & draft pure helpers', () => {
       content: 'Thủ đô Nhật Bản là gì?',
       hint: 'Bắt đầu bằng chữ T',
       explanation: 'Tokyo là thủ đô Nhật Bản.',
+      imageUrl: '/api/uploads/0195c000-0000-7000-8000-000000000999.png',
+      explanationImageUrl: 'https://example.com/tokyo.webp',
       options: [
         { clientKey: 'k1', id: OPT_1, text: 'Tokyo', isCorrect: true, explanation: 'Chính xác' },
         { clientKey: 'k2', id: null, text: 'Osaka', isCorrect: false, explanation: '' },
@@ -464,11 +516,13 @@ describe('editor reorder & draft pure helpers', () => {
     const payload = draftToQuestionPayload(validDraft)
     assert.equal(questionPayloadSchema.safeParse(payload).success, true)
 
-    // Invalid draft: missing content, missing correct answer, blank option text, oversized hint
+    // Invalid draft: missing content, missing correct answer, blank option text, oversized hint, invalid image URLs
     const invalidDraft: QuestionDraft = {
       content: '   ',
       hint: 'h'.repeat(QUESTION_HINT_MAX_LENGTH + 1),
       explanation: 'e'.repeat(QUESTION_EXPLANATION_MAX_LENGTH + 1),
+      imageUrl: 'javascript:alert(1)',
+      explanationImageUrl: '/api/uploads/../escape.png',
       options: [
         { clientKey: 'k1', id: null, text: '   ', isCorrect: false, explanation: '' },
         {
@@ -486,6 +540,8 @@ describe('editor reorder & draft pure helpers', () => {
     assert.ok(errors.content)
     assert.ok(errors.hint)
     assert.ok(errors.explanation)
+    assert.ok(errors.imageUrl)
+    assert.ok(errors.explanationImageUrl)
     assert.ok(errors.options)
     assert.ok(errors.optionErrors['k1']?.text)
     assert.ok(errors.optionErrors['k2']?.text)

@@ -1,4 +1,5 @@
 import {
+  IMAGE_URL_MAX_LENGTH,
   MAX_OPTIONS_PER_QUESTION,
   MIN_OPTIONS_PER_QUESTION,
   OPTION_EXPLANATION_MAX_LENGTH,
@@ -10,6 +11,7 @@ import {
   type EditableQuestion,
   type QuestionPayloadInput,
 } from './schemas'
+import { isValidImageUrl } from '@/lib/quiz-json-schema'
 
 export interface QuestionOptionDraft {
   /** Stable React key for option rows across edits and reorders */
@@ -25,6 +27,8 @@ export interface QuestionDraft {
   content: string
   hint: string
   explanation: string
+  imageUrl: string | null
+  explanationImageUrl: string | null
   options: QuestionOptionDraft[]
 }
 
@@ -37,11 +41,15 @@ export interface QuestionDraftValidationErrors {
   content?: string
   hint?: string
   explanation?: string
+  imageUrl?: string
+  explanationImageUrl?: string
   options?: string
   optionErrors: Record<string, QuestionOptionValidationError>
 }
 
 export type DraftSourceQuestion = Pick<EditableQuestion, 'content' | 'hint' | 'explanation'> & {
+  imageUrl?: string | null
+  explanationImageUrl?: string | null
   options: ReadonlyArray<EditableOption>
 }
 
@@ -103,6 +111,8 @@ export function createEmptyQuestionDraft(optionCount = 4): QuestionDraft {
     content: '',
     hint: '',
     explanation: '',
+    imageUrl: null,
+    explanationImageUrl: null,
     options: Array.from({ length: safeCount }, (_, index) => ({
       clientKey: `new-option-${index + 1}`,
       id: null,
@@ -126,6 +136,8 @@ export function questionToDraft(question: DraftSourceQuestion): QuestionDraft {
     content: question.content,
     hint: question.hint ?? '',
     explanation: question.explanation ?? '',
+    imageUrl: question.imageUrl ?? null,
+    explanationImageUrl: question.explanationImageUrl ?? null,
     options: orderedOptions.map((opt) => ({
       clientKey: opt.id,
       id: opt.id,
@@ -149,6 +161,12 @@ export function isQuestionDraftDirty(initial: QuestionDraft, current: QuestionDr
   if (initial.explanation.trim() !== current.explanation.trim()) {
     return true
   }
+  if ((initial.imageUrl ?? '').trim() !== (current.imageUrl ?? '').trim()) {
+    return true
+  }
+  if ((initial.explanationImageUrl ?? '').trim() !== (current.explanationImageUrl ?? '').trim()) {
+    return true
+  }
   if (initial.options.length !== current.options.length) {
     return true
   }
@@ -169,10 +187,16 @@ export function isQuestionDraftDirty(initial: QuestionDraft, current: QuestionDr
  * Converts a form draft into the payload expected by `createQuestionAction` / `updateQuestionAction`.
  */
 export function draftToQuestionPayload(draft: QuestionDraft): QuestionPayloadInput {
+  const normalizedImageUrl = draft.imageUrl?.trim() ?? ''
+  const normalizedExplanationImageUrl = draft.explanationImageUrl?.trim() ?? ''
+
   return {
     content: draft.content,
     hint: draft.hint,
     explanation: draft.explanation,
+    imageUrl: normalizedImageUrl.length > 0 ? normalizedImageUrl : null,
+    explanationImageUrl:
+      normalizedExplanationImageUrl.length > 0 ? normalizedExplanationImageUrl : null,
     options: draft.options.map((opt) => ({
       id: opt.id,
       text: opt.text,
@@ -203,6 +227,25 @@ export function validateQuestionDraftClient(draft: QuestionDraft): QuestionDraft
 
   if (draft.explanation.trim().length > QUESTION_EXPLANATION_MAX_LENGTH) {
     errors.explanation = `Giải thích chung tối đa ${QUESTION_EXPLANATION_MAX_LENGTH} ký tự.`
+  }
+
+  const trimmedImageUrl = draft.imageUrl?.trim() ?? ''
+  if (trimmedImageUrl.length > IMAGE_URL_MAX_LENGTH) {
+    errors.imageUrl = `Đường dẫn ảnh câu hỏi tối đa ${IMAGE_URL_MAX_LENGTH} ký tự.`
+  } else if (trimmedImageUrl.length > 0 && !isValidImageUrl(trimmedImageUrl)) {
+    errors.imageUrl =
+      'Đường dẫn ảnh câu hỏi không hợp lệ (chỉ chấp nhận ảnh tải lên hoặc liên kết http(s)://).'
+  }
+
+  const trimmedExplanationImageUrl = draft.explanationImageUrl?.trim() ?? ''
+  if (trimmedExplanationImageUrl.length > IMAGE_URL_MAX_LENGTH) {
+    errors.explanationImageUrl = `Đường dẫn ảnh giải thích tối đa ${IMAGE_URL_MAX_LENGTH} ký tự.`
+  } else if (
+    trimmedExplanationImageUrl.length > 0 &&
+    !isValidImageUrl(trimmedExplanationImageUrl)
+  ) {
+    errors.explanationImageUrl =
+      'Đường dẫn ảnh giải thích không hợp lệ (chỉ chấp nhận ảnh tải lên hoặc liên kết http(s)://).'
   }
 
   if (draft.options.length < MIN_OPTIONS_PER_QUESTION) {
@@ -242,6 +285,8 @@ export function hasQuestionDraftErrors(errors: QuestionDraftValidationErrors): b
     errors.content ||
     errors.hint ||
     errors.explanation ||
+    errors.imageUrl ||
+    errors.explanationImageUrl ||
     errors.options ||
     Object.keys(errors.optionErrors).length > 0,
   )

@@ -1,3 +1,4 @@
+import { cleanupUnreferencedUploads } from '@/lib/image-cleanup'
 import type { PrismaDb } from '@/lib/prisma'
 import {
   createFolderSchema,
@@ -214,6 +215,7 @@ export async function moveFolder(
 export async function deleteFolder(
   dbClient: PrismaDb,
   rawInput: DeleteFolderInput,
+  serviceOptions: { uploadDir?: string } = {},
 ): Promise<DeleteFolderResult> {
   const parsed = deleteFolderSchema.safeParse(rawInput)
   if (!parsed.success) {
@@ -224,8 +226,9 @@ export async function deleteFolder(
   }
 
   const { id, mode, reassignQuizSetsToFolderId } = parsed.data
+  const candidateImageUrls: string[] = []
 
-  return dbClient.transaction(async (tx) => {
+  const result = await dbClient.transaction(async (tx) => {
     const allFolders = await tx.orm.public.Folder.select('id', 'name', 'parentId', 'position').all()
     const targetFolder = allFolders.find((f) => f.id === id)
     if (!targetFolder) {
@@ -330,6 +333,21 @@ export async function deleteFolder(
     // mode === 'delete_recursive'
     const subtreeIds = getSubtreeFolderIds(allFolders, id)
 
+    // Collect local upload URLs from questions inside the subtree before deleting
+    const subtreeSets = await tx.orm.public.QuizSet.where((s) => s.folderId.in(subtreeIds))
+      .select('id')
+      .all()
+    if (subtreeSets.length > 0) {
+      const setIds = subtreeSets.map((s) => s.id)
+      const questionImages = await tx.orm.public.Question.where((q) => q.quizSetId.in(setIds))
+        .select('imageUrl', 'explanationImageUrl')
+        .all()
+      for (const q of questionImages) {
+        if (q.imageUrl) candidateImageUrls.push(q.imageUrl)
+        if (q.explanationImageUrl) candidateImageUrls.push(q.explanationImageUrl)
+      }
+    }
+
     // 1. Delete all quiz sets inside subtree (QuizAttempt / AttemptAnswer stay intact via ON DELETE SET NULL)
     const deletedQuizSetCount = await tx.orm.public.QuizSet.where((s) =>
       s.folderId.in(subtreeIds),
@@ -353,6 +371,14 @@ export async function deleteFolder(
       parentId: targetFolder.parentId,
     }
   })
+
+  if (candidateImageUrls.length > 0) {
+    await cleanupUnreferencedUploads(dbClient, candidateImageUrls, {
+      uploadDir: serviceOptions.uploadDir,
+    })
+  }
+
+  return result
 }
 
 export async function moveQuizSet(
@@ -399,6 +425,7 @@ export async function moveQuizSet(
 export async function deleteQuizSet(
   dbClient: PrismaDb,
   rawInput: DeleteQuizSetInput,
+  serviceOptions: { uploadDir?: string } = {},
 ): Promise<QuizSetMutationData> {
   const parsed = deleteQuizSetSchema.safeParse(rawInput)
   if (!parsed.success) {
@@ -409,14 +436,31 @@ export async function deleteQuizSet(
   }
 
   const { id } = parsed.data
+  const candidateImageUrls: string[] = []
 
-  return dbClient.transaction(async (tx) => {
-    const existing = await tx.orm.public.QuizSet.select('id', 'folderId', 'title').first({ id })
-    if (!existing) {
+  const existing = await dbClient.transaction(async (tx) => {
+    const found = await tx.orm.public.QuizSet.select('id', 'folderId', 'title').first({ id })
+    if (!found) {
       throw new FolderServiceError('QUIZ_SET_NOT_FOUND', 'Bộ đề cần xóa không tồn tại.')
     }
 
+    const questionImages = await tx.orm.public.Question.where({ quizSetId: id })
+      .select('imageUrl', 'explanationImageUrl')
+      .all()
+    for (const q of questionImages) {
+      if (q.imageUrl) candidateImageUrls.push(q.imageUrl)
+      if (q.explanationImageUrl) candidateImageUrls.push(q.explanationImageUrl)
+    }
+
     await tx.orm.public.QuizSet.where({ id }).deleteFirst()
-    return existing
+    return found
   })
+
+  if (candidateImageUrls.length > 0) {
+    await cleanupUnreferencedUploads(dbClient, candidateImageUrls, {
+      uploadDir: serviceOptions.uploadDir,
+    })
+  }
+
+  return existing
 }

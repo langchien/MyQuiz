@@ -1,5 +1,16 @@
 import { z } from 'zod'
 import {
+  ALLOWED_IMAGE_MIME_TYPES,
+  MAX_EMBEDDED_BACKUP_ASSETS_BYTES,
+  MAX_IMAGE_UPLOAD_BYTES,
+  extractManagedUploadFilename,
+  getExtensionFromFilename,
+  getMimeTypeForExtension,
+  isSafeUploadFilename,
+  normalizeUploadFilename,
+  type AllowedImageMimeType,
+} from './image-upload-config'
+import {
   MAX_OPTIONS_PER_QUESTION,
   MIN_OPTIONS_PER_QUESTION,
   SUPPORTED_QUESTION_TYPES,
@@ -15,8 +26,8 @@ import {
 } from './quiz-json-schema'
 import { normalizeTagNameForCompare, validateTagName } from './tag-utils'
 
-export const EXPORT_SCHEMA_VERSION = 2 as const
-export const SUPPORTED_EXPORT_SCHEMA_VERSIONS = [1, 2] as const
+export const EXPORT_SCHEMA_VERSION = 3 as const
+export const SUPPORTED_EXPORT_SCHEMA_VERSIONS = [1, 2, 3] as const
 export type SupportedExportSchemaVersion = (typeof SUPPORTED_EXPORT_SCHEMA_VERSIONS)[number]
 
 export const EXPORT_TYPES = ['quiz_set', 'folder_branch', 'full_backup'] as const
@@ -368,6 +379,37 @@ export const backupMistakeRecordRowSchema = z
     }
   })
 
+export const backupAssetEntrySchema = z.object({
+  mimeType: z.enum(ALLOWED_IMAGE_MIME_TYPES),
+  base64: z
+    .string()
+    .min(1, 'Dữ liệu ảnh base64 không được để trống.')
+    .regex(/^[A-Za-z0-9+/]+={0,2}$/, 'Chuỗi base64 của ảnh nhúng không hợp lệ.'),
+  size: z
+    .number()
+    .int()
+    .min(1, 'Kích thước ảnh nhúng phải lớn hơn 0 byte.')
+    .max(
+      MAX_IMAGE_UPLOAD_BYTES,
+      `Ảnh nhúng vượt quá giới hạn tối đa ${(MAX_IMAGE_UPLOAD_BYTES / (1024 * 1024)).toFixed(0)} MB.`,
+    ),
+})
+
+export type FullBackupAssetEntry = {
+  mimeType: AllowedImageMimeType
+  base64: string
+  size: number
+}
+
+export type FullBackupAssets = Record<string, FullBackupAssetEntry>
+
+export interface FullBackupAssetSummary {
+  referencedLocalImages: number
+  embeddedAssets: number
+  embeddedBytes: number
+  missingEmbeddedAssets: number
+}
+
 export type FullBackupFolderRow = z.infer<typeof backupFolderRowSchema>
 export type FullBackupTagRow = z.infer<typeof backupTagRowSchema>
 export type FullBackupQuizSetRow = z.infer<typeof backupQuizSetRowSchema>
@@ -409,6 +451,7 @@ export interface FullBackupExportPayload {
   app: 'GeminiQuiz'
   stats: FullBackupStats
   data: FullBackupData
+  assets?: FullBackupAssets
 }
 
 export interface FullBackupValidationIssue {
@@ -425,6 +468,7 @@ export interface FullBackupValidationResult {
   errors: FullBackupValidationIssue[]
   totalErrorCount: number
   stats: FullBackupStats | null
+  assetSummary: FullBackupAssetSummary | null
   data: FullBackupExportPayload | null
 }
 
@@ -950,6 +994,7 @@ export function validateFullBackupJson(rawInput: string): FullBackupValidationRe
       errors,
       totalErrorCount,
       stats: null,
+      assetSummary: null,
       data: null,
     }
   }
@@ -971,6 +1016,7 @@ export function validateFullBackupJson(rawInput: string): FullBackupValidationRe
       errors,
       totalErrorCount,
       stats: null,
+      assetSummary: null,
       data: null,
     }
   }
@@ -987,6 +1033,7 @@ export function validateFullBackupJson(rawInput: string): FullBackupValidationRe
       errors,
       totalErrorCount,
       stats: null,
+      assetSummary: null,
       data: null,
     }
   }
@@ -1013,6 +1060,7 @@ export function validateFullBackupJson(rawInput: string): FullBackupValidationRe
       errors,
       totalErrorCount,
       stats: null,
+      assetSummary: null,
       data: null,
     }
   }
@@ -1029,6 +1077,7 @@ export function validateFullBackupJson(rawInput: string): FullBackupValidationRe
       errors,
       totalErrorCount,
       stats: null,
+      assetSummary: null,
       data: null,
     }
   }
@@ -1054,6 +1103,7 @@ export function validateFullBackupJson(rawInput: string): FullBackupValidationRe
       errors,
       totalErrorCount,
       stats: null,
+      assetSummary: null,
       data: null,
     }
   }
@@ -1422,6 +1472,113 @@ export function validateFullBackupJson(rawInput: string): FullBackupValidationRe
     }
   }
 
+  // Validate optional embedded local image assets (v3+)
+  const referencedManagedFiles = new Set<string>()
+  for (const q of questions) {
+    const qFile = extractManagedUploadFilename(q.imageUrl)
+    if (qFile) referencedManagedFiles.add(qFile)
+    const expFile = extractManagedUploadFilename(q.explanationImageUrl)
+    if (expFile) referencedManagedFiles.add(expFile)
+  }
+
+  let normalizedAssets: FullBackupAssets | undefined
+  let embeddedBytes = 0
+
+  if (parsed.assets !== undefined && parsed.assets !== null) {
+    if (!isPlainObject(parsed.assets)) {
+      addError({
+        code: 'INVALID_ASSETS',
+        path: 'assets',
+        message:
+          'Trường tùy chọn "assets" phải là một JSON Object ánh xạ tên tệp ảnh sang dữ liệu base64.',
+      })
+    } else {
+      const assetsMap: FullBackupAssets = {}
+      const rawAssetEntries = Object.entries(parsed.assets)
+
+      for (const [rawFilename, rawEntry] of rawAssetEntries) {
+        const normalizedFilename = normalizeUploadFilename(rawFilename)
+        if (!isSafeUploadFilename(normalizedFilename)) {
+          addError({
+            code: 'INVALID_ASSET_FILENAME',
+            path: `assets.${rawFilename}`,
+            message: `Tên tệp ảnh nhúng "${rawFilename}" không hợp lệ (chỉ chấp nhận dạng <uuid>.png|jpg|webp|gif).`,
+          })
+          continue
+        }
+
+        const checked = backupAssetEntrySchema.safeParse(rawEntry)
+        if (!checked.success) {
+          addError({
+            code: 'INVALID_ASSET_ENTRY',
+            path: `assets.${rawFilename}`,
+            message: `Ảnh nhúng "${rawFilename}": ${checked.error.issues[0]?.message ?? 'Dữ liệu không hợp lệ.'}`,
+          })
+          continue
+        }
+
+        const ext = getExtensionFromFilename(normalizedFilename)
+        const expectedMime = ext ? getMimeTypeForExtension(ext) : null
+        if (expectedMime && checked.data.mimeType !== expectedMime) {
+          addError({
+            code: 'ASSET_MIME_MISMATCH',
+            path: `assets.${rawFilename}.mimeType`,
+            message: `Ảnh nhúng "${rawFilename}": mimeType="${checked.data.mimeType}" không khớp phần mở rộng tệp (${expectedMime}).`,
+          })
+          continue
+        }
+
+        const padding = checked.data.base64.endsWith('==')
+          ? 2
+          : checked.data.base64.endsWith('=')
+            ? 1
+            : 0
+        const decodedByteEstimate = Math.floor((checked.data.base64.length * 3) / 4) - padding
+        if (decodedByteEstimate <= 0 || decodedByteEstimate > MAX_IMAGE_UPLOAD_BYTES) {
+          addError({
+            code: 'INVALID_ASSET_ENTRY',
+            path: `assets.${rawFilename}.base64`,
+            message: `Ảnh nhúng "${rawFilename}" có dung lượng giải mã vượt quá giới hạn cho phép.`,
+          })
+          continue
+        }
+
+        embeddedBytes += decodedByteEstimate
+        assetsMap[normalizedFilename] = {
+          mimeType: checked.data.mimeType,
+          base64: checked.data.base64,
+          size: decodedByteEstimate,
+        }
+      }
+
+      if (embeddedBytes > MAX_EMBEDDED_BACKUP_ASSETS_BYTES) {
+        addError({
+          code: 'ASSETS_TOO_LARGE',
+          path: 'assets',
+          message: `Tổng dung lượng ảnh nhúng vượt quá giới hạn tối đa ${(MAX_EMBEDDED_BACKUP_ASSETS_BYTES / (1024 * 1024)).toFixed(0)} MB.`,
+        })
+      }
+
+      if (Object.keys(assetsMap).length > 0) {
+        normalizedAssets = assetsMap
+      }
+    }
+  }
+
+  let missingEmbeddedAssets = 0
+  for (const filename of referencedManagedFiles) {
+    if (!normalizedAssets || !normalizedAssets[filename]) {
+      missingEmbeddedAssets += 1
+    }
+  }
+
+  const assetSummary: FullBackupAssetSummary = {
+    referencedLocalImages: referencedManagedFiles.size,
+    embeddedAssets: normalizedAssets ? Object.keys(normalizedAssets).length : 0,
+    embeddedBytes,
+    missingEmbeddedAssets,
+  }
+
   if (totalErrorCount > 0 || exportedAt === null) {
     return {
       valid: false,
@@ -1430,6 +1587,7 @@ export function validateFullBackupJson(rawInput: string): FullBackupValidationRe
       errors,
       totalErrorCount,
       stats,
+      assetSummary,
       data: null,
     }
   }
@@ -1441,6 +1599,7 @@ export function validateFullBackupJson(rawInput: string): FullBackupValidationRe
     errors: [],
     totalErrorCount: 0,
     stats,
+    assetSummary,
     data: {
       schemaVersion: parsed.schemaVersion,
       exportType: 'full_backup',
@@ -1448,6 +1607,7 @@ export function validateFullBackupJson(rawInput: string): FullBackupValidationRe
       app: 'GeminiQuiz',
       stats,
       data: normalizedData,
+      ...(normalizedAssets ? { assets: normalizedAssets } : {}),
     },
   }
 }

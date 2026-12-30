@@ -1,12 +1,15 @@
 'use client'
 
 import * as React from 'react'
-import { AlertCircleIcon, EyeIcon, ImageIcon, PencilIcon } from 'lucide-react'
+import { AlertCircleIcon, EyeIcon, PencilIcon } from 'lucide-react'
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert'
 import { Field, FieldDescription, FieldError, FieldGroup, FieldLabel } from '@/components/ui/field'
 import { Separator } from '@/components/ui/separator'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { Textarea } from '@/components/ui/textarea'
+import { toast } from '@/components/ui/toast'
+import { formatImageByteSize } from '@/lib/image-upload-config'
+import { extractPastedImageFile, uploadQuestionImage } from '../image-upload-client'
 import {
   createEmptyOptionDraft,
   moveItemToIndex,
@@ -19,6 +22,7 @@ import {
   QUESTION_EXPLANATION_MAX_LENGTH,
   QUESTION_HINT_MAX_LENGTH,
 } from '../schemas'
+import { QuestionImageField } from './question-image-field'
 import { QuestionMarkdownPreview } from './question-markdown-preview'
 import { QuestionOptionsEditor } from './question-options-editor'
 
@@ -29,11 +33,12 @@ export interface QuestionEditorFormProps {
   onActiveTabChange: (tab: 'edit' | 'preview') => void
   errors: QuestionDraftValidationErrors
   deletedCorrectWarning: boolean
-  imageUrl?: string | null
-  explanationImageUrl?: string | null
   disabled?: boolean
   submitError?: string | null
   onChangeDraft: (updater: (prev: QuestionDraft) => QuestionDraft) => void
+  onChangeImageUrl: (field: 'imageUrl' | 'explanationImageUrl', nextUrl: string | null) => void
+  onUploadedNewUrl: (url: string) => void
+  onUploadingChange: (uploading: boolean) => void
   onSelectCorrectOption: (clientKey: string) => void
   onRemoveOption: (clientKey: string) => void
   onSubmit: () => void
@@ -46,11 +51,12 @@ export function QuestionEditorForm({
   onActiveTabChange,
   errors,
   deletedCorrectWarning,
-  imageUrl = null,
-  explanationImageUrl = null,
   disabled = false,
   submitError = null,
   onChangeDraft,
+  onChangeImageUrl,
+  onUploadedNewUrl,
+  onUploadingChange,
   onSelectCorrectOption,
   onRemoveOption,
   onSubmit,
@@ -58,12 +64,52 @@ export function QuestionEditorForm({
   const contentId = React.useId()
   const hintId = React.useId()
   const explanationId = React.useId()
-
-  const hasPreservedImages = Boolean(imageUrl || explanationImageUrl)
+  const [pastingField, setPastingField] = React.useState<'imageUrl' | 'explanationImageUrl' | null>(
+    null,
+  )
 
   const handleSubmit = (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault()
     onSubmit()
+  }
+
+  const handleTextareaImagePaste = async (
+    event: React.ClipboardEvent<HTMLTextAreaElement>,
+    targetField: 'imageUrl' | 'explanationImageUrl',
+  ) => {
+    if (disabled || pastingField !== null) return
+    const imageFile = extractPastedImageFile(event.clipboardData, { ignoreIfPlainText: true })
+    if (!imageFile) return
+
+    event.preventDefault()
+    setPastingField(targetField)
+    onUploadingChange(true)
+
+    try {
+      const result = await uploadQuestionImage(imageFile)
+      if (!result.ok) {
+        toast.add({
+          type: 'error',
+          title: 'Không thể dán hình ảnh từ clipboard',
+          description: result.error,
+        })
+        return
+      }
+
+      onUploadedNewUrl(result.data.url)
+      onChangeImageUrl(targetField, result.data.url)
+      toast.add({
+        type: 'success',
+        title:
+          targetField === 'imageUrl'
+            ? 'Đã dán ảnh minh họa câu hỏi'
+            : 'Đã dán ảnh minh họa giải thích',
+        description: `${formatImageByteSize(result.data.size)} · Đã tự động gắn vào câu hỏi.`,
+      })
+    } finally {
+      setPastingField(null)
+      onUploadingChange(false)
+    }
   }
 
   return (
@@ -106,6 +152,9 @@ export function QuestionEditorForm({
                 onChange={(event) =>
                   onChangeDraft((prev) => ({ ...prev, content: event.target.value }))
                 }
+                onPaste={(event) => {
+                  void handleTextareaImagePaste(event, 'imageUrl')
+                }}
                 placeholder="Nhập nội dung câu hỏi (hỗ trợ Markdown, khối code, tiếng Nhật)..."
                 maxLength={QUESTION_CONTENT_MAX_LENGTH}
                 disabled={disabled}
@@ -113,21 +162,24 @@ export function QuestionEditorForm({
                 className="min-h-24"
               />
               <FieldDescription>
-                Hỗ trợ Markdown: **in đậm**, `inline code`, khối code và bảng.
+                Hỗ trợ Markdown (**in đậm**, `inline code`, khối code, bảng). Bạn cũng có thể nhấn{' '}
+                <span className="font-mono">Ctrl+V</span> ảnh chụp màn hình trực tiếp tại đây để
+                đính kèm ảnh câu hỏi.
               </FieldDescription>
               {errors.content ? <FieldError>{errors.content}</FieldError> : null}
             </Field>
 
-            {hasPreservedImages ? (
-              <Alert className="border-border bg-muted/30">
-                <ImageIcon className="text-muted-foreground" />
-                <AlertTitle>Ảnh minh họa gốc được giữ nguyên</AlertTitle>
-                <AlertDescription>
-                  Câu hỏi này có đính kèm URL hình ảnh từ trước. Lưu chỉnh sửa sẽ bảo toàn nguyên
-                  vẹn hình ảnh; bạn có thể xem lại ở tab Xem trước.
-                </AlertDescription>
-              </Alert>
-            ) : null}
+            <QuestionImageField
+              label="Hình ảnh minh họa câu hỏi (tùy chọn)"
+              imageAlt="Hình ảnh minh họa câu hỏi"
+              value={draft.imageUrl}
+              error={errors.imageUrl}
+              disabled={disabled}
+              isExternalUploading={pastingField === 'imageUrl'}
+              onChange={(nextUrl) => onChangeImageUrl('imageUrl', nextUrl)}
+              onUploadedNewUrl={onUploadedNewUrl}
+              onUploadingChange={onUploadingChange}
+            />
 
             <QuestionOptionsEditor
               options={draft.options}
@@ -201,22 +253,41 @@ export function QuestionEditorForm({
                 onChange={(event) =>
                   onChangeDraft((prev) => ({ ...prev, explanation: event.target.value }))
                 }
+                onPaste={(event) => {
+                  void handleTextareaImagePaste(event, 'explanationImageUrl')
+                }}
                 placeholder="Tổng hợp kiến thức trọng tâm sau khi người học trả lời..."
                 maxLength={QUESTION_EXPLANATION_MAX_LENGTH}
                 disabled={disabled}
                 aria-invalid={Boolean(errors.explanation)}
                 className="min-h-24"
               />
+              <FieldDescription>
+                Bạn cũng có thể nhấn <span className="font-mono">Ctrl+V</span> ảnh trực tiếp tại đây
+                để gắn ảnh minh họa cho phần giải thích.
+              </FieldDescription>
               {errors.explanation ? <FieldError>{errors.explanation}</FieldError> : null}
             </Field>
+
+            <QuestionImageField
+              label="Hình ảnh minh họa giải thích (tùy chọn)"
+              imageAlt="Hình ảnh minh họa giải thích"
+              value={draft.explanationImageUrl}
+              error={errors.explanationImageUrl}
+              disabled={disabled}
+              isExternalUploading={pastingField === 'explanationImageUrl'}
+              onChange={(nextUrl) => onChangeImageUrl('explanationImageUrl', nextUrl)}
+              onUploadedNewUrl={onUploadedNewUrl}
+              onUploadingChange={onUploadingChange}
+            />
           </FieldGroup>
         </TabsContent>
 
         <TabsContent value="preview">
           <QuestionMarkdownPreview
             draft={draft}
-            imageUrl={imageUrl}
-            explanationImageUrl={explanationImageUrl}
+            imageUrl={draft.imageUrl}
+            explanationImageUrl={draft.explanationImageUrl}
           />
         </TabsContent>
       </Tabs>

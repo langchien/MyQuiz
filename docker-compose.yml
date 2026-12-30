@@ -34,8 +34,12 @@ services:
     environment:
       NODE_ENV: production
       DATABASE_URL: postgresql://${POSTGRES_USER:-gemini_quiz}:${POSTGRES_PASSWORD:-gemini_quiz_dev}@db:5432/${POSTGRES_DB:-gemini_quiz}?schema=public
+      UPLOAD_DIR: /app/uploads
+    volumes:
+      - gemini_quiz_uploads:/app/uploads
     ports:
       - '13001:3000'
 
 volumes:
   gemini_quiz_pgdata:
+  gemini_quiz_uploads:

@@ -14,6 +14,7 @@ import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/components/ui/collapsible'
+import { ZoomableImage } from '@/components/zoomable-image'
 import { cn } from '@/lib/utils'
 import type { PreviewQuestionItem } from '../schemas'
 
@@ -80,7 +81,7 @@ export function PreviewQuestionCard({ question, isExpanded, onToggle }: PreviewQ
               {hasImage ? (
                 <Badge variant="outline" className="gap-1">
                   <ImageIcon aria-hidden="true" />
-                  Có URL ảnh
+                  Có ảnh
                 </Badge>
               ) : null}
             </div>
@@ -206,17 +207,31 @@ export function PreviewQuestionCard({ question, isExpanded, onToggle }: PreviewQ
             ) : null}
 
             {hasImage ? (
-              <div className="border-border bg-muted/30 text-muted-foreground flex flex-col gap-1 rounded-xl border px-3 py-2 text-xs">
-                <span className="flex items-center gap-1.5 font-medium">
+              <div className="border-border bg-muted/30 flex flex-col gap-3 rounded-xl border p-3 text-xs">
+                <span className="text-muted-foreground flex items-center gap-1.5 font-medium">
                   <ImageIcon className="size-3.5" aria-hidden="true" />
-                  Đường dẫn hình ảnh đi kèm (được giữ nguyên khi lưu)
+                  Hình ảnh minh họa đi kèm (được giữ nguyên khi lưu)
                 </span>
-                {question.imageUrl ? (
-                  <p className="truncate font-mono">Câu hỏi: {question.imageUrl}</p>
-                ) : null}
-                {question.explanationImageUrl ? (
-                  <p className="truncate font-mono">Giải thích: {question.explanationImageUrl}</p>
-                ) : null}
+                <div className="grid gap-3 md:grid-cols-2">
+                  {question.imageUrl ? (
+                    <ZoomableImage
+                      src={question.imageUrl}
+                      alt={`Hình ảnh minh họa câu ${question.questionNumber}`}
+                      title={`Ảnh câu hỏi #${question.questionNumber}`}
+                      caption={`Ảnh câu hỏi · ${question.imageUrl}`}
+                      size="compact"
+                    />
+                  ) : null}
+                  {question.explanationImageUrl ? (
+                    <ZoomableImage
+                      src={question.explanationImageUrl}
+                      alt={`Hình ảnh minh họa giải thích câu ${question.questionNumber}`}
+                      title={`Ảnh giải thích #${question.questionNumber}`}
+                      caption={`Ảnh giải thích · ${question.explanationImageUrl}`}
+                      size="compact"
+                    />
+                  ) : null}
+                </div>
               </div>
             ) : null}
 
