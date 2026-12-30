@@ -1,6 +1,8 @@
 import type { Metadata } from 'next'
+import { cookies } from 'next/headers'
 import { Geist_Mono, Noto_Sans, Noto_Sans_JP } from 'next/font/google'
 import { AppShell } from '@/components/app-shell'
+import { ColorThemeProvider } from '@/components/color-theme-provider'
 import { ThemeProvider } from '@/components/theme-provider'
 import { Toaster } from '@/components/ui/toast'
 import { TooltipProvider } from '@/components/ui/tooltip'
@@ -8,6 +10,7 @@ import { getDueFlashcardCount } from '@/features/flashcards/queries'
 import { getSidebarFolderTree } from '@/features/folders/queries'
 import { getActiveMistakeCount } from '@/features/mistakes/queries'
 import { getSidebarTags } from '@/features/tags/queries'
+import { COLOR_THEME_COOKIE, parseColorTheme } from '@/lib/color-theme'
 import './globals.css'
 
 export const dynamic = 'force-dynamic'
@@ -43,16 +46,20 @@ export default async function RootLayout({
 }: Readonly<{
   children: React.ReactNode
 }>) {
-  const [sidebarData, tagData, mistakeCount, dueFlashcards] = await Promise.all([
+  const [cookieStore, sidebarData, tagData, mistakeCount, dueFlashcards] = await Promise.all([
+    cookies(),
     getSidebarFolderTree(),
     getSidebarTags(),
     getActiveMistakeCount(),
     getDueFlashcardCount(),
   ])
 
+  const initialColorTheme = parseColorTheme(cookieStore.get(COLOR_THEME_COOKIE)?.value)
+
   return (
     <html
       lang="vi"
+      data-color-theme={initialColorTheme}
       suppressHydrationWarning
       className={`${notoSans.variable} ${notoSansJp.variable} ${geistMono.variable}`}
     >
@@ -63,18 +70,20 @@ export default async function RootLayout({
           enableSystem
           disableTransitionOnChange
         >
-          <TooltipProvider>
-            <Toaster>
-              <AppShell
-                sidebarData={sidebarData}
-                tagData={tagData}
-                activeMistakeCount={mistakeCount.activeCount}
-                dueFlashcardCount={dueFlashcards.dueCount}
-              >
-                {children}
-              </AppShell>
-            </Toaster>
-          </TooltipProvider>
+          <ColorThemeProvider initialTheme={initialColorTheme}>
+            <TooltipProvider>
+              <Toaster>
+                <AppShell
+                  sidebarData={sidebarData}
+                  tagData={tagData}
+                  activeMistakeCount={mistakeCount.activeCount}
+                  dueFlashcardCount={dueFlashcards.dueCount}
+                >
+                  {children}
+                </AppShell>
+              </Toaster>
+            </TooltipProvider>
+          </ColorThemeProvider>
         </ThemeProvider>
       </body>
     </html>

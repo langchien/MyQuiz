@@ -12,6 +12,7 @@ import {
 import Link from 'next/link'
 import { BookXIcon, FileTextIcon, ShuffleIcon } from 'lucide-react'
 import { Badge } from '@/components/ui/badge'
+import { getAttemptSourceBadgeVariant } from '@/lib/semantic-badges'
 import { DEFAULT_STATS_TIMEZONE, type AttemptSourceType, type RecentAttemptItem } from '../schemas'
 import { getAttemptSourceLabel } from '../stats-logic'
 
@@ -44,9 +45,10 @@ function toBarPct(count: number, total: number): string {
 }
 
 function SourceTypeBadge({ sourceType }: { sourceType: AttemptSourceType }) {
+  const variant = getAttemptSourceBadgeVariant(sourceType)
   if (sourceType === 'CUSTOM_PRACTICE') {
     return (
-      <Badge variant="secondary" className="gap-1 px-1.5 py-0 text-[11px]">
+      <Badge variant={variant} className="gap-1 px-1.5 py-0 text-[11px]">
         <ShuffleIcon className="size-3" aria-hidden="true" />
         {getAttemptSourceLabel(sourceType)}
       </Badge>
@@ -54,17 +56,14 @@ function SourceTypeBadge({ sourceType }: { sourceType: AttemptSourceType }) {
   }
   if (sourceType === 'MISTAKE_REVIEW') {
     return (
-      <Badge
-        variant="outline"
-        className="border-destructive/40 text-destructive gap-1 px-1.5 py-0 text-[11px]"
-      >
+      <Badge variant={variant} className="gap-1 px-1.5 py-0 text-[11px]">
         <BookXIcon className="size-3" aria-hidden="true" />
         {getAttemptSourceLabel(sourceType)}
       </Badge>
     )
   }
   return (
-    <Badge variant="outline" className="gap-1 px-1.5 py-0 text-[11px]">
+    <Badge variant={variant} className="gap-1 px-1.5 py-0 text-[11px]">
       <FileTextIcon className="size-3" aria-hidden="true" />
       {getAttemptSourceLabel(sourceType)}
     </Badge>
@@ -96,7 +95,7 @@ export function createRecentAttemptColumns() {
             {canLinkToSet && item.quizSetId ? (
               <Link
                 href={`/sets/${item.quizSetId}`}
-                className="text-foreground hover:text-primary line-clamp-2 text-sm font-medium underline-offset-4 hover:underline"
+                className="text-foreground hover:text-brand line-clamp-2 text-sm font-medium underline-offset-4 hover:underline"
               >
                 {displayTitle}
               </Link>

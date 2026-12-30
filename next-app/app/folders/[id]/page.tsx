@@ -96,10 +96,7 @@ export default async function FolderDetailPage({ params }: { params: Promise<{ i
         <div className="flex flex-wrap items-start justify-between gap-4">
           <div className="flex min-w-0 flex-col gap-1.5">
             <div className="flex items-center gap-2.5">
-              <FolderOpenIcon
-                className="text-muted-foreground size-6 shrink-0"
-                aria-hidden="true"
-              />
+              <FolderOpenIcon className="text-folder size-6 shrink-0" aria-hidden="true" />
               <h1 className="truncate text-2xl font-semibold tracking-tight lg:text-3xl">
                 {detail.folder.name}
               </h1>
@@ -187,17 +184,14 @@ export default async function FolderDetailPage({ params }: { params: Promise<{ i
               </div>
               <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
                 {detail.children.map((child) => (
-                  <Card key={child.id} className="hover:border-foreground/25 transition-colors">
+                  <Card key={child.id} className="hover:border-brand-border transition-colors">
                     <CardHeader className="flex flex-row items-start justify-between gap-2">
                       <Link
                         href={`/folders/${child.id}`}
                         className="focus-visible:ring-ring flex min-w-0 flex-1 flex-col gap-1 rounded-lg outline-none focus-visible:ring-2"
                       >
                         <CardTitle className="flex items-center gap-2 text-base">
-                          <FolderIcon
-                            className="text-muted-foreground size-4 shrink-0"
-                            aria-hidden="true"
-                          />
+                          <FolderIcon className="text-folder size-4 shrink-0" aria-hidden="true" />
                           <span className="truncate">{child.name}</span>
                         </CardTitle>
                         <CardDescription className="text-xs">
@@ -224,7 +218,7 @@ export default async function FolderDetailPage({ params }: { params: Promise<{ i
               </div>
               <div className="flex flex-col gap-3">
                 {detail.quizSets.map((quizSet) => (
-                  <Card key={quizSet.id} className="hover:border-foreground/25 transition-colors">
+                  <Card key={quizSet.id} className="hover:border-brand-border transition-colors">
                     <CardHeader className="flex flex-row items-start justify-between gap-3">
                       <div className="flex min-w-0 flex-1 flex-col gap-2">
                         <Link
@@ -233,7 +227,7 @@ export default async function FolderDetailPage({ params }: { params: Promise<{ i
                         >
                           <CardTitle className="flex items-center gap-2 text-base">
                             <FileTextIcon
-                              className="text-muted-foreground size-4 shrink-0"
+                              className="text-brand size-4 shrink-0"
                               aria-hidden="true"
                             />
                             <span className="truncate">{quizSet.title}</span>

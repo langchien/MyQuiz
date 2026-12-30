@@ -10,6 +10,7 @@ import { Card, CardContent } from '@/components/ui/card'
 import { Field, FieldDescription, FieldLabel } from '@/components/ui/field'
 import { Switch } from '@/components/ui/switch'
 import { toast } from '@/components/ui/toast'
+import { cn } from '@/lib/utils'
 import { setQuizSetFlashcardEnabledAction } from '../actions'
 
 export interface QuizSetFlashcardBarProps {
@@ -68,10 +69,15 @@ export function QuizSetFlashcardBar({
   }
 
   return (
-    <Card>
+    <Card className={cn(enabled && 'border-brand-border bg-brand-soft/35 transition-colors')}>
       <CardContent className="flex flex-col gap-3 py-4 sm:flex-row sm:items-center sm:justify-between">
         <div className="flex min-w-0 items-start gap-3">
-          <div className="bg-muted text-muted-foreground mt-0.5 flex size-9 shrink-0 items-center justify-center rounded-xl">
+          <div
+            className={cn(
+              'mt-0.5 flex size-9 shrink-0 items-center justify-center rounded-xl transition-colors',
+              enabled ? 'bg-brand-soft text-brand' : 'bg-muted text-muted-foreground',
+            )}
+          >
             <LayersIcon className="size-4" aria-hidden="true" />
           </div>
           <div className="flex min-w-0 flex-1 flex-col gap-1">
@@ -87,7 +93,10 @@ export function QuizSetFlashcardBar({
                 Học dạng Flashcard (SRS)
               </FieldLabel>
               {enabled ? (
-                <Badge variant="secondary" className="text-xs tabular-nums">
+                <Badge
+                  variant={dueCount > 0 ? 'warning' : 'success'}
+                  className="text-xs tabular-nums"
+                >
                   {dueCount > 0 ? `${dueCount} đến hạn` : 'Đã xong hôm nay'}
                 </Badge>
               ) : null}

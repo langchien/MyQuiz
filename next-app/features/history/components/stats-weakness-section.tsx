@@ -154,7 +154,7 @@ export function StatsWeaknessSection({ weakQuizSets, weakTags, range }: StatsWea
                         <div className="flex flex-wrap items-center gap-2">
                           <Link
                             href={`/sets/${item.quizSetId}`}
-                            className="text-foreground hover:text-primary truncate font-medium underline-offset-4 hover:underline"
+                            className="text-foreground hover:text-brand truncate font-medium underline-offset-4 hover:underline"
                           >
                             {item.title}
                           </Link>
@@ -279,12 +279,9 @@ export function StatsWeaknessSection({ weakQuizSets, weakTags, range }: StatsWea
                         <div className="flex flex-wrap items-center gap-2">
                           <Link
                             href={`/tags/${item.tagId}`}
-                            className="text-foreground hover:text-primary inline-flex items-center gap-1 font-medium underline-offset-4 hover:underline"
+                            className="text-foreground hover:text-brand inline-flex items-center gap-1 font-medium underline-offset-4 hover:underline"
                           >
-                            <HashIcon
-                              className="text-muted-foreground size-3.5"
-                              aria-hidden="true"
-                            />
+                            <HashIcon className="text-note size-3.5" aria-hidden="true" />
                             <span className="truncate">{item.name}</span>
                           </Link>
                           <Badge variant="outline" className="text-[11px] tabular-nums">

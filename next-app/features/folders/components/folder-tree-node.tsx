@@ -85,7 +85,8 @@ export function FolderTreeNodeItem({
   const leafItems = mode === 'flashcards' ? node.flashcardDecks : node.quizSets
   const hasContent = node.children.length > 0 || leafItems.length > 0
   const paddingLeftPx = Math.min(depth, MAX_INDENT_DEPTH) * INDENT_STEP_PX
-  const folderHref = mode === 'flashcards' ? `/flashcards/folders/${node.id}` : `/folders/${node.id}`
+  const folderHref =
+    mode === 'flashcards' ? `/flashcards/folders/${node.id}` : `/folders/${node.id}`
 
   return (
     <li className="flex flex-col gap-0.5">
@@ -123,9 +124,9 @@ export function FolderTreeNodeItem({
           className="focus-visible:ring-sidebar-ring flex min-w-0 flex-1 items-center gap-2 rounded-lg py-1.5 pr-1 text-sm outline-none focus-visible:ring-2"
         >
           {isExpanded ? (
-            <FolderOpenIcon className="text-muted-foreground size-4 shrink-0" aria-hidden="true" />
+            <FolderOpenIcon className="text-folder size-4 shrink-0" aria-hidden="true" />
           ) : (
-            <FolderIcon className="text-muted-foreground size-4 shrink-0" aria-hidden="true" />
+            <FolderIcon className="text-folder size-4 shrink-0" aria-hidden="true" />
           )}
           <span className="truncate">{node.name}</span>
         </Link>
@@ -207,6 +208,9 @@ export function FolderTreeNodeItem({
             ? node.quizSets.map((quizSet) => {
                 const isActiveSet = activeQuizSetId === quizSet.id
                 const setIndentPx = Math.min(depth + 1, MAX_INDENT_DEPTH) * INDENT_STEP_PX + 24
+                const setIconCls = isActiveSet
+                  ? 'text-brand size-3.5 shrink-0'
+                  : 'text-muted-foreground size-3.5 shrink-0'
 
                 return (
                   <li key={quizSet.id}>
@@ -225,10 +229,7 @@ export function FolderTreeNodeItem({
                         title={quizSet.title}
                         className="focus-visible:ring-sidebar-ring flex min-w-0 flex-1 items-center gap-2 rounded-lg py-1.5 pr-1 text-sm outline-none focus-visible:ring-2"
                       >
-                        <FileTextIcon
-                          className="text-muted-foreground size-3.5 shrink-0"
-                          aria-hidden="true"
-                        />
+                        <FileTextIcon className={setIconCls} aria-hidden="true" />
                         <span className="truncate">{quizSet.title}</span>
                       </Link>
 
@@ -285,7 +286,12 @@ export function FolderTreeNodeItem({
                 const isQuizDeck = deck.sourceKind === 'quiz_set'
                 const isActiveDeck = activeFlashcardDeckId === deck.id
                 const deckIndentPx = Math.min(depth + 1, MAX_INDENT_DEPTH) * INDENT_STEP_PX + 24
-                const deckHref = isQuizDeck ? `/flashcards/quiz/${deck.id}` : `/flashcards/${deck.id}`
+                const deckHref = isQuizDeck
+                  ? `/flashcards/quiz/${deck.id}`
+                  : `/flashcards/${deck.id}`
+                const deckIconCls = isActiveDeck
+                  ? 'text-brand size-3.5 shrink-0'
+                  : 'text-note size-3.5 shrink-0'
 
                 return (
                   <li key={`${deck.sourceKind ?? 'standalone'}:${deck.id}`}>
@@ -304,10 +310,7 @@ export function FolderTreeNodeItem({
                         title={isQuizDeck ? `${deck.title} (Từ Trắc nghiệm)` : deck.title}
                         className="focus-visible:ring-sidebar-ring flex min-w-0 flex-1 items-center gap-2 rounded-lg py-1.5 pr-1 text-sm outline-none focus-visible:ring-2"
                       >
-                        <LayersIcon
-                          className="text-muted-foreground size-3.5 shrink-0"
-                          aria-hidden="true"
-                        />
+                        <LayersIcon className={deckIconCls} aria-hidden="true" />
                         <span className="truncate">{deck.title}</span>
                       </Link>
 

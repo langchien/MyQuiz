@@ -30,6 +30,7 @@ import { getQuizSetDetail, getSidebarFolderTree } from '@/features/folders/queri
 import { QuizSetTagBar } from '@/features/tags/public-client'
 import { getSidebarTags } from '@/features/tags/queries'
 import { getQuestionTypeLabel, getQuestionTypeShortLabel } from '@/lib/question-types'
+import { getQuestionTypeBadgeVariant } from '@/lib/semantic-badges'
 
 export const dynamic = 'force-dynamic'
 
@@ -84,7 +85,7 @@ export default async function QuizSetDetailPage({ params }: { params: Promise<{ 
         <div className="flex flex-wrap items-start justify-between gap-4">
           <div className="flex min-w-0 flex-col gap-2">
             <div className="flex flex-wrap items-center gap-2">
-              <FileTextIcon className="text-muted-foreground size-6 shrink-0" aria-hidden="true" />
+              <FileTextIcon className="text-brand size-6 shrink-0" aria-hidden="true" />
               <h1 className="text-2xl font-semibold tracking-tight lg:text-3xl">
                 {detail.quizSet.title}
               </h1>
@@ -169,7 +170,10 @@ export default async function QuizSetDetailPage({ params }: { params: Promise<{ 
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <div className="flex flex-wrap items-center gap-2">
                       <CardTitle className="text-sm font-medium">Câu {index + 1}</CardTitle>
-                      <Badge variant="secondary" className="text-xs">
+                      <Badge
+                        variant={getQuestionTypeBadgeVariant(question.type)}
+                        className="text-xs"
+                      >
                         {getQuestionTypeShortLabel(question.type)}
                       </Badge>
                     </div>
@@ -180,13 +184,13 @@ export default async function QuizSetDetailPage({ params }: { params: Promise<{ 
                           : `${question.optionCount} phương án`}
                       </Badge>
                       {question.hasHint ? (
-                        <Badge variant="secondary" className="gap-1">
+                        <Badge variant="warning" className="gap-1">
                           <LightbulbIcon className="size-3" aria-hidden="true" />
                           Có gợi ý
                         </Badge>
                       ) : null}
                       {question.hasImage ? (
-                        <Badge variant="outline" className="gap-1">
+                        <Badge variant="info" className="gap-1">
                           <ImageIcon className="size-3" aria-hidden="true" />
                           Có ảnh
                         </Badge>

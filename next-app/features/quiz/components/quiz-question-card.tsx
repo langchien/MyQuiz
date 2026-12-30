@@ -16,6 +16,7 @@ import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardFooter, CardHeader } from '@/components/ui/card'
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/components/ui/collapsible'
 import { getQuestionTypeShortLabel, type SupportedQuestionType } from '@/lib/question-types'
+import { getQuestionTypeBadgeVariant } from '@/lib/semantic-badges'
 import { cn } from '@/lib/utils'
 import {
   getOptionLetter,
@@ -155,7 +156,7 @@ export function QuizQuestionCard({
           <span className="text-muted-foreground text-sm font-semibold tabular-nums">
             Câu {questionNumber}
           </span>
-          <Badge variant="outline" className="text-xs">
+          <Badge variant={getQuestionTypeBadgeVariant(question.type)} className="text-xs">
             {getQuestionTypeShortLabel(question.type)}
           </Badge>
           {question.sourceQuizSetTitle ? (
@@ -167,26 +168,16 @@ export function QuizQuestionCard({
               {question.sourceQuizSetTitle}
             </Badge>
           ) : null}
-          {outcome === 'correct' ? (
-            <Badge className="bg-success/15 text-success border-success/30 border">
-              Đúng hoàn toàn
-            </Badge>
-          ) : null}
+          {outcome === 'correct' ? <Badge variant="success">Đúng hoàn toàn</Badge> : null}
           {outcome === 'correct_with_hint' ? (
-            <Badge className="bg-warning/15 text-warning border-warning/30 border">
-              Đúng có dùng gợi ý
-            </Badge>
+            <Badge variant="warning">Đúng có dùng gợi ý</Badge>
           ) : null}
           {outcome === 'wrong' ? <Badge variant="destructive">Chưa chính xác</Badge> : null}
         </div>
 
         {hasHint || onQuickEdit || showHintBadge ? (
           <div className="flex flex-wrap items-center gap-2">
-            {showHintBadge ? (
-              <Badge variant="outline" className="border-warning/40 text-warning">
-                Đã dùng gợi ý
-              </Badge>
-            ) : null}
+            {showHintBadge ? <Badge variant="warning">Đã dùng gợi ý</Badge> : null}
             {hasHint ? (
               <Button
                 type="button"
@@ -280,8 +271,8 @@ export function QuizQuestionCard({
         {answer && feedback ? (
           <div className="flex flex-col gap-3">
             {feedback.generalExplanationText || question.explanationImageUrl ? (
-              <Alert className="border-primary/20 bg-muted/30">
-                <BookOpenIcon className="text-primary" />
+              <Alert className="border-brand-border bg-brand-soft/55">
+                <BookOpenIcon className="text-brand" />
                 <AlertTitle>Kiến thức cốt lõi</AlertTitle>
                 <AlertDescription className="text-foreground flex flex-col gap-3 pt-1">
                   {feedback.generalExplanationText ? (

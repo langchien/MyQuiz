@@ -29,7 +29,7 @@ export function QuizOptionItem({
         type="button"
         variant="outline"
         onClick={() => onSelect(option.id)}
-        className="hover:border-primary/50 hover:bg-muted/40 h-auto min-h-12 w-full justify-start gap-3 rounded-2xl px-4 py-3 text-left whitespace-normal"
+        className="hover:border-brand-border hover:bg-brand-soft/35 h-auto min-h-12 w-full justify-start gap-3 rounded-2xl px-4 py-3 text-left whitespace-normal"
       >
         <span className="border-border bg-muted text-foreground flex size-7 shrink-0 items-center justify-center rounded-lg border font-mono text-xs font-semibold">
           {letter}
@@ -89,7 +89,7 @@ export function QuizOptionItem({
         <div className="flex min-w-0 flex-1 flex-col gap-1.5">
           <div className="flex flex-wrap items-center gap-2">
             {isCorrect ? (
-              <Badge className="bg-success/15 text-success border-success/30 border">
+              <Badge variant="success">
                 <CheckCircle2Icon data-icon="inline-start" />
                 {isSelected ? 'Chính xác' : 'Đáp án đúng'}
               </Badge>

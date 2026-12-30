@@ -4,6 +4,7 @@ import * as React from 'react'
 import { usePathname } from 'next/navigation'
 import { MenuIcon } from 'lucide-react'
 import { AppSidebar } from '@/components/app-sidebar'
+import { ColorThemePicker } from '@/components/color-theme-picker'
 import { ThemeToggle } from '@/components/theme-toggle'
 import { Button } from '@/components/ui/button'
 import {
@@ -93,8 +94,9 @@ export function AppShell({
             </span>
           </div>
 
-          <div className="flex items-center gap-2">
+          <div className="flex items-center gap-1.5">
             <QuickSearch sidebarData={sidebarData} tagData={tagData} />
+            <ColorThemePicker />
             <ThemeToggle />
           </div>
         </header>

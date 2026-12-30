@@ -74,8 +74,8 @@ export function QuizMultipleChoicePanel({
                 className={cn(
                   'h-auto min-h-12 w-full justify-start gap-3 rounded-2xl px-4 py-3 text-left whitespace-normal transition-colors',
                   isSelected
-                    ? 'border-primary bg-primary/10 hover:bg-primary/15'
-                    : 'hover:border-primary/50 hover:bg-muted/40',
+                    ? 'border-brand-border bg-brand-soft hover:bg-brand-soft/80'
+                    : 'hover:border-brand-border hover:bg-brand-soft/35',
                 )}
               >
                 <span
@@ -94,7 +94,7 @@ export function QuizMultipleChoicePanel({
                   className={cn(
                     'flex size-7 shrink-0 items-center justify-center rounded-lg border font-mono text-xs font-semibold',
                     isSelected
-                      ? 'border-primary/40 bg-primary/15 text-primary'
+                      ? 'border-brand-border bg-brand-soft text-brand'
                       : 'border-border bg-muted text-foreground',
                   )}
                 >
@@ -186,7 +186,7 @@ export function QuizMultipleChoicePanel({
                 <div className="flex min-w-0 flex-1 flex-col gap-1.5">
                   <div className="flex flex-wrap items-center gap-2">
                     {isCorrectSelected ? (
-                      <Badge className="bg-success/15 text-success border-success/30 border">
+                      <Badge variant="success">
                         <CheckCircle2Icon data-icon="inline-start" aria-hidden="true" />
                         Đã chọn · Chính xác
                       </Badge>
@@ -198,7 +198,7 @@ export function QuizMultipleChoicePanel({
                       </Badge>
                     ) : null}
                     {isMissedCorrect ? (
-                      <Badge className="bg-warning/15 text-warning border-warning/40 border">
+                      <Badge variant="warning">
                         <AlertCircleIcon data-icon="inline-start" aria-hidden="true" />
                         Đáp án đúng (bạn bỏ sót)
                       </Badge>

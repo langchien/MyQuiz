@@ -102,11 +102,13 @@ export default async function FlashcardsHomePage() {
           <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
             <Card>
               <CardHeader className="pb-2">
-                <CardDescription>Tổng số bộ thẻ</CardDescription>
-                <CardTitle className="flex items-center gap-2 text-2xl tabular-nums">
-                  <LayersIcon className="text-muted-foreground size-5" aria-hidden="true" />
-                  <span>{overview.totalDecks}</span>
-                </CardTitle>
+                <div className="flex items-center justify-between gap-2">
+                  <CardDescription>Tổng số bộ thẻ</CardDescription>
+                  <span className="bg-note/12 text-note flex size-8 shrink-0 items-center justify-center rounded-xl">
+                    <LayersIcon className="size-4" aria-hidden="true" />
+                  </span>
+                </div>
+                <CardTitle className="text-2xl tabular-nums">{overview.totalDecks}</CardTitle>
               </CardHeader>
               <CardContent className="text-muted-foreground text-xs">
                 Tổ chức chung trong cây thư mục {sidebarData.totalFolders} thư mục.
@@ -115,11 +117,13 @@ export default async function FlashcardsHomePage() {
 
             <Card>
               <CardHeader className="pb-2">
-                <CardDescription>Tổng số thẻ</CardDescription>
-                <CardTitle className="flex items-center gap-2 text-2xl tabular-nums">
-                  <SparklesIcon className="text-muted-foreground size-5" aria-hidden="true" />
-                  <span>{overview.totalCards}</span>
-                </CardTitle>
+                <div className="flex items-center justify-between gap-2">
+                  <CardDescription>Tổng số thẻ</CardDescription>
+                  <span className="bg-brand-soft text-brand flex size-8 shrink-0 items-center justify-center rounded-xl">
+                    <SparklesIcon className="size-4" aria-hidden="true" />
+                  </span>
+                </div>
+                <CardTitle className="text-2xl tabular-nums">{overview.totalCards}</CardTitle>
               </CardHeader>
               <CardContent className="text-muted-foreground text-xs">
                 Hỗ trợ Markdown, tiếng Nhật, gợi ý và hình ảnh minh họa.
@@ -130,27 +134,30 @@ export default async function FlashcardsHomePage() {
               href="/flashcards/study"
               className="group focus-visible:ring-ring rounded-2xl outline-none focus-visible:ring-2"
             >
-              <Card className="group-hover:border-foreground/25 group-hover:bg-accent/30 h-full transition-colors">
+              <Card className="group-hover:border-brand-border group-hover:bg-brand-soft/35 h-full transition-colors">
                 <CardHeader className="pb-2">
-                  <CardDescription>Thẻ đến hạn hôm nay</CardDescription>
-                  <CardTitle className="flex items-center gap-2 text-2xl tabular-nums">
-                    <ClockIcon
+                  <div className="flex items-center justify-between gap-2">
+                    <CardDescription>Thẻ đến hạn hôm nay</CardDescription>
+                    <span
                       className={
                         overview.dueCards > 0
-                          ? 'text-warning size-5'
-                          : 'text-muted-foreground size-5'
+                          ? 'bg-warning/15 text-warning flex size-8 shrink-0 items-center justify-center rounded-xl'
+                          : 'bg-muted text-muted-foreground flex size-8 shrink-0 items-center justify-center rounded-xl'
                       }
-                      aria-hidden="true"
-                    />
-                    <span>{overview.dueCards}</span>
-                  </CardTitle>
+                    >
+                      <ClockIcon className="size-4" aria-hidden="true" />
+                    </span>
+                  </div>
+                  <CardTitle className="text-2xl tabular-nums">{overview.dueCards}</CardTitle>
                 </CardHeader>
                 <CardContent className="text-muted-foreground flex items-center justify-between gap-2 text-xs">
                   <span>
-                    {overview.dueCards > 0 ? 'Bấm để ôn tập trung ngay' : 'Bạn đã hoàn thành hôm nay'}
+                    {overview.dueCards > 0
+                      ? 'Bấm để ôn tập trung ngay'
+                      : 'Bạn đã hoàn thành hôm nay'}
                   </span>
                   <ArrowRightIcon
-                    className="group-hover:text-foreground size-3.5 shrink-0 transition-colors"
+                    className="group-hover:text-brand size-3.5 shrink-0 transition-colors"
                     aria-hidden="true"
                   />
                 </CardContent>
@@ -159,11 +166,13 @@ export default async function FlashcardsHomePage() {
 
             <Card>
               <CardHeader className="pb-2">
-                <CardDescription>Thẻ đã thuộc (SRS ≥ 7 ngày)</CardDescription>
-                <CardTitle className="flex items-center gap-2 text-2xl tabular-nums">
-                  <CheckCircle2Icon className="text-success size-5" aria-hidden="true" />
-                  <span>{overview.masteredCards}</span>
-                </CardTitle>
+                <div className="flex items-center justify-between gap-2">
+                  <CardDescription>Thẻ đã thuộc (SRS ≥ 7 ngày)</CardDescription>
+                  <span className="bg-success/12 text-success flex size-8 shrink-0 items-center justify-center rounded-xl">
+                    <CheckCircle2Icon className="size-4" aria-hidden="true" />
+                  </span>
+                </div>
+                <CardTitle className="text-2xl tabular-nums">{overview.masteredCards}</CardTitle>
               </CardHeader>
               <CardContent className="text-muted-foreground text-xs">
                 {overview.totalCards > 0
@@ -203,10 +212,10 @@ export default async function FlashcardsHomePage() {
                     className="focus-visible:ring-ring rounded-full outline-none focus-visible:ring-2"
                   >
                     <Badge
-                      variant="secondary"
-                      className="hover:bg-accent gap-1.5 px-3 py-1 transition-colors"
+                      variant="outline"
+                      className="hover:border-brand-border hover:bg-brand-soft hover:text-brand gap-1.5 px-3 py-1 transition-colors"
                     >
-                      <HashIcon className="size-3" aria-hidden="true" />
+                      <HashIcon className="text-note size-3" aria-hidden="true" />
                       <span>{tag.name}</span>
                       <span className="text-muted-foreground tabular-nums">
                         ({tag.flashcardDeckCount})
@@ -250,18 +259,18 @@ export default async function FlashcardsHomePage() {
                     href={`/flashcards/folders/${folder.id}`}
                     className="group focus-visible:ring-ring rounded-2xl outline-none focus-visible:ring-2"
                   >
-                    <Card className="group-hover:border-foreground/25 group-hover:bg-accent/30 h-full transition-colors">
+                    <Card className="group-hover:border-brand-border group-hover:bg-brand-soft/35 h-full transition-colors">
                       <CardHeader>
                         <div className="flex items-start justify-between gap-2">
                           <CardTitle className="flex min-w-0 items-center gap-2 text-base">
                             <FolderIcon
-                              className="text-muted-foreground size-4 shrink-0"
+                              className="text-folder size-4 shrink-0"
                               aria-hidden="true"
                             />
                             <span className="truncate">{folder.name}</span>
                           </CardTitle>
                           {folder.dueCount > 0 ? (
-                            <Badge variant="secondary" className="text-warning shrink-0 tabular-nums">
+                            <Badge variant="warning" className="shrink-0 tabular-nums">
                               {folder.dueCount} đến hạn
                             </Badge>
                           ) : null}
@@ -271,7 +280,7 @@ export default async function FlashcardsHomePage() {
                         </CardDescription>
                       </CardHeader>
                       <CardFooter className="text-muted-foreground text-xs">
-                        <span className="group-hover:text-foreground inline-flex items-center gap-1 transition-colors">
+                        <span className="group-hover:text-brand inline-flex items-center gap-1 transition-colors">
                           Mở thư mục
                           <ArrowRightIcon className="size-3.5" aria-hidden="true" />
                         </span>

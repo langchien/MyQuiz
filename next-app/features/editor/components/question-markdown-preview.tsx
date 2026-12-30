@@ -184,8 +184,8 @@ export function QuestionMarkdownPreview({
       )}
 
       {hasExplanation || explanationImageUrl ? (
-        <Alert className="border-primary/20 bg-muted/30">
-          <BookOpenIcon className="text-primary" />
+        <Alert className="border-brand-border bg-brand-soft/55">
+          <BookOpenIcon className="text-brand" />
           <AlertTitle>Kiến thức cốt lõi / Giải thích chung</AlertTitle>
           <AlertDescription className="text-foreground flex flex-col gap-3 pt-1">
             {hasExplanation ? <MarkdownContent content={draft.explanation} compact /> : null}

@@ -26,6 +26,7 @@ import {
   getQuestionTypeShortLabel,
   type SupportedQuestionType,
 } from '@/lib/question-types'
+import { getQuestionTypeBadgeVariant } from '@/lib/semantic-badges'
 import { hasQuestionHint } from '../engine'
 import { DEFAULT_BACK_LABEL, type PracticeQuizData } from '../schemas'
 
@@ -65,15 +66,19 @@ export function QuizSetupView({
           ) : null}
         </div>
         <div className="flex flex-wrap items-center gap-2">
-          <Badge variant="secondary">{data.questions.length} câu hỏi</Badge>
-          <Badge variant="outline">
+          <Badge variant="brand">{data.questions.length} câu hỏi</Badge>
+          <Badge variant={hintCount > 0 ? 'warning' : 'outline'}>
             <LightbulbIcon data-icon="inline-start" />
             {hintCount} câu có gợi ý
           </Badge>
           {typeCounts.length > 1 ||
           (typeCounts.length === 1 && typeCounts[0]?.type !== 'SINGLE_CHOICE')
             ? typeCounts.map((entry) => (
-                <Badge key={entry.type} variant="outline" className="tabular-nums">
+                <Badge
+                  key={entry.type}
+                  variant={getQuestionTypeBadgeVariant(entry.type)}
+                  className="tabular-nums"
+                >
                   {getQuestionTypeShortLabel(entry.type)}: {entry.count}
                 </Badge>
               ))

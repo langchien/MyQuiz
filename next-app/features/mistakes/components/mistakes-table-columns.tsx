@@ -29,6 +29,7 @@ import { Button } from '@/components/ui/button'
 import { Checkbox } from '@/components/ui/checkbox'
 import { Spinner } from '@/components/ui/spinner'
 import { getQuestionTypeShortLabel } from '@/lib/question-types'
+import { getQuestionTypeBadgeVariant } from '@/lib/semantic-badges'
 import { cn } from '@/lib/utils'
 import type { MistakeItem, MistakeStatus } from '../schemas'
 
@@ -149,7 +150,10 @@ export function createMistakeTableColumns({
               {snippet}
             </p>
             <div className="flex flex-wrap items-center gap-1.5 text-xs">
-              <Badge variant="secondary" className="px-1.5 py-0 text-[11px]">
+              <Badge
+                variant={getQuestionTypeBadgeVariant(item.question.type)}
+                className="px-1.5 py-0 text-[11px]"
+              >
                 {getQuestionTypeShortLabel(item.question.type)}
               </Badge>
               <span className="text-muted-foreground truncate">{item.folderPath}</span>
@@ -158,12 +162,12 @@ export function createMistakeTableColumns({
               </span>
               <Link
                 href={`/sets/${item.quizSetId}`}
-                className="text-foreground hover:text-primary truncate underline-offset-4 hover:underline"
+                className="text-foreground hover:text-brand truncate underline-offset-4 hover:underline"
               >
                 {item.quizSetTitle}
               </Link>
               {hasImage ? (
-                <Badge variant="outline" className="gap-1 px-1.5 py-0 text-[11px]">
+                <Badge variant="info" className="gap-1 px-1.5 py-0 text-[11px]">
                   <ImageIcon className="size-3" aria-hidden="true" />
                   Ảnh
                 </Badge>
@@ -189,11 +193,8 @@ export function createMistakeTableColumns({
         const count = row.original.wrongCount
         return (
           <Badge
-            variant={count >= 3 ? 'destructive' : 'secondary'}
-            className={cn(
-              'font-mono tabular-nums',
-              count === 2 && 'bg-warning/15 text-warning border-warning/30',
-            )}
+            variant={count >= 3 ? 'destructive' : count === 2 ? 'warning' : 'secondary'}
+            className="font-mono tabular-nums"
           >
             {count} lần
           </Badge>

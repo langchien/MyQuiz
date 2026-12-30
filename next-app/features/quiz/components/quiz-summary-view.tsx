@@ -267,7 +267,7 @@ export function QuizSummaryView({
                   <span>Kho câu sai: {compactMistakeNote}.</span>
                   <Link
                     href="/mistakes"
-                    className="text-foreground hover:text-primary underline underline-offset-4"
+                    className="text-foreground hover:text-brand underline underline-offset-4"
                   >
                     Mở Kho câu sai
                   </Link>

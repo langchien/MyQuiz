@@ -259,8 +259,8 @@ export function QuizSummaryReviewDetail({ item, onEditQuestion }: QuizSummaryRev
       {renderAnswerComparison()}
 
       {feedback.generalExplanationText || item.question.explanationImageUrl ? (
-        <Alert className="border-primary/20 bg-muted/30">
-          <BookOpenIcon className="text-primary" />
+        <Alert className="border-brand-border bg-brand-soft/55">
+          <BookOpenIcon className="text-brand" />
           <AlertTitle>Kiến thức cốt lõi</AlertTitle>
           <AlertDescription className="text-foreground flex flex-col gap-2.5 pt-1">
             {feedback.generalExplanationText ? (

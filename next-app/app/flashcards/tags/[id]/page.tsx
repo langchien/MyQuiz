@@ -56,7 +56,7 @@ export default async function FlashcardTagDetailPage({
         <div className="flex flex-wrap items-start justify-between gap-4">
           <div className="flex flex-col gap-1.5">
             <div className="flex items-center gap-2.5">
-              <HashIcon className="text-muted-foreground size-6 shrink-0" aria-hidden="true" />
+              <HashIcon className="text-note size-6 shrink-0" aria-hidden="true" />
               <h1 className="text-2xl font-semibold tracking-tight lg:text-3xl">
                 {detail.tag.name}
               </h1>
@@ -65,8 +65,8 @@ export default async function FlashcardTagDetailPage({
               </Badge>
             </div>
             <p className="text-muted-foreground text-sm">
-              Hiển thị tất cả bộ thẻ Flashcard gắn Tag #{detail.tag.name} (
-              {detail.tag.dueCount} thẻ đến hạn).
+              Hiển thị tất cả bộ thẻ Flashcard gắn Tag #{detail.tag.name} ({detail.tag.dueCount} thẻ
+              đến hạn).
             </p>
           </div>
 

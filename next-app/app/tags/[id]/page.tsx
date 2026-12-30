@@ -75,7 +75,7 @@ export default async function TagDetailPage({ params }: { params: Promise<{ id: 
         <div className="flex flex-wrap items-start justify-between gap-4">
           <div className="flex min-w-0 flex-col gap-1.5">
             <div className="flex items-center gap-2">
-              <HashIcon className="text-muted-foreground size-6 shrink-0" aria-hidden="true" />
+              <HashIcon className="text-note size-6 shrink-0" aria-hidden="true" />
               <h1 className="truncate text-2xl font-semibold tracking-tight lg:text-3xl">
                 {detail.tag.name}
               </h1>
@@ -146,7 +146,7 @@ export default async function TagDetailPage({ params }: { params: Promise<{ id: 
 
           <div className="flex flex-col gap-3">
             {detail.quizSets.map((quizSet) => (
-              <Card key={quizSet.id} className="hover:border-foreground/25 transition-colors">
+              <Card key={quizSet.id} className="hover:border-brand-border transition-colors">
                 <CardHeader className="flex flex-row flex-wrap items-start justify-between gap-3">
                   <div className="flex min-w-0 flex-1 flex-col gap-2">
                     <Link
@@ -154,10 +154,7 @@ export default async function TagDetailPage({ params }: { params: Promise<{ id: 
                       className="focus-visible:ring-ring flex min-w-0 flex-col gap-1 rounded-lg outline-none focus-visible:ring-2"
                     >
                       <CardTitle className="flex items-center gap-2 text-base">
-                        <FileTextIcon
-                          className="text-muted-foreground size-4 shrink-0"
-                          aria-hidden="true"
-                        />
+                        <FileTextIcon className="text-brand size-4 shrink-0" aria-hidden="true" />
                         <span className="truncate">{quizSet.title}</span>
                       </CardTitle>
                       {quizSet.description ? (
@@ -173,7 +170,10 @@ export default async function TagDetailPage({ params }: { params: Promise<{ id: 
                           href={`/folders/${quizSet.folderId}`}
                           className="text-muted-foreground hover:text-foreground inline-flex items-center gap-1 text-xs transition-colors"
                         >
-                          <FolderIcon className="size-3.5 shrink-0" aria-hidden="true" />
+                          <FolderIcon
+                            className="text-folder size-3.5 shrink-0"
+                            aria-hidden="true"
+                          />
                           <span>{quizSet.folderPath}</span>
                         </Link>
                       ) : null}

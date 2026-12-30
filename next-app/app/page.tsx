@@ -90,11 +90,13 @@ export default async function HomePage() {
           <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
             <Card>
               <CardHeader className="pb-2">
-                <CardDescription>Tổng số thư mục</CardDescription>
-                <CardTitle className="flex items-center gap-2 text-2xl">
-                  <FolderTreeIcon className="text-muted-foreground size-5" aria-hidden="true" />
-                  <span>{sidebarData.totalFolders}</span>
-                </CardTitle>
+                <div className="flex items-center justify-between gap-2">
+                  <CardDescription>Tổng số thư mục</CardDescription>
+                  <span className="bg-folder/12 text-folder flex size-8 shrink-0 items-center justify-center rounded-xl">
+                    <FolderTreeIcon className="size-4" aria-hidden="true" />
+                  </span>
+                </div>
+                <CardTitle className="text-2xl tabular-nums">{sidebarData.totalFolders}</CardTitle>
               </CardHeader>
               <CardContent className="text-muted-foreground text-xs">
                 Gồm {sidebarData.tree.length} thư mục gốc, hỗ trợ lồng cấp không giới hạn.
@@ -103,11 +105,13 @@ export default async function HomePage() {
 
             <Card>
               <CardHeader className="pb-2">
-                <CardDescription>Tổng số bộ đề</CardDescription>
-                <CardTitle className="flex items-center gap-2 text-2xl">
-                  <FileTextIcon className="text-muted-foreground size-5" aria-hidden="true" />
-                  <span>{sidebarData.totalQuizSets}</span>
-                </CardTitle>
+                <div className="flex items-center justify-between gap-2">
+                  <CardDescription>Tổng số bộ đề</CardDescription>
+                  <span className="bg-brand-soft text-brand flex size-8 shrink-0 items-center justify-center rounded-xl">
+                    <FileTextIcon className="size-4" aria-hidden="true" />
+                  </span>
+                </div>
+                <CardTitle className="text-2xl tabular-nums">{sidebarData.totalQuizSets}</CardTitle>
               </CardHeader>
               <CardContent className="text-muted-foreground text-xs">
                 Mỗi bộ đề nằm gọn trong một thư mục duy nhất, hỗ trợ Import JSON từ Gemini.
@@ -116,11 +120,13 @@ export default async function HomePage() {
 
             <Card>
               <CardHeader className="pb-2">
-                <CardDescription>Tổng số Tag</CardDescription>
-                <CardTitle className="flex items-center gap-2 text-2xl">
-                  <TagIcon className="text-muted-foreground size-5" aria-hidden="true" />
-                  <span>{tagData.totalTags}</span>
-                </CardTitle>
+                <div className="flex items-center justify-between gap-2">
+                  <CardDescription>Tổng số Tag</CardDescription>
+                  <span className="bg-note/12 text-note flex size-8 shrink-0 items-center justify-center rounded-xl">
+                    <TagIcon className="size-4" aria-hidden="true" />
+                  </span>
+                </div>
+                <CardTitle className="text-2xl tabular-nums">{tagData.totalTags}</CardTitle>
               </CardHeader>
               <CardContent className="text-muted-foreground text-xs">
                 Phân loại chéo nhiều-nhiều theo chủ đề, cấp độ hoặc mục tiêu ôn thi.
@@ -131,19 +137,22 @@ export default async function HomePage() {
               href="/mistakes"
               className="group focus-visible:ring-ring rounded-2xl outline-none focus-visible:ring-2"
             >
-              <Card className="group-hover:border-foreground/25 group-hover:bg-accent/30 h-full transition-colors">
+              <Card className="group-hover:border-brand-border group-hover:bg-brand-soft/35 h-full transition-colors">
                 <CardHeader className="pb-2">
-                  <CardDescription>Kho câu sai</CardDescription>
-                  <CardTitle className="flex items-center gap-2 text-2xl tabular-nums">
-                    <BookXIcon
+                  <div className="flex items-center justify-between gap-2">
+                    <CardDescription>Kho câu sai</CardDescription>
+                    <span
                       className={
                         mistakeCount.activeCount > 0
-                          ? 'text-destructive size-5'
-                          : 'text-muted-foreground size-5'
+                          ? 'bg-destructive/12 text-destructive flex size-8 shrink-0 items-center justify-center rounded-xl'
+                          : 'bg-muted text-muted-foreground flex size-8 shrink-0 items-center justify-center rounded-xl'
                       }
-                      aria-hidden="true"
-                    />
-                    <span>{mistakeCount.activeCount}</span>
+                    >
+                      <BookXIcon className="size-4" aria-hidden="true" />
+                    </span>
+                  </div>
+                  <CardTitle className="text-2xl tabular-nums">
+                    {mistakeCount.activeCount}
                   </CardTitle>
                 </CardHeader>
                 <CardContent className="text-muted-foreground flex items-center justify-between gap-2 text-xs">
@@ -153,7 +162,7 @@ export default async function HomePage() {
                       : 'Không có câu nào chờ ôn'}
                   </span>
                   <ArrowRightIcon
-                    className="group-hover:text-foreground size-3.5 shrink-0 transition-colors"
+                    className="group-hover:text-brand size-3.5 shrink-0 transition-colors"
                     aria-hidden="true"
                   />
                 </CardContent>
@@ -205,11 +214,11 @@ export default async function HomePage() {
                       href={`/folders/${rootFolder.id}`}
                       className="group focus-visible:ring-ring rounded-2xl outline-none focus-visible:ring-2"
                     >
-                      <Card className="group-hover:border-foreground/25 group-hover:bg-accent/30 h-full transition-colors">
+                      <Card className="group-hover:border-brand-border group-hover:bg-brand-soft/35 h-full transition-colors">
                         <CardHeader>
                           <CardTitle className="flex items-center gap-2 text-base">
                             <FolderIcon
-                              className="text-muted-foreground size-4 shrink-0"
+                              className="text-folder size-4 shrink-0"
                               aria-hidden="true"
                             />
                             <span className="truncate">{rootFolder.name}</span>
@@ -219,7 +228,7 @@ export default async function HomePage() {
                           </CardDescription>
                         </CardHeader>
                         <CardFooter className="text-muted-foreground text-xs">
-                          <span className="group-hover:text-foreground inline-flex items-center gap-1 transition-colors">
+                          <span className="group-hover:text-brand inline-flex items-center gap-1 transition-colors">
                             Mở thư mục
                             <ArrowRightIcon className="size-3.5" aria-hidden="true" />
                           </span>

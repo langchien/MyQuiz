@@ -17,13 +17,7 @@ import {
   BreadcrumbSeparator,
 } from '@/components/ui/breadcrumb'
 import { Button } from '@/components/ui/button'
-import {
-  Card,
-  CardDescription,
-  CardFooter,
-  CardHeader,
-  CardTitle,
-} from '@/components/ui/card'
+import { Card, CardDescription, CardFooter, CardHeader, CardTitle } from '@/components/ui/card'
 import {
   Empty,
   EmptyContent,
@@ -93,7 +87,7 @@ export default async function FlashcardFolderDetailPage({
         <div className="flex flex-wrap items-start justify-between gap-4">
           <div className="flex flex-col gap-1.5">
             <div className="flex items-center gap-2.5">
-              <FolderOpenIcon className="text-muted-foreground size-6 shrink-0" aria-hidden="true" />
+              <FolderOpenIcon className="text-folder size-6 shrink-0" aria-hidden="true" />
               <h1 className="text-2xl font-semibold tracking-tight lg:text-3xl">
                 {detail.folder.name}
               </h1>
@@ -149,18 +143,15 @@ export default async function FlashcardFolderDetailPage({
                 href={`/flashcards/folders/${child.id}`}
                 className="group focus-visible:ring-ring rounded-2xl outline-none focus-visible:ring-2"
               >
-                <Card className="group-hover:border-foreground/25 group-hover:bg-accent/30 h-full transition-colors">
+                <Card className="group-hover:border-brand-border group-hover:bg-brand-soft/35 h-full transition-colors">
                   <CardHeader>
                     <div className="flex items-start justify-between gap-2">
                       <CardTitle className="flex min-w-0 items-center gap-2 text-base">
-                        <FolderIcon
-                          className="text-muted-foreground size-4 shrink-0"
-                          aria-hidden="true"
-                        />
+                        <FolderIcon className="text-folder size-4 shrink-0" aria-hidden="true" />
                         <span className="truncate">{child.name}</span>
                       </CardTitle>
                       {child.totalDueCount > 0 ? (
-                        <Badge variant="secondary" className="text-warning shrink-0 tabular-nums">
+                        <Badge variant="warning" className="shrink-0 tabular-nums">
                           {child.totalDueCount} đến hạn
                         </Badge>
                       ) : null}
@@ -170,7 +161,7 @@ export default async function FlashcardFolderDetailPage({
                     </CardDescription>
                   </CardHeader>
                   <CardFooter className="text-muted-foreground text-xs">
-                    <span className="group-hover:text-foreground inline-flex items-center gap-1 transition-colors">
+                    <span className="group-hover:text-brand inline-flex items-center gap-1 transition-colors">
                       Mở thư mục
                       <ArrowRightIcon className="size-3.5" aria-hidden="true" />
                     </span>

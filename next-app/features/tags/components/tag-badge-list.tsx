@@ -41,10 +41,16 @@ export function TagBadgeList({
             className="focus-visible:ring-ring inline-flex rounded-2xl outline-none focus-visible:ring-2"
           >
             <Badge
-              variant={isActive ? 'default' : 'secondary'}
-              className="hover:bg-accent hover:text-accent-foreground max-w-44 cursor-pointer transition-colors"
+              variant={isActive ? 'brand' : 'outline'}
+              className={cn(
+                'max-w-44 cursor-pointer transition-colors',
+                !isActive && 'hover:border-brand-border hover:bg-brand-soft hover:text-brand',
+              )}
             >
-              <span className="truncate">#{tag.name}</span>
+              <span className={cn(!isActive && 'text-note')} aria-hidden="true">
+                #
+              </span>
+              <span className="truncate">{tag.name}</span>
             </Badge>
           </Link>
         )

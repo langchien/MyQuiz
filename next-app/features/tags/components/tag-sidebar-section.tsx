@@ -59,11 +59,7 @@ export interface TagSidebarSectionProps {
   onNavigate?: () => void
 }
 
-export function TagSidebarSection({
-  data,
-  mode = 'quiz',
-  onNavigate,
-}: TagSidebarSectionProps) {
+export function TagSidebarSection({ data, mode = 'quiz', onNavigate }: TagSidebarSectionProps) {
   const pathname = usePathname()
   const router = useRouter()
   const activeTagId = parseActiveTagId(pathname, mode)
@@ -179,7 +175,10 @@ export function TagSidebarSection({
                         >
                           <span className="flex min-w-0 items-center gap-1.5">
                             <HashIcon
-                              className="text-muted-foreground size-3.5 shrink-0"
+                              className={cn(
+                                'size-3.5 shrink-0',
+                                isActive ? 'text-brand' : 'text-note',
+                              )}
                               aria-hidden="true"
                             />
                             <span className="truncate">{tag.name}</span>

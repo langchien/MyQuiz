@@ -120,7 +120,7 @@ export function SamplePromptBar({ initialDomain = 'quiz' }: SamplePromptBarProps
       <CardHeader className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
         <div className="flex flex-col gap-1">
           <CardTitle className="flex items-center gap-2 text-base">
-            <SparklesIcon className="text-primary size-4 shrink-0" aria-hidden="true" />
+            <SparklesIcon className="text-brand size-4 shrink-0" aria-hidden="true" />
             <span>Prompt &amp; Cấu trúc JSON cho AI</span>
           </CardTitle>
           <CardDescription>{currentPreset.description}</CardDescription>

@@ -51,11 +51,13 @@ export function StatsOverviewCards({ overview, range }: StatsOverviewCardsProps)
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
         <Card>
           <CardHeader className="pb-2">
-            <CardDescription>Phiên đã hoàn thành</CardDescription>
-            <CardTitle className="flex items-center gap-2 text-2xl tabular-nums">
-              <ClipboardCheckIcon className="text-muted-foreground size-5" aria-hidden="true" />
-              <span>{overview.totalAttempts}</span>
-            </CardTitle>
+            <div className="flex items-center justify-between gap-2">
+              <CardDescription>Phiên đã hoàn thành</CardDescription>
+              <span className="bg-info/12 text-info flex size-8 shrink-0 items-center justify-center rounded-xl">
+                <ClipboardCheckIcon className="size-4" aria-hidden="true" />
+              </span>
+            </div>
+            <CardTitle className="text-2xl tabular-nums">{overview.totalAttempts}</CardTitle>
           </CardHeader>
           <CardContent className="text-muted-foreground text-xs">
             {buildSourceBreakdownLabel(overview)}
@@ -64,10 +66,14 @@ export function StatsOverviewCards({ overview, range }: StatsOverviewCardsProps)
 
         <Card>
           <CardHeader className="pb-2">
-            <CardDescription>Tổng câu đã luyện</CardDescription>
-            <CardTitle className="flex items-center gap-2 text-2xl tabular-nums">
-              <LayersIcon className="text-muted-foreground size-5" aria-hidden="true" />
-              <span>{overview.totalQuestionsAnswered}</span>
+            <div className="flex items-center justify-between gap-2">
+              <CardDescription>Tổng câu đã luyện</CardDescription>
+              <span className="bg-brand-soft text-brand flex size-8 shrink-0 items-center justify-center rounded-xl">
+                <LayersIcon className="size-4" aria-hidden="true" />
+              </span>
+            </div>
+            <CardTitle className="text-2xl tabular-nums">
+              {overview.totalQuestionsAnswered}
             </CardTitle>
           </CardHeader>
           <CardContent className="text-muted-foreground text-xs tabular-nums">
@@ -79,10 +85,14 @@ export function StatsOverviewCards({ overview, range }: StatsOverviewCardsProps)
 
         <Card>
           <CardHeader className="pb-2">
-            <CardDescription>Tự làm đúng (không gợi ý)</CardDescription>
-            <CardTitle className="flex items-center gap-2 text-2xl tabular-nums">
-              <CheckCircle2Icon className="text-success size-5" aria-hidden="true" />
-              <span>{overview.independentAccuracyPercent}%</span>
+            <div className="flex items-center justify-between gap-2">
+              <CardDescription>Tự làm đúng (không gợi ý)</CardDescription>
+              <span className="bg-success/12 text-success flex size-8 shrink-0 items-center justify-center rounded-xl">
+                <CheckCircle2Icon className="size-4" aria-hidden="true" />
+              </span>
+            </div>
+            <CardTitle className="text-2xl tabular-nums">
+              {overview.independentAccuracyPercent}%
             </CardTitle>
           </CardHeader>
           <CardContent className="text-muted-foreground text-xs tabular-nums">
@@ -95,20 +105,21 @@ export function StatsOverviewCards({ overview, range }: StatsOverviewCardsProps)
           href="/mistakes"
           className="group focus-visible:ring-ring rounded-2xl outline-none focus-visible:ring-2"
         >
-          <Card className="group-hover:border-foreground/25 group-hover:bg-accent/30 h-full transition-colors">
+          <Card className="group-hover:border-brand-border group-hover:bg-brand-soft/35 h-full transition-colors">
             <CardHeader className="pb-2">
-              <CardDescription>Kho câu sai hiện tại</CardDescription>
-              <CardTitle className="flex items-center gap-2 text-2xl tabular-nums">
-                <BookXIcon
+              <div className="flex items-center justify-between gap-2">
+                <CardDescription>Kho câu sai hiện tại</CardDescription>
+                <span
                   className={
                     overview.activeMistakeCount > 0
-                      ? 'text-destructive size-5'
-                      : 'text-muted-foreground size-5'
+                      ? 'bg-destructive/12 text-destructive flex size-8 shrink-0 items-center justify-center rounded-xl'
+                      : 'bg-muted text-muted-foreground flex size-8 shrink-0 items-center justify-center rounded-xl'
                   }
-                  aria-hidden="true"
-                />
-                <span>{overview.activeMistakeCount}</span>
-              </CardTitle>
+                >
+                  <BookXIcon className="size-4" aria-hidden="true" />
+                </span>
+              </div>
+              <CardTitle className="text-2xl tabular-nums">{overview.activeMistakeCount}</CardTitle>
             </CardHeader>
             <CardContent className="text-muted-foreground flex items-center justify-between gap-2 text-xs tabular-nums">
               <span>
@@ -117,7 +128,7 @@ export function StatsOverviewCards({ overview, range }: StatsOverviewCardsProps)
                   : `Không có câu chờ ôn · ${overview.resolvedMistakeCount} đã thuộc`}
               </span>
               <ArrowRightIcon
-                className="group-hover:text-foreground size-3.5 shrink-0 transition-colors"
+                className="group-hover:text-brand size-3.5 shrink-0 transition-colors"
                 aria-hidden="true"
               />
             </CardContent>

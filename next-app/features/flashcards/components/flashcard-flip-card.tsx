@@ -8,6 +8,7 @@ import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardFooter, CardHeader } from '@/components/ui/card'
 import { Separator } from '@/components/ui/separator'
 import { ZoomableImage } from '@/components/zoomable-image'
+import { getFlashcardStatusBadgeVariant } from '@/lib/semantic-badges'
 import type { FlashcardStudyCard } from '../schemas'
 
 export interface FlashcardFlipCardProps {
@@ -52,19 +53,19 @@ export function FlashcardFlipCard({
     <Card className="border-border bg-card shadow-xs transition-all duration-200">
       <CardHeader className="flex flex-row flex-wrap items-center justify-between gap-2 pb-3">
         <div className="flex flex-wrap items-center gap-2">
-          <Badge variant={isFlipped ? 'default' : 'secondary'}>
+          <Badge variant={isFlipped ? 'brand' : 'secondary'}>
             {isFlipped ? 'Mặt sau · Đáp án' : 'Mặt trước'}
           </Badge>
-          <Badge variant="outline" className="text-xs">
+          <Badge variant={getFlashcardStatusBadgeVariant(card.progress.status)} className="text-xs">
             {STATUS_BADGE[card.progress.status]}
           </Badge>
           {isRequeued ? (
-            <Badge variant="outline" className="border-warning/50 text-warning text-xs">
+            <Badge variant="warning" className="text-xs">
               Ôn lại trong phiên
             </Badge>
           ) : null}
           {isQuizCard ? (
-            <Badge variant="outline" className="text-xs font-normal">
+            <Badge variant="info" className="text-xs font-normal">
               Từ Trắc nghiệm
             </Badge>
           ) : null}
