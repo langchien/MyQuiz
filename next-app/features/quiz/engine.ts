@@ -1,0 +1,459 @@
+import type {
+  AnswerRecord,
+  PracticeOption,
+  PracticePhase,
+  PracticeQuestion,
+  QuestionOutcome,
+  QuizSessionConfig,
+  QuizSessionSummary,
+} from './schemas'
+
+export const OPTION_LETTERS = ['A', 'B', 'C', 'D', 'E', 'F', 'G', 'H'] as const
+
+export function getOptionLetter(index: number): string {
+  return OPTION_LETTERS[index] ?? String(index + 1)
+}
+
+export function fisherYatesShuffle<T>(items: readonly T[], rng: () => number = Math.random): T[] {
+  const result = items.slice()
+  for (let i = result.length - 1; i > 0; i -= 1) {
+    const j = Math.floor(rng() * (i + 1))
+    const temp = result[i]!
+    result[i] = result[j]!
+    result[j] = temp
+  }
+  return result
+}
+
+export function buildPracticeQuestions(
+  sourceQuestions: readonly PracticeQuestion[],
+  options: { shuffleQuestions: boolean; rng?: () => number },
+): PracticeQuestion[] {
+  const rng = options.rng ?? Math.random
+  const orderedQuestions = options.shuffleQuestions
+    ? fisherYatesShuffle(sourceQuestions, rng)
+    : sourceQuestions.slice()
+
+  return orderedQuestions.map((question) => ({
+    ...question,
+    options: fisherYatesShuffle(question.options, rng).map((option) => ({ ...option })),
+  }))
+}
+
+export function hasQuestionHint(question: Pick<PracticeQuestion, 'hint'>): boolean {
+  return Boolean(question.hint && question.hint.trim().length > 0)
+}
+
+export function getQuestionOutcome(answer: AnswerRecord | undefined): QuestionOutcome {
+  if (!answer) {
+    return 'unanswered'
+  }
+  if (!answer.isCorrect) {
+    return 'wrong'
+  }
+  return answer.usedHint ? 'correct_with_hint' : 'correct'
+}
+
+export function getHighestReachableIndex(
+  questions: readonly PracticeQuestion[],
+  answersByQuestionId: Readonly<Record<string, AnswerRecord>>,
+): number {
+  if (questions.length === 0) {
+    return 0
+  }
+
+  for (let i = 0; i < questions.length; i += 1) {
+    const question = questions[i]!
+    if (!answersByQuestionId[question.id]) {
+      return i
+    }
+  }
+
+  return questions.length - 1
+}
+
+export function computeSessionSummary(
+  questions: readonly PracticeQuestion[],
+  answersByQuestionId: Readonly<Record<string, AnswerRecord>>,
+): QuizSessionSummary {
+  const totalQuestions = questions.length
+  if (totalQuestions === 0) {
+    return {
+      totalQuestions: 0,
+      answeredCount: 0,
+      correctWithoutHintCount: 0,
+      correctWithHintCount: 0,
+      wrongCount: 0,
+      accuracyPercent: 0,
+      independentAccuracyPercent: 0,
+    }
+  }
+
+  let correctWithoutHintCount = 0
+  let correctWithHintCount = 0
+  let wrongCount = 0
+
+  for (const question of questions) {
+    const outcome = getQuestionOutcome(answersByQuestionId[question.id])
+    if (outcome === 'correct') {
+      correctWithoutHintCount += 1
+    } else if (outcome === 'correct_with_hint') {
+      correctWithHintCount += 1
+    } else if (outcome === 'wrong') {
+      wrongCount += 1
+    }
+  }
+
+  const answeredCount = correctWithoutHintCount + correctWithHintCount + wrongCount
+  const accuracyPercent = Math.round(
+    ((correctWithoutHintCount + correctWithHintCount) / totalQuestions) * 100,
+  )
+  const independentAccuracyPercent = Math.round((correctWithoutHintCount / totalQuestions) * 100)
+
+  return {
+    totalQuestions,
+    answeredCount,
+    correctWithoutHintCount,
+    correctWithHintCount,
+    wrongCount,
+    accuracyPercent,
+    independentAccuracyPercent,
+  }
+}
+
+export interface QuizSessionState {
+  phase: PracticePhase
+  config: QuizSessionConfig
+  questions: PracticeQuestion[]
+  currentIndex: number
+  answersByQuestionId: Record<string, AnswerRecord>
+  revealedHintIds: string[]
+  activeHintOpen: boolean
+  sessionSeq: number
+}
+
+export type QuizSessionAction =
+  | {
+      type: 'START_SESSION'
+      sourceQuestions: readonly PracticeQuestion[]
+      shuffleQuestions: boolean
+      rng?: () => number
+    }
+  | { type: 'TOGGLE_HINT' }
+  | { type: 'SELECT_OPTION'; optionId: string; answeredAtIso?: string }
+  | { type: 'GO_NEXT' }
+  | { type: 'GO_PREV' }
+  | { type: 'JUMP_TO_QUESTION'; index: number }
+  | { type: 'JUMP_TO_ACTIVE_QUESTION' }
+  | {
+      type: 'RESTART_SESSION'
+      sourceQuestions: readonly PracticeQuestion[]
+      shuffleQuestions?: boolean
+      rng?: () => number
+    }
+  | { type: 'RETURN_TO_SETUP'; shuffleQuestions?: boolean }
+
+export function createInitialQuizSessionState(config: QuizSessionConfig): QuizSessionState {
+  return {
+    phase: 'setup',
+    config: { shuffleQuestions: config.shuffleQuestions },
+    questions: [],
+    currentIndex: 0,
+    answersByQuestionId: {},
+    revealedHintIds: [],
+    activeHintOpen: false,
+    sessionSeq: 0,
+  }
+}
+
+function startNewSession(
+  state: QuizSessionState,
+  sourceQuestions: readonly PracticeQuestion[],
+  shuffleQuestions: boolean,
+  rng?: () => number,
+): QuizSessionState {
+  const questions = buildPracticeQuestions(sourceQuestions, { shuffleQuestions, rng })
+
+  if (questions.length === 0) {
+    return {
+      ...state,
+      phase: 'setup',
+      config: { shuffleQuestions },
+      questions: [],
+      currentIndex: 0,
+      answersByQuestionId: {},
+      revealedHintIds: [],
+      activeHintOpen: false,
+    }
+  }
+
+  return {
+    phase: 'in_progress',
+    config: { shuffleQuestions },
+    questions,
+    currentIndex: 0,
+    answersByQuestionId: {},
+    revealedHintIds: [],
+    activeHintOpen: false,
+    sessionSeq: state.sessionSeq + 1,
+  }
+}
+
+/**
+ * Pure reducer managing a single quiz practice session.
+ *
+ * Navigation actions (`GO_NEXT`, `GO_PREV`, `JUMP_TO_QUESTION`, `JUMP_TO_ACTIVE_QUESTION`)
+ * always reset `activeHintOpen` to `false`, while `revealedHintIds` keeps track of every
+ * unanswered question whose hint has already been revealed during this session.
+ */
+export function quizSessionReducer(
+  state: QuizSessionState,
+  action: QuizSessionAction,
+): QuizSessionState {
+  switch (action.type) {
+    case 'START_SESSION':
+      return startNewSession(state, action.sourceQuestions, action.shuffleQuestions, action.rng)
+
+    case 'RESTART_SESSION':
+      return startNewSession(
+        state,
+        action.sourceQuestions,
+        action.shuffleQuestions ?? state.config.shuffleQuestions,
+        action.rng,
+      )
+
+    case 'RETURN_TO_SETUP':
+      return {
+        ...state,
+        phase: 'setup',
+        config: { shuffleQuestions: action.shuffleQuestions ?? state.config.shuffleQuestions },
+        questions: [],
+        currentIndex: 0,
+        answersByQuestionId: {},
+        revealedHintIds: [],
+        activeHintOpen: false,
+      }
+
+    case 'TOGGLE_HINT': {
+      if (state.phase !== 'in_progress') {
+        return state
+      }
+      const currentQuestion = state.questions[state.currentIndex]
+      if (!currentQuestion || !hasQuestionHint(currentQuestion)) {
+        return state
+      }
+
+      const nextOpen = !state.activeHintOpen
+      const isAnswered = Boolean(state.answersByQuestionId[currentQuestion.id])
+
+      if (isAnswered) {
+        return { ...state, activeHintOpen: nextOpen }
+      }
+
+      const shouldRecordReveal = nextOpen && !state.revealedHintIds.includes(currentQuestion.id)
+
+      return {
+        ...state,
+        activeHintOpen: nextOpen,
+        revealedHintIds: shouldRecordReveal
+          ? [...state.revealedHintIds, currentQuestion.id]
+          : state.revealedHintIds,
+      }
+    }
+
+    case 'SELECT_OPTION': {
+      if (state.phase !== 'in_progress') {
+        return state
+      }
+      const currentQuestion = state.questions[state.currentIndex]
+      if (!currentQuestion || state.answersByQuestionId[currentQuestion.id]) {
+        return state
+      }
+
+      const selectedOption = currentQuestion.options.find((opt) => opt.id === action.optionId)
+      if (!selectedOption) {
+        return state
+      }
+
+      const answer: AnswerRecord = {
+        questionId: currentQuestion.id,
+        selectedOptionId: selectedOption.id,
+        isCorrect: selectedOption.isCorrect,
+        usedHint: state.revealedHintIds.includes(currentQuestion.id),
+        answeredAtIso: action.answeredAtIso ?? new Date().toISOString(),
+      }
+
+      return {
+        ...state,
+        answersByQuestionId: {
+          ...state.answersByQuestionId,
+          [currentQuestion.id]: answer,
+        },
+      }
+    }
+
+    case 'GO_NEXT': {
+      if (state.phase !== 'in_progress') {
+        return state
+      }
+      const currentQuestion = state.questions[state.currentIndex]
+      if (!currentQuestion || !state.answersByQuestionId[currentQuestion.id]) {
+        return state
+      }
+
+      if (state.currentIndex < state.questions.length - 1) {
+        return {
+          ...state,
+          currentIndex: state.currentIndex + 1,
+          activeHintOpen: false,
+        }
+      }
+
+      const allAnswered = state.questions.every((q) => Boolean(state.answersByQuestionId[q.id]))
+      if (!allAnswered) {
+        return state
+      }
+
+      return {
+        ...state,
+        phase: 'completed',
+        activeHintOpen: false,
+      }
+    }
+
+    case 'GO_PREV': {
+      if (state.phase !== 'in_progress' || state.currentIndex <= 0) {
+        return state
+      }
+
+      return {
+        ...state,
+        currentIndex: state.currentIndex - 1,
+        activeHintOpen: false,
+      }
+    }
+
+    case 'JUMP_TO_QUESTION': {
+      if (state.phase !== 'in_progress') {
+        return state
+      }
+      const highestReachable = getHighestReachableIndex(state.questions, state.answersByQuestionId)
+      if (!Number.isInteger(action.index) || action.index < 0 || action.index > highestReachable) {
+        return state
+      }
+      if (action.index === state.currentIndex) {
+        return state
+      }
+
+      return {
+        ...state,
+        currentIndex: action.index,
+        activeHintOpen: false,
+      }
+    }
+
+    case 'JUMP_TO_ACTIVE_QUESTION': {
+      if (state.phase !== 'in_progress') {
+        return state
+      }
+      const targetIndex = getHighestReachableIndex(state.questions, state.answersByQuestionId)
+
+      return {
+        ...state,
+        currentIndex: targetIndex,
+        activeHintOpen: false,
+      }
+    }
+  }
+}
+
+export interface OtherOptionExplanation {
+  option: PracticeOption
+  letter: string
+  explanation: string
+}
+
+export interface QuestionFeedbackModel {
+  isCorrect: boolean
+  selectedOption: PracticeOption
+  selectedLetter: string
+  correctOption: PracticeOption
+  correctLetter: string
+  selectedExplanationText: string | null
+  correctExplanationText: string | null
+  generalExplanationText: string | null
+  usedGeneralAsFallback: boolean
+  otherOptionsWithExplanation: OtherOptionExplanation[]
+}
+
+function trimOrEmpty(value: string | null | undefined): string {
+  return value ? value.trim() : ''
+}
+
+export function resolveQuestionFeedback(
+  question: PracticeQuestion,
+  answer: AnswerRecord,
+): QuestionFeedbackModel {
+  const selectedIndex = question.options.findIndex((opt) => opt.id === answer.selectedOptionId)
+  const correctIndex = question.options.findIndex((opt) => opt.isCorrect)
+
+  const selectedOption = question.options[selectedIndex]
+  const correctOption = question.options[correctIndex]
+
+  if (!selectedOption || !correctOption) {
+    throw new Error('Không thể tạo giải thích vì thiếu phương án đã chọn hoặc đáp án đúng.')
+  }
+
+  const trimmedSelected = trimOrEmpty(selectedOption.explanation)
+  const trimmedCorrect = trimOrEmpty(correctOption.explanation)
+  const trimmedGeneral = trimOrEmpty(question.explanation)
+
+  const isCorrect = answer.isCorrect
+  let selectedExplanationText: string | null
+  let correctExplanationText: string | null
+  let usedGeneralAsFallback: boolean
+
+  if (isCorrect) {
+    selectedExplanationText = trimmedSelected || trimmedGeneral || null
+    usedGeneralAsFallback = !trimmedSelected && Boolean(trimmedGeneral)
+    correctExplanationText = null
+  } else {
+    selectedExplanationText = trimmedSelected || null
+    correctExplanationText = trimmedCorrect || trimmedGeneral || null
+    usedGeneralAsFallback = !trimmedCorrect && Boolean(trimmedGeneral)
+  }
+
+  const generalExplanationText =
+    Boolean(trimmedGeneral) && !usedGeneralAsFallback && trimmedGeneral !== trimmedCorrect
+      ? trimmedGeneral
+      : null
+
+  const otherOptionsWithExplanation: OtherOptionExplanation[] = []
+  for (let i = 0; i < question.options.length; i += 1) {
+    const option = question.options[i]!
+    if (option.id === selectedOption.id || option.id === correctOption.id) {
+      continue
+    }
+    const explanation = trimOrEmpty(option.explanation)
+    if (explanation.length > 0) {
+      otherOptionsWithExplanation.push({
+        option,
+        letter: getOptionLetter(i),
+        explanation,
+      })
+    }
+  }
+
+  return {
+    isCorrect,
+    selectedOption,
+    selectedLetter: getOptionLetter(selectedIndex),
+    correctOption,
+    correctLetter: getOptionLetter(correctIndex),
+    selectedExplanationText,
+    correctExplanationText,
+    generalExplanationText,
+    usedGeneralAsFallback,
+    otherOptionsWithExplanation,
+  }
+}

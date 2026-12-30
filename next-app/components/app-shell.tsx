@@ -1,6 +1,7 @@
 'use client'
 
 import * as React from 'react'
+import { usePathname } from 'next/navigation'
 import { MenuIcon } from 'lucide-react'
 import { AppSidebar } from '@/components/app-sidebar'
 import { ThemeToggle } from '@/components/theme-toggle'
@@ -15,6 +16,11 @@ import {
 } from '@/components/ui/sheet'
 import type { SidebarFolderData } from '@/features/folders/schemas'
 
+function isPracticeFocusRoute(pathname: string | null): boolean {
+  if (!pathname) return false
+  return /^\/sets\/[^/]+\/practice(?:\/|$)/.test(pathname)
+}
+
 export function AppShell({
   sidebarData,
   children,
@@ -22,7 +28,12 @@ export function AppShell({
   sidebarData: SidebarFolderData
   children: React.ReactNode
 }) {
+  const pathname = usePathname()
   const [mobileOpen, setMobileOpen] = React.useState(false)
+
+  if (isPracticeFocusRoute(pathname)) {
+    return <div className="bg-background text-foreground min-h-screen">{children}</div>
+  }
 
   return (
     <div className="bg-background text-foreground flex min-h-screen">

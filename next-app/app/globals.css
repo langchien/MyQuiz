@@ -143,3 +143,14 @@
     @apply font-sans;
   }
 }
+
+.quiz-progress-hint {
+  background-color: var(--warning);
+  background-image: repeating-linear-gradient(
+    -45deg,
+    transparent,
+    transparent 4px,
+    color-mix(in oklch, var(--warning-foreground) 22%, transparent) 4px,
+    color-mix(in oklch, var(--warning-foreground) 22%, transparent) 7px
+  );
+}

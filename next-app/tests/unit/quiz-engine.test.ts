@@ -1,0 +1,598 @@
+import assert from 'node:assert/strict'
+import { describe, it } from 'node:test'
+import {
+  OPTION_LETTERS,
+  buildPracticeQuestions,
+  computeSessionSummary,
+  createInitialQuizSessionState,
+  fisherYatesShuffle,
+  getHighestReachableIndex,
+  getQuestionOutcome,
+  hasQuestionHint,
+  quizSessionReducer,
+  resolveQuestionFeedback,
+} from '../../features/quiz/engine'
+import type { AnswerRecord, PracticeOption, PracticeQuestion } from '../../features/quiz/schemas'
+
+function createSeqRng(values: number[]): () => number {
+  let idx = 0
+  return () => {
+    const val = values[idx % values.length] ?? 0
+    idx += 1
+    return val
+  }
+}
+
+function makeOption(overrides: Partial<PracticeOption> & { id: string }): PracticeOption {
+  return {
+    text: `Option ${overrides.id}`,
+    isCorrect: false,
+    explanation: null,
+    position: 0,
+    ...overrides,
+  }
+}
+
+function makeQuestion(overrides: Partial<PracticeQuestion> & { id: string }): PracticeQuestion {
+  return {
+    type: 'SINGLE_CHOICE',
+    content: `Question ${overrides.id}`,
+    hint: null,
+    explanation: null,
+    imageUrl: null,
+    explanationImageUrl: null,
+    position: 0,
+    options: [
+      makeOption({ id: `${overrides.id}-a`, text: 'A', isCorrect: true, position: 0 }),
+      makeOption({ id: `${overrides.id}-b`, text: 'B', isCorrect: false, position: 1 }),
+      makeOption({ id: `${overrides.id}-c`, text: 'C', isCorrect: false, position: 2 }),
+      makeOption({ id: `${overrides.id}-d`, text: 'D', isCorrect: false, position: 3 }),
+    ],
+    ...overrides,
+  }
+}
+
+function getCorrectOptionId(question: PracticeQuestion): string {
+  const correct = question.options.find((opt) => opt.isCorrect)
+  assert.ok(correct)
+  return correct.id
+}
+
+function getWrongOptionId(question: PracticeQuestion): string {
+  const wrong = question.options.find((opt) => !opt.isCorrect)
+  assert.ok(wrong)
+  return wrong.id
+}
+
+describe('quiz-engine helpers', () => {
+  it('exposes OPTION_LETTERS A through H', () => {
+    assert.deepEqual(OPTION_LETTERS, ['A', 'B', 'C', 'D', 'E', 'F', 'G', 'H'])
+  })
+
+  it('fisherYatesShuffle shuffles deterministically without mutating original array', () => {
+    const source = [1, 2, 3, 4, 5]
+    const shuffled = fisherYatesShuffle(source, createSeqRng([0.1, 0.7, 0.3, 0.9]))
+
+    assert.deepEqual(source, [1, 2, 3, 4, 5])
+    assert.equal(shuffled.length, source.length)
+    assert.deepEqual([...shuffled].sort(), [...source].sort())
+    assert.notDeepEqual(shuffled, source)
+    assert.deepEqual(fisherYatesShuffle([]), [])
+    assert.deepEqual(fisherYatesShuffle(['only']), ['only'])
+  })
+
+  it('buildPracticeQuestions always shuffles options and optionally shuffles question order', () => {
+    const q1 = makeQuestion({ id: 'q1', position: 0 })
+    const q2 = makeQuestion({ id: 'q2', position: 1 })
+    const q3 = makeQuestion({ id: 'q3', position: 2 })
+    const source = [q1, q2, q3]
+
+    const keepOrder = buildPracticeQuestions(source, {
+      shuffleQuestions: false,
+      rng: createSeqRng([0.0]),
+    })
+    assert.deepEqual(
+      keepOrder.map((q) => q.id),
+      ['q1', 'q2', 'q3'],
+    )
+    // With rng returning 0, Fisher-Yates rotates [0,1,2,3] -> [1,2,3,0]
+    assert.notDeepEqual(
+      keepOrder[0]!.options.map((o) => o.id),
+      q1.options.map((o) => o.id),
+    )
+    assert.deepEqual(
+      q1.options.map((o) => o.id),
+      ['q1-a', 'q1-b', 'q1-c', 'q1-d'],
+    )
+    assert.equal(keepOrder[0]!.options.find((o) => o.id === 'q1-a')?.isCorrect, true)
+
+    const shuffledOrder = buildPracticeQuestions(source, {
+      shuffleQuestions: true,
+      rng: createSeqRng([0.0]),
+    })
+    assert.notDeepEqual(
+      shuffledOrder.map((q) => q.id),
+      ['q1', 'q2', 'q3'],
+    )
+    assert.deepEqual(shuffledOrder.map((q) => q.id).sort(), ['q1', 'q2', 'q3'])
+    assert.deepEqual(
+      source.map((q) => q.id),
+      ['q1', 'q2', 'q3'],
+    )
+  })
+
+  it('hasQuestionHint detects non-empty trimmed hints', () => {
+    assert.equal(hasQuestionHint({ hint: null }), false)
+    assert.equal(hasQuestionHint({ hint: '' }), false)
+    assert.equal(hasQuestionHint({ hint: '   \n\t ' }), false)
+    assert.equal(hasQuestionHint({ hint: '  Gợi ý nhỏ  ' }), true)
+  })
+
+  it('getQuestionOutcome maps answer records accurately', () => {
+    const base: AnswerRecord = {
+      questionId: 'q1',
+      selectedOptionId: 'a',
+      isCorrect: true,
+      usedHint: false,
+      answeredAtIso: '2026-01-01T00:00:00.000Z',
+    }
+    assert.equal(getQuestionOutcome(undefined), 'unanswered')
+    assert.equal(getQuestionOutcome(base), 'correct')
+    assert.equal(getQuestionOutcome({ ...base, usedHint: true }), 'correct_with_hint')
+    assert.equal(getQuestionOutcome({ ...base, isCorrect: false, usedHint: false }), 'wrong')
+    assert.equal(getQuestionOutcome({ ...base, isCorrect: false, usedHint: true }), 'wrong')
+  })
+
+  it('getHighestReachableIndex returns first unanswered index or last index when complete', () => {
+    const questions = [
+      makeQuestion({ id: 'q1' }),
+      makeQuestion({ id: 'q2' }),
+      makeQuestion({ id: 'q3' }),
+    ]
+    assert.equal(getHighestReachableIndex([], {}), 0)
+    assert.equal(getHighestReachableIndex(questions, {}), 0)
+
+    const a1: AnswerRecord = {
+      questionId: 'q1',
+      selectedOptionId: 'q1-a',
+      isCorrect: true,
+      usedHint: false,
+      answeredAtIso: '2026-01-01T00:00:00.000Z',
+    }
+    assert.equal(getHighestReachableIndex(questions, { q1: a1 }), 1)
+
+    const a2: AnswerRecord = { ...a1, questionId: 'q2', selectedOptionId: 'q2-a' }
+    const a3: AnswerRecord = { ...a1, questionId: 'q3', selectedOptionId: 'q3-a' }
+    assert.equal(getHighestReachableIndex(questions, { q1: a1, q2: a2, q3: a3 }), 2)
+  })
+
+  it('computeSessionSummary handles empty list and enforces exact accuracy counts', () => {
+    assert.deepEqual(computeSessionSummary([], {}), {
+      totalQuestions: 0,
+      answeredCount: 0,
+      correctWithoutHintCount: 0,
+      correctWithHintCount: 0,
+      wrongCount: 0,
+      accuracyPercent: 0,
+      independentAccuracyPercent: 0,
+    })
+
+    const questions = [
+      makeQuestion({ id: 'q1' }),
+      makeQuestion({ id: 'q2' }),
+      makeQuestion({ id: 'q3' }),
+    ]
+    const answers: Record<string, AnswerRecord> = {
+      q1: {
+        questionId: 'q1',
+        selectedOptionId: 'q1-a',
+        isCorrect: true,
+        usedHint: false,
+        answeredAtIso: '2026-01-01T00:00:00.000Z',
+      },
+      q2: {
+        questionId: 'q2',
+        selectedOptionId: 'q2-a',
+        isCorrect: true,
+        usedHint: true,
+        answeredAtIso: '2026-01-01T00:00:00.000Z',
+      },
+      q3: {
+        questionId: 'q3',
+        selectedOptionId: 'q3-b',
+        isCorrect: false,
+        usedHint: false,
+        answeredAtIso: '2026-01-01T00:00:00.000Z',
+      },
+      // Extra orphan key should not break invariant
+      orphan: {
+        questionId: 'orphan',
+        selectedOptionId: 'x',
+        isCorrect: true,
+        usedHint: false,
+        answeredAtIso: '2026-01-01T00:00:00.000Z',
+      },
+    }
+
+    const summary = computeSessionSummary(questions, answers)
+    assert.deepEqual(summary, {
+      totalQuestions: 3,
+      answeredCount: 3,
+      correctWithoutHintCount: 1,
+      correctWithHintCount: 1,
+      wrongCount: 1,
+      accuracyPercent: 67,
+      independentAccuracyPercent: 33,
+    })
+    assert.equal(
+      summary.correctWithoutHintCount + summary.correctWithHintCount + summary.wrongCount,
+      summary.answeredCount,
+    )
+  })
+})
+
+describe('quizSessionReducer', () => {
+  const sourceQuestions = [
+    makeQuestion({ id: 'q1', hint: 'Gợi ý câu 1', position: 0 }),
+    makeQuestion({ id: 'q2', hint: '   ', position: 1 }),
+    makeQuestion({ id: 'q3', hint: 'Gợi ý câu 3', position: 2 }),
+  ]
+
+  it('starts safely with empty questions without crashing', () => {
+    const initial = createInitialQuizSessionState({ shuffleQuestions: false })
+    const next = quizSessionReducer(initial, {
+      type: 'START_SESSION',
+      sourceQuestions: [],
+      shuffleQuestions: true,
+    })
+
+    assert.equal(next.phase, 'setup')
+    assert.equal(next.questions.length, 0)
+    assert.equal(next.config.shuffleQuestions, true)
+    assert.equal(next.sessionSeq, 0)
+  })
+
+  it('enforces answer lock, hint tracking invariants, and ignores invalid options', () => {
+    const initial = createInitialQuizSessionState({ shuffleQuestions: false })
+    let state = quizSessionReducer(initial, {
+      type: 'START_SESSION',
+      sourceQuestions,
+      shuffleQuestions: false,
+      rng: () => 0.5,
+    })
+    assert.equal(state.phase, 'in_progress')
+    assert.equal(state.sessionSeq, 1)
+
+    // Invalid optionId is ignored
+    const afterInvalidOpt = quizSessionReducer(state, {
+      type: 'SELECT_OPTION',
+      optionId: 'non-existent',
+    })
+    assert.equal(afterInvalidOpt, state)
+
+    // Cannot go next before answering
+    assert.equal(quizSessionReducer(state, { type: 'GO_NEXT' }), state)
+
+    // Open hint then close hint BEFORE answering: usedHint must stay true
+    state = quizSessionReducer(state, { type: 'TOGGLE_HINT' })
+    assert.equal(state.activeHintOpen, true)
+    assert.deepEqual(state.revealedHintIds, ['q1'])
+
+    state = quizSessionReducer(state, { type: 'TOGGLE_HINT' })
+    assert.equal(state.activeHintOpen, false)
+    assert.deepEqual(state.revealedHintIds, ['q1'])
+
+    const q1 = state.questions[0]!
+    const q1CorrectId = getCorrectOptionId(q1)
+    const q1WrongId = getWrongOptionId(q1)
+
+    state = quizSessionReducer(state, {
+      type: 'SELECT_OPTION',
+      optionId: q1CorrectId,
+      answeredAtIso: '2026-01-01T00:00:00.000Z',
+    })
+    assert.equal(state.answersByQuestionId['q1']?.isCorrect, true)
+    assert.equal(state.answersByQuestionId['q1']?.usedHint, true)
+
+    // Selecting again is locked (no-op)
+    const lockedState = quizSessionReducer(state, {
+      type: 'SELECT_OPTION',
+      optionId: q1WrongId,
+    })
+    assert.equal(lockedState, state)
+    assert.equal(lockedState.answersByQuestionId['q1']?.selectedOptionId, q1CorrectId)
+
+    // Move to q2 (which has whitespace-only hint -> TOGGLE_HINT is no-op)
+    state = quizSessionReducer(state, { type: 'GO_NEXT' })
+    assert.equal(state.currentIndex, 1)
+    assert.equal(state.activeHintOpen, false)
+    assert.equal(quizSessionReducer(state, { type: 'TOGGLE_HINT' }), state)
+
+    // Answer q2 without hint, then toggle hint (still no-op)
+    const q2 = state.questions[1]!
+    state = quizSessionReducer(state, {
+      type: 'SELECT_OPTION',
+      optionId: getCorrectOptionId(q2),
+      answeredAtIso: '2026-01-01T00:00:01.000Z',
+    })
+    assert.equal(state.answersByQuestionId['q2']?.usedHint, false)
+
+    // Move to q3, answer WITHOUT opening hint first
+    state = quizSessionReducer(state, { type: 'GO_NEXT' })
+    assert.equal(state.currentIndex, 2)
+    const q3 = state.questions[2]!
+    state = quizSessionReducer(state, {
+      type: 'SELECT_OPTION',
+      optionId: getCorrectOptionId(q3),
+      answeredAtIso: '2026-01-01T00:00:02.000Z',
+    })
+    assert.equal(state.answersByQuestionId['q3']?.usedHint, false)
+
+    // Opening/closing hint AFTER answering must NOT mutate revealedHintIds or usedHint
+    const snapshotAnswers = state.answersByQuestionId
+    state = quizSessionReducer(state, { type: 'TOGGLE_HINT' })
+    assert.equal(state.activeHintOpen, true)
+    assert.equal(state.revealedHintIds.includes('q3'), false)
+    assert.equal(state.answersByQuestionId, snapshotAnswers)
+    assert.equal(state.answersByQuestionId['q3']?.usedHint, false)
+
+    state = quizSessionReducer(state, { type: 'TOGGLE_HINT' })
+    assert.equal(state.activeHintOpen, false)
+    assert.equal(state.answersByQuestionId['q3']?.usedHint, false)
+
+    // Complete session from last question
+    state = quizSessionReducer(state, { type: 'GO_NEXT' })
+    assert.equal(state.phase, 'completed')
+    assert.equal(state.activeHintOpen, false)
+  })
+
+  it('blocks skipping ahead while allowing review of answered questions and jump to active', () => {
+    const initial = createInitialQuizSessionState({ shuffleQuestions: false })
+    let state = quizSessionReducer(initial, {
+      type: 'START_SESSION',
+      sourceQuestions,
+      shuffleQuestions: false,
+      rng: () => 0.5,
+    })
+
+    // Cannot go prev at index 0
+    assert.equal(quizSessionReducer(state, { type: 'GO_PREV' }), state)
+    // Cannot jump to index 1, 2, negative, or float
+    assert.equal(quizSessionReducer(state, { type: 'JUMP_TO_QUESTION', index: 1 }), state)
+    assert.equal(quizSessionReducer(state, { type: 'JUMP_TO_QUESTION', index: 2 }), state)
+    assert.equal(quizSessionReducer(state, { type: 'JUMP_TO_QUESTION', index: -1 }), state)
+    assert.equal(quizSessionReducer(state, { type: 'JUMP_TO_QUESTION', index: 0.5 }), state)
+
+    // Answer q1 and go to q2 (highest reachable is 1)
+    state = quizSessionReducer(state, {
+      type: 'SELECT_OPTION',
+      optionId: getCorrectOptionId(state.questions[0]!),
+    })
+    state = quizSessionReducer(state, { type: 'GO_NEXT' })
+    assert.equal(state.currentIndex, 1)
+
+    // Cannot jump to q3 yet
+    assert.equal(quizSessionReducer(state, { type: 'JUMP_TO_QUESTION', index: 2 }), state)
+
+    // Review q1 via GO_PREV and jump back via JUMP_TO_ACTIVE_QUESTION
+    state = quizSessionReducer(state, { type: 'GO_PREV' })
+    assert.equal(state.currentIndex, 0)
+    // Hint opens when reviewing q1 -> closes when jumping back
+    state = quizSessionReducer(state, { type: 'TOGGLE_HINT' })
+    assert.equal(state.activeHintOpen, true)
+
+    state = quizSessionReducer(state, { type: 'JUMP_TO_ACTIVE_QUESTION' })
+    assert.equal(state.currentIndex, 1)
+    assert.equal(state.activeHintOpen, false)
+
+    // Jump directly to answered q1
+    state = quizSessionReducer(state, { type: 'JUMP_TO_QUESTION', index: 0 })
+    assert.equal(state.currentIndex, 0)
+  })
+
+  it('supports RESTART_SESSION and RETURN_TO_SETUP', () => {
+    const initial = createInitialQuizSessionState({ shuffleQuestions: true })
+    let state = quizSessionReducer(initial, {
+      type: 'START_SESSION',
+      sourceQuestions,
+      shuffleQuestions: true,
+      rng: () => 0.1,
+    })
+    state = quizSessionReducer(state, { type: 'TOGGLE_HINT' })
+    state = quizSessionReducer(state, {
+      type: 'SELECT_OPTION',
+      optionId: getCorrectOptionId(state.questions[0]!),
+    })
+
+    const restarted = quizSessionReducer(state, {
+      type: 'RESTART_SESSION',
+      sourceQuestions,
+      rng: () => 0.9,
+    })
+    assert.equal(restarted.phase, 'in_progress')
+    assert.equal(restarted.sessionSeq, 2)
+    assert.equal(restarted.config.shuffleQuestions, true)
+    assert.equal(restarted.currentIndex, 0)
+    assert.deepEqual(restarted.answersByQuestionId, {})
+    assert.deepEqual(restarted.revealedHintIds, [])
+    assert.equal(restarted.activeHintOpen, false)
+
+    const returned = quizSessionReducer(restarted, { type: 'RETURN_TO_SETUP' })
+    assert.equal(returned.phase, 'setup')
+    assert.equal(returned.config.shuffleQuestions, true)
+    assert.deepEqual(returned.questions, [])
+    assert.deepEqual(returned.answersByQuestionId, {})
+
+    const returnedWithOverride = quizSessionReducer(restarted, {
+      type: 'RETURN_TO_SETUP',
+      shuffleQuestions: false,
+    })
+    assert.equal(returnedWithOverride.config.shuffleQuestions, false)
+  })
+})
+
+describe('resolveQuestionFeedback', () => {
+  it('correct + option explanation + different general explanation (no fallback, keeps both)', () => {
+    const question = makeQuestion({
+      id: 'q1',
+      explanation: 'Giải thích tổng quát.',
+      options: [
+        makeOption({ id: 'a', text: 'A', isCorrect: true, explanation: 'Vì A đúng.' }),
+        makeOption({ id: 'b', text: 'B', isCorrect: false, explanation: 'Vì B sai.' }),
+        makeOption({ id: 'c', text: 'C', isCorrect: false, explanation: '   ' }),
+        makeOption({ id: 'd', text: 'D', isCorrect: false, explanation: 'Vì D sai.' }),
+      ],
+    })
+    const answer: AnswerRecord = {
+      questionId: 'q1',
+      selectedOptionId: 'a',
+      isCorrect: true,
+      usedHint: false,
+      answeredAtIso: '2026-01-01T00:00:00.000Z',
+    }
+
+    const feedback = resolveQuestionFeedback(question, answer)
+    assert.equal(feedback.isCorrect, true)
+    assert.equal(feedback.selectedLetter, 'A')
+    assert.equal(feedback.correctLetter, 'A')
+    assert.equal(feedback.selectedExplanationText, 'Vì A đúng.')
+    assert.equal(feedback.correctExplanationText, null)
+    assert.equal(feedback.usedGeneralAsFallback, false)
+    assert.equal(feedback.generalExplanationText, 'Giải thích tổng quát.')
+    assert.deepEqual(
+      feedback.otherOptionsWithExplanation.map((item) => [item.letter, item.explanation]),
+      [
+        ['B', 'Vì B sai.'],
+        ['D', 'Vì D sai.'],
+      ],
+    )
+  })
+
+  it('correct + missing option explanation uses general explanation as fallback without duplicating', () => {
+    const question = makeQuestion({
+      id: 'q1',
+      explanation: '  Giải thích chung.  ',
+      options: [
+        makeOption({ id: 'a', text: 'A', isCorrect: true, explanation: '   ' }),
+        makeOption({ id: 'b', text: 'B', isCorrect: false, explanation: null }),
+      ],
+    })
+    const answer: AnswerRecord = {
+      questionId: 'q1',
+      selectedOptionId: 'a',
+      isCorrect: true,
+      usedHint: false,
+      answeredAtIso: '2026-01-01T00:00:00.000Z',
+    }
+
+    const feedback = resolveQuestionFeedback(question, answer)
+    assert.equal(feedback.selectedExplanationText, 'Giải thích chung.')
+    assert.equal(feedback.correctExplanationText, null)
+    assert.equal(feedback.usedGeneralAsFallback, true)
+    assert.equal(feedback.generalExplanationText, null)
+  })
+
+  it('correct + identical option and general explanation suppresses duplicate generalExplanationText', () => {
+    const question = makeQuestion({
+      id: 'q1',
+      explanation: 'Giống hệt nhau.',
+      options: [
+        makeOption({ id: 'a', text: 'A', isCorrect: true, explanation: 'Giống hệt nhau.' }),
+        makeOption({ id: 'b', text: 'B', isCorrect: false, explanation: null }),
+      ],
+    })
+    const answer: AnswerRecord = {
+      questionId: 'q1',
+      selectedOptionId: 'a',
+      isCorrect: true,
+      usedHint: false,
+      answeredAtIso: '2026-01-01T00:00:00.000Z',
+    }
+
+    const feedback = resolveQuestionFeedback(question, answer)
+    assert.equal(feedback.selectedExplanationText, 'Giống hệt nhau.')
+    assert.equal(feedback.usedGeneralAsFallback, false)
+    assert.equal(feedback.generalExplanationText, null)
+  })
+
+  it('wrong + missing correct option explanation falls back to general explanation without duplicating', () => {
+    const question = makeQuestion({
+      id: 'q1',
+      explanation: 'Đáp án đúng vì nguyên lý X.',
+      options: [
+        makeOption({ id: 'b', text: 'B', isCorrect: false, explanation: 'Bạn nhầm ở bước 1.' }),
+        makeOption({ id: 'a', text: 'A', isCorrect: true, explanation: null }),
+        makeOption({ id: 'c', text: 'C', isCorrect: false, explanation: 'Sai vì Y.' }),
+      ],
+    })
+    const answer: AnswerRecord = {
+      questionId: 'q1',
+      selectedOptionId: 'b',
+      isCorrect: false,
+      usedHint: false,
+      answeredAtIso: '2026-01-01T00:00:00.000Z',
+    }
+
+    const feedback = resolveQuestionFeedback(question, answer)
+    assert.equal(feedback.isCorrect, false)
+    assert.equal(feedback.selectedLetter, 'A')
+    assert.equal(feedback.correctLetter, 'B')
+    assert.equal(feedback.selectedExplanationText, 'Bạn nhầm ở bước 1.')
+    assert.equal(feedback.correctExplanationText, 'Đáp án đúng vì nguyên lý X.')
+    assert.equal(feedback.usedGeneralAsFallback, true)
+    assert.equal(feedback.generalExplanationText, null)
+    assert.deepEqual(
+      feedback.otherOptionsWithExplanation.map((item) => [item.letter, item.explanation]),
+      [['C', 'Sai vì Y.']],
+    )
+  })
+
+  it('wrong + both option explanations and distinct general explanation returns all three', () => {
+    const question = makeQuestion({
+      id: 'q1',
+      explanation: 'Tổng kết kiến thức.',
+      options: [
+        makeOption({ id: 'a', text: 'A', isCorrect: true, explanation: 'Vì A chính xác.' }),
+        makeOption({ id: 'b', text: 'B', isCorrect: false, explanation: 'Vì B chưa đúng.' }),
+      ],
+    })
+    const answer: AnswerRecord = {
+      questionId: 'q1',
+      selectedOptionId: 'b',
+      isCorrect: false,
+      usedHint: false,
+      answeredAtIso: '2026-01-01T00:00:00.000Z',
+    }
+
+    const feedback = resolveQuestionFeedback(question, answer)
+    assert.equal(feedback.selectedExplanationText, 'Vì B chưa đúng.')
+    assert.equal(feedback.correctExplanationText, 'Vì A chính xác.')
+    assert.equal(feedback.usedGeneralAsFallback, false)
+    assert.equal(feedback.generalExplanationText, 'Tổng kết kiến thức.')
+    assert.deepEqual(feedback.otherOptionsWithExplanation, [])
+  })
+
+  it('wrong + no explanations anywhere returns nulls cleanly', () => {
+    const question = makeQuestion({
+      id: 'q1',
+      explanation: null,
+      options: [
+        makeOption({ id: 'a', text: 'A', isCorrect: true, explanation: null }),
+        makeOption({ id: 'b', text: 'B', isCorrect: false, explanation: '' }),
+      ],
+    })
+    const answer: AnswerRecord = {
+      questionId: 'q1',
+      selectedOptionId: 'b',
+      isCorrect: false,
+      usedHint: false,
+      answeredAtIso: '2026-01-01T00:00:00.000Z',
+    }
+
+    const feedback = resolveQuestionFeedback(question, answer)
+    assert.equal(feedback.selectedExplanationText, null)
+    assert.equal(feedback.correctExplanationText, null)
+    assert.equal(feedback.generalExplanationText, null)
+    assert.equal(feedback.usedGeneralAsFallback, false)
+  })
+})

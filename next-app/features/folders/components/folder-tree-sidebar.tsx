@@ -106,6 +106,10 @@ export function FolderTreeSidebar({ data, onNavigate }: FolderTreeSidebarProps) 
           subtreeQuizSetIds: collectSubtreeQuizSetIds(folder),
         })
       },
+      onPracticeQuizSet: (quizSet: SidebarQuizSetItem) => {
+        onNavigate?.()
+        router.push(`/sets/${quizSet.id}/practice`)
+      },
       onMoveQuizSet: (quizSet: SidebarQuizSetItem) => {
         setDialogState({
           kind: 'move',

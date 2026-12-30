@@ -9,6 +9,7 @@ import {
   FolderPlusIcon,
   MoreHorizontalIcon,
   PencilIcon,
+  PlayIcon,
   Trash2Icon,
 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
@@ -315,6 +316,13 @@ export function QuizSetRowActions({ quizSet, tree }: QuizSetRowActionsProps) {
         </DropdownMenuTrigger>
         <DropdownMenuContent align="end" className="min-w-48">
           <DropdownMenuGroup>
+            <DropdownMenuItem
+              disabled={quizSet.questionCount === 0}
+              onClick={() => router.push(`/sets/${quizSet.id}/practice`)}
+            >
+              <PlayIcon aria-hidden="true" />
+              Bắt đầu làm bài
+            </DropdownMenuItem>
             <DropdownMenuItem onClick={() => setDialog('move')}>
               <FolderInputIcon aria-hidden="true" />
               Di chuyển sang thư mục khác...

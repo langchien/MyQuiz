@@ -1,0 +1,243 @@
+'use client'
+
+import {
+  ArrowLeftIcon,
+  ArrowRightIcon,
+  BookOpenIcon,
+  ChevronDownIcon,
+  LightbulbIcon,
+} from 'lucide-react'
+import { useState } from 'react'
+import { MarkdownContent } from '@/components/markdown-content'
+import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert'
+import { Badge } from '@/components/ui/badge'
+import { Button } from '@/components/ui/button'
+import { Card, CardContent, CardFooter, CardHeader } from '@/components/ui/card'
+import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/components/ui/collapsible'
+import { cn } from '@/lib/utils'
+import {
+  getOptionLetter,
+  getQuestionOutcome,
+  hasQuestionHint,
+  type OtherOptionExplanation,
+  type QuestionFeedbackModel,
+} from '../engine'
+import type { AnswerRecord, PracticeQuestion } from '../schemas'
+import { QuestionImageSlot } from './question-image-slot'
+import { QuizOptionItem } from './quiz-option-item'
+
+export interface QuizQuestionCardProps {
+  question: PracticeQuestion
+  questionNumber: number
+  answer: AnswerRecord | undefined
+  feedback: QuestionFeedbackModel | null
+  isHintOpen: boolean
+  isHintRecorded: boolean
+  isLastQuestion: boolean
+  canGoPrev: boolean
+  onToggleHint: () => void
+  onSelectOption: (optionId: string) => void
+  onPrev: () => void
+  onNext: () => void
+}
+
+function formatOptionShortcutHint(optionCount: number): string {
+  if (optionCount <= 0) {
+    return ''
+  }
+  const maxNumber = Math.min(optionCount, 8)
+  const maxLetter = getOptionLetter(Math.min(optionCount, 7) - 1)
+  return maxNumber === 1
+    ? 'Nhấn 1 / A để chọn đáp án'
+    : `Nhấn 1–${maxNumber} / A–${maxLetter} để chọn đáp án`
+}
+
+function OtherOptionsCollapsible({ items }: { items: readonly OtherOptionExplanation[] }) {
+  const [open, setOpen] = useState(false)
+
+  return (
+    <Collapsible
+      open={open}
+      onOpenChange={setOpen}
+      className="border-border bg-muted/15 rounded-2xl border p-2"
+    >
+      <CollapsibleTrigger
+        render={
+          <Button
+            type="button"
+            variant="ghost"
+            size="sm"
+            className="w-full justify-between px-2.5"
+          />
+        }
+      >
+        <span>Xem giải thích các phương án còn lại ({items.length})</span>
+        <ChevronDownIcon className={cn('transition-transform', open && 'rotate-180')} />
+      </CollapsibleTrigger>
+      <CollapsibleContent className="flex flex-col gap-2 px-2.5 pt-2 pb-1">
+        {items.map((item) => (
+          <div
+            key={item.option.id}
+            className="border-border bg-background/80 flex flex-col gap-1.5 rounded-xl border p-3"
+          >
+            <div className="flex items-start gap-2">
+              <span className="border-border bg-muted text-muted-foreground flex size-6 shrink-0 items-center justify-center rounded-md border font-mono text-xs font-semibold">
+                {item.letter}
+              </span>
+              <div className="text-muted-foreground min-w-0 flex-1 text-xs font-medium">
+                <MarkdownContent content={item.option.text} compact />
+              </div>
+            </div>
+            <div className="border-border border-t pt-1.5 pl-8">
+              <MarkdownContent content={item.explanation} compact />
+            </div>
+          </div>
+        ))}
+      </CollapsibleContent>
+    </Collapsible>
+  )
+}
+
+export function QuizQuestionCard({
+  question,
+  questionNumber,
+  answer,
+  feedback,
+  isHintOpen,
+  isHintRecorded,
+  isLastQuestion,
+  canGoPrev,
+  onToggleHint,
+  onSelectOption,
+  onPrev,
+  onNext,
+}: QuizQuestionCardProps) {
+  const hasHint = hasQuestionHint(question)
+  const outcome = getQuestionOutcome(answer)
+
+  return (
+    <Card className="mx-auto w-full max-w-3xl">
+      <CardHeader className="flex flex-row flex-wrap items-center justify-between gap-2 pb-0">
+        <div className="flex flex-wrap items-center gap-2">
+          <span className="text-muted-foreground text-sm font-semibold tabular-nums">
+            Câu {questionNumber}
+          </span>
+          {outcome === 'correct' ? (
+            <Badge className="bg-success/15 text-success border-success/30 border">
+              Đúng hoàn toàn
+            </Badge>
+          ) : null}
+          {outcome === 'correct_with_hint' ? (
+            <Badge className="bg-warning/15 text-warning border-warning/30 border">
+              Đúng có dùng gợi ý
+            </Badge>
+          ) : null}
+          {outcome === 'wrong' ? <Badge variant="destructive">Chưa chính xác</Badge> : null}
+        </div>
+
+        {hasHint ? (
+          <div className="flex flex-wrap items-center gap-2">
+            {(answer ? answer.usedHint : isHintRecorded) ? (
+              <Badge variant="outline" className="border-warning/40 text-warning">
+                Đã dùng gợi ý
+              </Badge>
+            ) : null}
+            <Button
+              type="button"
+              variant={isHintOpen ? 'secondary' : 'outline'}
+              size="sm"
+              aria-expanded={isHintOpen}
+              onClick={onToggleHint}
+            >
+              <LightbulbIcon data-icon="inline-start" className="text-warning" />
+              <span>Gợi ý</span>
+              <kbd className="border-border bg-muted text-muted-foreground ml-0.5 hidden rounded border px-1 font-mono text-[10px] sm:inline">
+                H
+              </kbd>
+            </Button>
+          </div>
+        ) : null}
+      </CardHeader>
+
+      <CardContent className="flex flex-col gap-5">
+        <div className="flex flex-col gap-3">
+          <MarkdownContent content={question.content} />
+          <QuestionImageSlot src={question.imageUrl} alt="Hình ảnh minh họa câu hỏi" />
+        </div>
+
+        {isHintOpen && hasHint && question.hint ? (
+          <Alert className="border-warning/40 bg-warning/10">
+            <LightbulbIcon className="text-warning" />
+            <AlertTitle>Gợi ý</AlertTitle>
+            <AlertDescription className="text-foreground flex flex-col gap-2">
+              <MarkdownContent content={question.hint} compact />
+              {!answer ? (
+                <p className="text-muted-foreground text-xs">
+                  Câu này đã được đánh dấu là có dùng gợi ý.
+                </p>
+              ) : null}
+            </AlertDescription>
+          </Alert>
+        ) : null}
+
+        <div className="flex flex-col gap-2.5">
+          {question.options.map((option, index) => (
+            <QuizOptionItem
+              key={option.id}
+              option={option}
+              letter={getOptionLetter(index)}
+              answer={answer}
+              feedback={feedback}
+              onSelect={onSelectOption}
+            />
+          ))}
+        </div>
+
+        {answer && feedback ? (
+          <div className="flex flex-col gap-3">
+            {feedback.generalExplanationText || question.explanationImageUrl ? (
+              <Alert className="border-primary/20 bg-muted/30">
+                <BookOpenIcon className="text-primary" />
+                <AlertTitle>Kiến thức cốt lõi</AlertTitle>
+                <AlertDescription className="text-foreground flex flex-col gap-3 pt-1">
+                  {feedback.generalExplanationText ? (
+                    <MarkdownContent content={feedback.generalExplanationText} compact />
+                  ) : null}
+                  <QuestionImageSlot
+                    src={question.explanationImageUrl}
+                    alt="Hình ảnh minh họa giải thích"
+                  />
+                </AlertDescription>
+              </Alert>
+            ) : null}
+
+            {feedback.otherOptionsWithExplanation.length > 0 ? (
+              <OtherOptionsCollapsible
+                key={question.id}
+                items={feedback.otherOptionsWithExplanation}
+              />
+            ) : null}
+          </div>
+        ) : null}
+      </CardContent>
+
+      <CardFooter className="border-border flex items-center justify-between gap-3 border-t">
+        <Button type="button" variant="outline" disabled={!canGoPrev} onClick={onPrev}>
+          <ArrowLeftIcon data-icon="inline-start" />
+          Câu trước
+        </Button>
+
+        <span className="text-muted-foreground hidden text-xs sm:inline">
+          {answer
+            ? 'Nhấn Enter hoặc → để tiếp tục'
+            : formatOptionShortcutHint(question.options.length)}
+        </span>
+
+        <Button type="button" disabled={!answer} onClick={onNext}>
+          {isLastQuestion ? 'Hoàn thành' : 'Câu tiếp theo'}
+          <ArrowRightIcon data-icon="inline-end" />
+        </Button>
+      </CardFooter>
+    </Card>
+  )
+}

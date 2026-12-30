@@ -11,6 +11,7 @@ import {
   FolderPlusIcon,
   MoreHorizontalIcon,
   PencilIcon,
+  PlayIcon,
   Trash2Icon,
 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
@@ -32,6 +33,7 @@ export interface FolderTreeNodeCallbacks {
   onRenameFolder: (folder: FolderTreeNode) => void
   onMoveFolder: (folder: FolderTreeNode) => void
   onDeleteFolder: (folder: FolderTreeNode) => void
+  onPracticeQuizSet: (quizSet: SidebarQuizSetItem) => void
   onMoveQuizSet: (quizSet: SidebarQuizSetItem) => void
   onDeleteQuizSet: (quizSet: SidebarQuizSetItem) => void
   onNavigate?: () => void
@@ -210,6 +212,10 @@ export function FolderTreeNodeItem({
                     </DropdownMenuTrigger>
                     <DropdownMenuContent align="end" sideOffset={4} className="min-w-44">
                       <DropdownMenuGroup>
+                        <DropdownMenuItem onClick={() => callbacks.onPracticeQuizSet(quizSet)}>
+                          <PlayIcon aria-hidden="true" />
+                          Bắt đầu làm bài
+                        </DropdownMenuItem>
                         <DropdownMenuItem onClick={() => callbacks.onMoveQuizSet(quizSet)}>
                           <FolderInputIcon aria-hidden="true" />
                           Di chuyển sang thư mục khác...

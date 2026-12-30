@@ -1,10 +1,10 @@
 'use client'
 
 import * as React from 'react'
+import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import { FolderInputIcon, PlayIcon, Trash2Icon } from 'lucide-react'
 import { Button } from '@/components/ui/button'
-import { toast } from '@/components/ui/toast'
 import type { FolderTreeNode } from '../schemas'
 import { expandFolderInStorage } from '../use-expanded-folders'
 import { DeleteQuizSetDialog } from './delete-quiz-set-dialog'
@@ -24,21 +24,20 @@ export function QuizSetDetailActions({ quizSet, tree }: QuizSetDetailActionsProp
   const router = useRouter()
   const [dialog, setDialog] = React.useState<'move' | 'delete' | null>(null)
 
-  const handleStartPractice = () => {
-    toast.add({
-      type: 'info',
-      title: 'Màn hình làm bài sẽ kích hoạt ở Milestone M4',
-      description: `Bộ đề "${quizSet.title}" (${quizSet.questionCount} câu) đã sẵn sàng cho trải nghiệm làm bài chuẩn Gemini.`,
-    })
-  }
-
   return (
     <>
       <div className="flex flex-wrap items-center gap-2">
-        <Button type="button" onClick={handleStartPractice} disabled={quizSet.questionCount === 0}>
-          <PlayIcon data-icon="inline-start" aria-hidden="true" />
-          Bắt đầu làm bài
-        </Button>
+        {quizSet.questionCount > 0 ? (
+          <Button render={<Link href={`/sets/${quizSet.id}/practice`} />} nativeButton={false}>
+            <PlayIcon data-icon="inline-start" aria-hidden="true" />
+            Bắt đầu làm bài
+          </Button>
+        ) : (
+          <Button type="button" disabled>
+            <PlayIcon data-icon="inline-start" aria-hidden="true" />
+            Bắt đầu làm bài
+          </Button>
+        )}
 
         <Button type="button" variant="outline" onClick={() => setDialog('move')}>
           <FolderInputIcon data-icon="inline-start" aria-hidden="true" />

@@ -1,0 +1,69 @@
+import { z } from 'zod'
+
+const UUID_REGEX = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
+
+export function isValidQuizUuid(value: string): boolean {
+  return UUID_REGEX.test(value)
+}
+
+export const quizSessionConfigSchema = z.object({
+  shuffleQuestions: z.boolean(),
+})
+
+export type QuizSessionConfig = z.infer<typeof quizSessionConfigSchema>
+
+export type PracticeSourceType = 'QUIZ_SET' | 'CUSTOM_PRACTICE' | 'MISTAKE_REVIEW'
+
+export interface PracticeOption {
+  id: string
+  text: string
+  isCorrect: boolean
+  explanation: string | null
+  position: number
+}
+
+export interface PracticeQuestion {
+  id: string
+  type: 'SINGLE_CHOICE'
+  content: string
+  hint: string | null
+  explanation: string | null
+  imageUrl: string | null
+  explanationImageUrl: string | null
+  position: number
+  options: PracticeOption[]
+}
+
+export interface PracticeQuizData {
+  sourceType: PracticeSourceType
+  quizSetId: string | null
+  title: string
+  description: string | null
+  folderId: string | null
+  folderName: string | null
+  backHref: string
+  questions: PracticeQuestion[]
+  skippedInvalidQuestionCount: number
+}
+
+export type QuestionOutcome = 'unanswered' | 'correct' | 'correct_with_hint' | 'wrong'
+
+export interface AnswerRecord {
+  questionId: string
+  selectedOptionId: string
+  isCorrect: boolean
+  usedHint: boolean
+  answeredAtIso: string
+}
+
+export type PracticePhase = 'setup' | 'in_progress' | 'completed'
+
+export interface QuizSessionSummary {
+  totalQuestions: number
+  answeredCount: number
+  correctWithoutHintCount: number
+  correctWithHintCount: number
+  wrongCount: number
+  accuracyPercent: number
+  independentAccuracyPercent: number
+}
