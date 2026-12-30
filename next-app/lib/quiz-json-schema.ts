@@ -104,10 +104,14 @@ export const normalizedQuestionSchema = z
     }
   })
 
-export const normalizedQuizImportSchema = z.object({
+export const normalizedQuizImportAllowEmptySchema = z.object({
   title: z.string().min(1),
   description: z.string().nullable(),
   tags: z.array(z.string().min(1).max(TAG_NAME_MAX_LENGTH)).max(MAX_TAGS_PER_QUIZ_SET).default([]),
+  questions: z.array(normalizedQuestionSchema),
+})
+
+export const normalizedQuizImportSchema = normalizedQuizImportAllowEmptySchema.extend({
   questions: z.array(normalizedQuestionSchema).min(1),
 })
 
@@ -685,33 +689,17 @@ function validateOptionalImageField(
   return trimmed
 }
 
-export function validateQuizImportJson(rawInput: string): QuizImportValidationResult {
+export interface ValidateParsedQuizOptions {
+  allowEmptyQuestions?: boolean
+}
+
+export function validateParsedQuizObject(
+  parsedUnknown: unknown,
+  options: ValidateParsedQuizOptions = {},
+): QuizImportValidationResult {
+  const { allowEmptyQuestions = false } = options
   const errors: QuizImportIssue[] = []
   const warnings: QuizImportIssue[] = []
-
-  const jsonText = stripJsonCodeFence(rawInput)
-  if (jsonText.length === 0) {
-    errors.push({
-      severity: 'error',
-      code: 'EMPTY_INPUT',
-      message: 'Nội dung JSON đang trống. Hãy dán mã JSON hoặc tải file .json lên.',
-    })
-    return buildResult(errors, warnings, null, 0, 0)
-  }
-
-  let parsedUnknown: unknown
-  try {
-    parsedUnknown = JSON.parse(jsonText)
-  } catch (error) {
-    const formatted = formatJsonSyntaxErrorVi(jsonText, error)
-    errors.push({
-      severity: 'error',
-      code: 'INVALID_JSON',
-      message: formatted.message,
-      location: formatted.location,
-    })
-    return buildResult(errors, warnings, null, 0, 0)
-  }
 
   const rootParsed = rawRootSchema.safeParse(parsedUnknown)
   if (!rootParsed.success) {
@@ -770,13 +758,22 @@ export function validateQuizImportJson(rawInput: string): QuizImportValidationRe
   }
 
   if (root.questions.length === 0) {
-    errors.push({
-      severity: 'error',
-      code: 'EMPTY_QUESTIONS',
-      field: 'questions',
-      message: 'Danh sách "questions" đang rỗng. Cần ít nhất 1 câu hỏi.',
-    })
-    return buildResult(errors, warnings, null, 0, 0)
+    if (allowEmptyQuestions) {
+      warnings.push({
+        severity: 'warning',
+        code: 'EMPTY_QUESTIONS',
+        field: 'questions',
+        message: 'Bộ đề chưa có câu hỏi nào; vẫn có thể nhập và bổ sung câu hỏi sau.',
+      })
+    } else {
+      errors.push({
+        severity: 'error',
+        code: 'EMPTY_QUESTIONS',
+        field: 'questions',
+        message: 'Danh sách "questions" đang rỗng. Cần ít nhất 1 câu hỏi.',
+      })
+      return buildResult(errors, warnings, null, 0, 0)
+    }
   }
 
   const normalizedQuestions: NormalizedQuestionImport[] = []
@@ -1146,7 +1143,10 @@ export function validateQuizImportJson(rawInput: string): QuizImportValidationRe
     questions: normalizedQuestions,
   }
 
-  const finalCheck = normalizedQuizImportSchema.safeParse(candidate)
+  const targetSchema = allowEmptyQuestions
+    ? normalizedQuizImportAllowEmptySchema
+    : normalizedQuizImportSchema
+  const finalCheck = targetSchema.safeParse(candidate)
   if (!finalCheck.success) {
     for (const issue of finalCheck.error.issues) {
       errors.push({
@@ -1160,4 +1160,35 @@ export function validateQuizImportJson(rawInput: string): QuizImportValidationRe
   }
 
   return buildResult(errors, warnings, finalCheck.data, root.questions.length, validQuestions)
+}
+
+export function validateQuizImportJson(rawInput: string): QuizImportValidationResult {
+  const errors: QuizImportIssue[] = []
+  const warnings: QuizImportIssue[] = []
+
+  const jsonText = stripJsonCodeFence(rawInput)
+  if (jsonText.length === 0) {
+    errors.push({
+      severity: 'error',
+      code: 'EMPTY_INPUT',
+      message: 'Nội dung JSON đang trống. Hãy dán mã JSON hoặc tải file .json lên.',
+    })
+    return buildResult(errors, warnings, null, 0, 0)
+  }
+
+  let parsedUnknown: unknown
+  try {
+    parsedUnknown = JSON.parse(jsonText)
+  } catch (error) {
+    const formatted = formatJsonSyntaxErrorVi(jsonText, error)
+    errors.push({
+      severity: 'error',
+      code: 'INVALID_JSON',
+      message: formatted.message,
+      location: formatted.location,
+    })
+    return buildResult(errors, warnings, null, 0, 0)
+  }
+
+  return validateParsedQuizObject(parsedUnknown, { allowEmptyQuestions: false })
 }

@@ -15,11 +15,18 @@ import type {
 import { buildFolderTree } from '@/features/folders/tree'
 import { expandFolderInStorage } from '@/features/folders/use-expanded-folders'
 import type { SidebarTagItem } from '@/features/tags/public-client'
+import {
+  detectExportPackageKind,
+  validateFolderBranchJson,
+  type FolderBranchValidationResult,
+} from '@/lib/export-json-schema'
 import { normalizeTagNameForCompare } from '@/lib/tag-utils'
 import { cn } from '@/lib/utils'
 import { importQuizSetAction } from '../actions'
 import { buildImportPreview } from '../preview'
 import type { QuizImportPreviewReport } from '../schemas'
+import { FolderBranchPreviewStep } from './folder-branch-preview-step'
+import { ImportPackageNotice } from './import-package-notice'
 import { ImportPreviewStep } from './import-preview-step'
 import { JsonInputStep, type ImportInputTab } from './json-input-step'
 import { SamplePromptBar } from './sample-prompt-bar'
@@ -28,6 +35,7 @@ export interface ImportWorkspaceProps {
   sidebarData: SidebarFolderData
   availableTags?: readonly SidebarTagItem[]
   initialFolderId: string | null
+  requestedFolderId?: string | null
 }
 
 function collectQuizSetsFromTree(nodes: readonly FolderTreeNode[]): SidebarQuizSetItem[] {
@@ -46,14 +54,21 @@ export function ImportWorkspace({
   sidebarData,
   availableTags = [],
   initialFolderId,
+  requestedFolderId = null,
 }: ImportWorkspaceProps) {
   const router = useRouter()
 
   const [step, setStep] = React.useState<'input' | 'preview'>('input')
+  const [previewKind, setPreviewKind] = React.useState<
+    'quiz_set' | 'folder_branch' | 'full_backup' | 'unsupported_type'
+  >('quiz_set')
+  const [unsupportedMessage, setUnsupportedMessage] = React.useState<string | null>(null)
   const [activeTab, setActiveTab] = React.useState<ImportInputTab>('paste')
   const [rawJson, setRawJson] = React.useState('')
   const [sourceFileName, setSourceFileName] = React.useState<string | null>(null)
   const [report, setReport] = React.useState<QuizImportPreviewReport | null>(null)
+  const [branchValidation, setBranchValidation] =
+    React.useState<FolderBranchValidationResult | null>(null)
   const [previewSeq, setPreviewSeq] = React.useState(0)
 
   const [selectedFolderId, setSelectedFolderId] = React.useState<string | null>(initialFolderId)
@@ -110,9 +125,41 @@ export function ImportWorkspace({
   }, [initialFolderId, selectedFolderId, validFolderIds])
 
   const openPreviewWithJson = (jsonContent: string) => {
-    const nextReport = buildImportPreview(jsonContent)
-    setReport(nextReport)
+    const detected = detectExportPackageKind(jsonContent)
     setPreviewSeq((prev) => prev + 1)
+    setSubmitError(null)
+    setUnsupportedMessage(null)
+
+    if (detected.kind === 'folder_branch') {
+      const nextBranchValidation = validateFolderBranchJson(jsonContent)
+      setPreviewKind('folder_branch')
+      setBranchValidation(nextBranchValidation)
+      setReport(null)
+      setStep('preview')
+      return
+    }
+
+    if (detected.kind === 'full_backup') {
+      setPreviewKind('full_backup')
+      setBranchValidation(null)
+      setReport(null)
+      setStep('preview')
+      return
+    }
+
+    if (detected.kind === 'unsupported_type') {
+      setPreviewKind('unsupported_type')
+      setUnsupportedMessage(detected.message)
+      setBranchValidation(null)
+      setReport(null)
+      setStep('preview')
+      return
+    }
+
+    const nextReport = buildImportPreview(jsonContent)
+    setPreviewKind('quiz_set')
+    setBranchValidation(null)
+    setReport(nextReport)
     setTitle(nextReport.suggestedTitle)
     setDescription(nextReport.suggestedDescription)
 
@@ -138,7 +185,6 @@ export function ImportWorkspace({
 
     setSelectedTagIds(matchedIds)
     setPendingNewTagNames(unmatchedNames)
-    setSubmitError(null)
     setStep('preview')
   }
 
@@ -156,6 +202,9 @@ export function ImportWorkspace({
     setRawJson('')
     setSourceFileName(null)
     setReport(null)
+    setBranchValidation(null)
+    setPreviewKind('quiz_set')
+    setUnsupportedMessage(null)
     setTitle('')
     setDescription('')
     setSelectedTagIds([])
@@ -273,7 +322,7 @@ export function ImportWorkspace({
         </Badge>
       </div>
 
-      {step === 'input' || !report ? (
+      {step === 'input' ? (
         <JsonInputStep
           rawJson={rawJson}
           sourceFileName={sourceFileName}
@@ -289,7 +338,29 @@ export function ImportWorkspace({
           onProceedToPreview={handleProceedToPreview}
           onClear={handleClear}
         />
-      ) : (
+      ) : previewKind === 'folder_branch' && branchValidation ? (
+        <FolderBranchPreviewStep
+          key={`branch-${previewSeq}`}
+          rawJson={rawJson}
+          validation={branchValidation}
+          sourceFileName={sourceFileName}
+          tree={effectiveTree}
+          initialParentFolderId={requestedFolderId}
+          onBackToInput={() => {
+            setActiveTab('paste')
+            setStep('input')
+          }}
+        />
+      ) : previewKind === 'full_backup' || previewKind === 'unsupported_type' ? (
+        <ImportPackageNotice
+          kind={previewKind}
+          message={unsupportedMessage}
+          onBackToInput={() => {
+            setActiveTab('paste')
+            setStep('input')
+          }}
+        />
+      ) : report ? (
         <ImportPreviewStep
           report={report}
           previewSeq={previewSeq}
@@ -315,7 +386,7 @@ export function ImportWorkspace({
           }}
           onSave={handleSave}
         />
-      )}
+      ) : null}
     </div>
   )
 }

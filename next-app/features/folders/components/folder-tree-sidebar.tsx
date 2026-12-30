@@ -21,6 +21,11 @@ import {
   EmptyTitle,
 } from '@/components/ui/empty'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
+import {
+  downloadJsonExport,
+  getFolderBranchExportUrl,
+  getQuizSetExportUrl,
+} from '@/features/import-export/public-client'
 import { cn } from '@/lib/utils'
 import type { DeleteFolderResult, SidebarFolderData, SidebarQuizSetItem } from '../schemas'
 import { computeSubtreeStats, getSubtreeFolderIds } from '../tree'
@@ -85,6 +90,12 @@ export function FolderTreeSidebar({ data, onNavigate }: FolderTreeSidebarProps) 
           parentFolder: { id: folder.id, name: folder.name },
         })
       },
+      onExportFolder: (folder) => {
+        void downloadJsonExport(getFolderBranchExportUrl(folder.id), {
+          fallbackFilename: 'geminiquiz-folder.json',
+          successTitle: 'Đã xuất nhánh thư mục JSON',
+        })
+      },
       onRenameFolder: (folder) => {
         setDialogState({
           kind: 'rename',
@@ -122,6 +133,12 @@ export function FolderTreeSidebar({ data, onNavigate }: FolderTreeSidebarProps) 
       onEditQuizSet: (quizSet: SidebarQuizSetItem) => {
         onNavigate?.()
         router.push(`/sets/${quizSet.id}/edit`)
+      },
+      onExportQuizSet: (quizSet: SidebarQuizSetItem) => {
+        void downloadJsonExport(getQuizSetExportUrl(quizSet.id), {
+          fallbackFilename: 'geminiquiz-set.json',
+          successTitle: 'Đã xuất bộ đề JSON',
+        })
       },
       onMoveQuizSet: (quizSet: SidebarQuizSetItem) => {
         setDialogState({

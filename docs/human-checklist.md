@@ -42,7 +42,7 @@ và docs/human-checklist.md xem có thiếu sót, mock thừa hoặc vi phạm n
 | **GĐ 2: Dùng hằng ngày**   | `M6`  | Chỉnh sửa trực tiếp câu hỏi/đáp án/giải thích                   |   `[x]`    |
 |                            | `M7`  | Hệ thống Tag & Sidebar 2 phân khu song song                     |   `[x]`    |
 |                            | `M8`  | Tìm kiếm nhanh (`cmdk`) & Làm bài tổng hợp                      |   `[x]`    |
-|                            | `M9`  | Export JSON 3 cấp độ & Sao lưu / Khôi phục                      |   `[ ]`    |
+|                            | `M9`  | Export JSON 3 cấp độ & Sao lưu / Khôi phục                      |   `[x]`    |
 | **GĐ 3: Thông minh & Ảnh** | `M10` | Kho câu sai & Luồng ôn tập tập trung                            |   `[ ]`    |
 |                            | `M11` | Đính kèm & hiển thị hình ảnh minh họa                           |   `[ ]`    |
 |                            | `M12` | Thống kê học tập cơ bản từ dữ liệu lịch sử                      |   `[ ]`    |

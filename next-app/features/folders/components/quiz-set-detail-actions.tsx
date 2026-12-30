@@ -3,8 +3,10 @@
 import * as React from 'react'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
-import { FolderInputIcon, PencilIcon, PlayIcon, Trash2Icon } from 'lucide-react'
+import { DownloadIcon, FolderInputIcon, PencilIcon, PlayIcon, Trash2Icon } from 'lucide-react'
 import { Button } from '@/components/ui/button'
+import { Spinner } from '@/components/ui/spinner'
+import { downloadJsonExport, getQuizSetExportUrl } from '@/features/import-export/public-client'
 import type { FolderTreeNode } from '../schemas'
 import { expandFolderInStorage } from '../use-expanded-folders'
 import { DeleteQuizSetDialog } from './delete-quiz-set-dialog'
@@ -23,6 +25,20 @@ export interface QuizSetDetailActionsProps {
 export function QuizSetDetailActions({ quizSet, tree }: QuizSetDetailActionsProps) {
   const router = useRouter()
   const [dialog, setDialog] = React.useState<'move' | 'delete' | null>(null)
+  const [isExporting, setIsExporting] = React.useState(false)
+
+  const handleExport = async () => {
+    if (quizSet.questionCount === 0 || isExporting) return
+    setIsExporting(true)
+    try {
+      await downloadJsonExport(getQuizSetExportUrl(quizSet.id), {
+        fallbackFilename: 'geminiquiz-set.json',
+        successTitle: 'Đã xuất bộ đề JSON',
+      })
+    } finally {
+      setIsExporting(false)
+    }
+  }
 
   return (
     <>
@@ -47,6 +63,27 @@ export function QuizSetDetailActions({ quizSet, tree }: QuizSetDetailActionsProp
           <PencilIcon data-icon="inline-start" aria-hidden="true" />
           Chỉnh sửa bộ đề
         </Button>
+
+        {quizSet.questionCount > 0 ? (
+          <Button type="button" variant="outline" onClick={handleExport} disabled={isExporting}>
+            {isExporting ? (
+              <Spinner data-icon="inline-start" />
+            ) : (
+              <DownloadIcon data-icon="inline-start" aria-hidden="true" />
+            )}
+            Xuất JSON
+          </Button>
+        ) : (
+          <Button
+            type="button"
+            variant="outline"
+            disabled
+            title="Bộ đề cần có ít nhất 1 câu hỏi để xuất bộ đề lẻ (định dạng Import M3)."
+          >
+            <DownloadIcon data-icon="inline-start" aria-hidden="true" />
+            Xuất JSON
+          </Button>
+        )}
 
         <Button type="button" variant="outline" onClick={() => setDialog('move')}>
           <FolderInputIcon data-icon="inline-start" aria-hidden="true" />

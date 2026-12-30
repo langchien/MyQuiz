@@ -2,7 +2,7 @@
 
 import Link from 'next/link'
 import { usePathname } from 'next/navigation'
-import { FileUpIcon, ShuffleIcon, SparklesIcon } from 'lucide-react'
+import { DatabaseBackupIcon, FileUpIcon, ShuffleIcon, SparklesIcon } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Separator } from '@/components/ui/separator'
 import { FolderTreeSidebar } from '@/features/folders/components/folder-tree-sidebar'
@@ -19,6 +19,7 @@ export function AppSidebar({ data, tagData, onNavigate }: AppSidebarProps) {
   const pathname = usePathname()
   const isImportRoute = pathname === '/import'
   const isCustomPracticeRoute = pathname === '/practice/custom'
+  const isBackupRoute = pathname === '/backup'
 
   return (
     <div className="bg-sidebar text-sidebar-foreground flex h-full flex-col">
@@ -61,6 +62,19 @@ export function AppSidebar({ data, tagData, onNavigate }: AppSidebarProps) {
         <Separator />
 
         <TagSidebarSection data={tagData} onNavigate={onNavigate} />
+      </div>
+
+      <div className="border-sidebar-border border-t p-3">
+        <Button
+          variant={isBackupRoute ? 'secondary' : 'ghost'}
+          size="sm"
+          className="text-muted-foreground hover:text-foreground w-full justify-start"
+          render={<Link href="/backup" onClick={onNavigate} />}
+          nativeButton={false}
+        >
+          <DatabaseBackupIcon data-icon="inline-start" aria-hidden="true" />
+          Sao lưu &amp; Khôi phục
+        </Button>
       </div>
     </div>
   )

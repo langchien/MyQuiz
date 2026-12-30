@@ -25,6 +25,7 @@ import { Input } from '@/components/ui/input'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { Textarea } from '@/components/ui/textarea'
 import { cn } from '@/lib/utils'
+import { MAX_BRANCH_IMPORT_BYTES } from '../export-schemas'
 import { validateImportFileMeta } from '../preview'
 
 export type ImportInputTab = 'paste' | 'file'
@@ -78,11 +79,14 @@ export function JsonInputStep({
 
   const processSelectedFile = async (file: File) => {
     setFileError(null)
-    const metaCheck = validateImportFileMeta({
-      name: file.name,
-      size: file.size,
-      type: file.type,
-    })
+    const metaCheck = validateImportFileMeta(
+      {
+        name: file.name,
+        size: file.size,
+        type: file.type,
+      },
+      MAX_BRANCH_IMPORT_BYTES,
+    )
 
     if (!metaCheck.ok) {
       setFileError(metaCheck.error)
@@ -233,8 +237,8 @@ export function JsonInputStep({
                     : 'Kéo thả tệp .json vào đây hoặc bấm nút chọn tệp'}
                 </p>
                 <p className="text-muted-foreground text-xs">
-                  Chấp nhận tệp <span className="font-mono">.json</span> chuẩn UTF-8, dung lượng tối
-                  đa 2 MB (tối đa 500 câu hỏi/lần nhập).
+                  Chấp nhận tệp <span className="font-mono">.json</span> chuẩn UTF-8: bộ đề lẻ (≤ 2
+                  MB, tối đa 500 câu) hoặc nhánh thư mục xuất từ GeminiQuiz (≤ 10 MB).
                 </p>
               </div>
 

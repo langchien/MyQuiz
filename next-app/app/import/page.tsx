@@ -112,6 +112,7 @@ export default async function ImportPage({
           sidebarData={sidebarData}
           availableTags={tagData.tags}
           initialFolderId={defaultFolderId}
+          requestedFolderId={requestedFolder?.id ?? null}
         />
       )}
     </div>

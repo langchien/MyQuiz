@@ -1,0 +1,117 @@
+import { z } from 'zod'
+import { folderNameSchema, uuidSchema } from '@/features/folders/schemas'
+import type { FolderBranchIssue, FullBackupValidationIssue } from '@/lib/export-json-schema'
+
+export const MAX_BRANCH_IMPORT_BYTES = 10 * 1024 * 1024 // 10 MB
+export const MAX_BACKUP_RESTORE_BYTES = 25 * 1024 * 1024 // 25 MB
+export const REPLACE_CONFIRM_PHRASE = 'THAY THE'
+
+export const restoreModeSchema = z.enum(['merge', 'replace'])
+export type RestoreMode = z.infer<typeof restoreModeSchema>
+
+export const importFolderBranchRequestSchema = z.object({
+  kind: z.literal('folder_branch'),
+  rawJson: z.string().trim().min(1, 'Nội dung JSON nhánh thư mục đang trống.'),
+  targetParentFolderId: uuidSchema.nullable().default(null),
+  rootNameOverride: folderNameSchema.optional(),
+})
+
+export const restoreFullBackupRequestSchema = z.object({
+  kind: z.literal('full_backup'),
+  rawJson: z.string().trim().min(1, 'Nội dung tệp sao lưu đang trống.'),
+  mode: restoreModeSchema.default('merge'),
+  confirmReplace: z.boolean().optional().default(false),
+})
+
+export const restoreApiRequestSchema = z.discriminatedUnion('kind', [
+  importFolderBranchRequestSchema,
+  restoreFullBackupRequestSchema,
+])
+
+export type ImportFolderBranchInput = z.input<typeof importFolderBranchRequestSchema>
+export type RestoreFullBackupInput = z.input<typeof restoreFullBackupRequestSchema>
+export type RestoreApiRequest = z.infer<typeof restoreApiRequestSchema>
+
+export type ExportErrorCode =
+  | 'VALIDATION_ERROR'
+  | 'QUIZ_SET_NOT_FOUND'
+  | 'QUIZ_SET_EMPTY'
+  | 'FOLDER_NOT_FOUND'
+  | 'INTERNAL_ERROR'
+
+export type RestoreErrorCode =
+  | 'VALIDATION_ERROR'
+  | 'PAYLOAD_TOO_LARGE'
+  | 'UNSUPPORTED_SCHEMA_VERSION'
+  | 'INVALID_PACKAGE_TYPE'
+  | 'INVALID_BRANCH_JSON'
+  | 'INVALID_BACKUP_JSON'
+  | 'TARGET_FOLDER_NOT_FOUND'
+  | 'CONFIRMATION_REQUIRED'
+  | 'INTERNAL_ERROR'
+
+export interface BackupOverviewStats {
+  ok: boolean
+  folders: number
+  tags: number
+  quizSets: number
+  questions: number
+  quizAttempts: number
+  attemptAnswers: number
+  error?: string
+}
+
+export interface ImportFolderBranchResult {
+  kind: 'folder_branch'
+  rootFolderId: string
+  rootFolderName: string
+  parentFolderId: string | null
+  parentFolderName: string | null
+  renamedFrom: string | null
+  folderCount: number
+  quizSetCount: number
+  questionCount: number
+  optionCount: number
+  createdTagCount: number
+  reusedTagCount: number
+  preservedQuestionIdCount: number
+  regeneratedQuestionIdCount: number
+  warningCount: number
+}
+
+export interface RestoreFullBackupResult {
+  kind: 'full_backup'
+  mode: RestoreMode
+  schemaVersion: number
+  exportedAt: string
+  restored: {
+    folders: number
+    tags: number
+    quizSets: number
+    quizSetTags: number
+    questions: number
+    questionOptions: number
+    quizAttempts: number
+    attemptAnswers: number
+  }
+  skipped: {
+    folders: number
+    mergedFolders: number
+    tags: number
+    quizSets: number
+    questions: number
+    quizAttempts: number
+    attemptAnswers: number
+  }
+}
+
+export type RestoreApiResponseData = ImportFolderBranchResult | RestoreFullBackupResult
+
+export type RestoreApiResponse =
+  | { ok: true; data: RestoreApiResponseData }
+  | {
+      ok: false
+      code: RestoreErrorCode
+      error: string
+      issues?: Array<FolderBranchIssue | FullBackupValidationIssue>
+    }

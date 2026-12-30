@@ -21,11 +21,14 @@ function formatMegabytes(bytes: number): string {
   return `${(bytes / (1024 * 1024)).toFixed(1)} MB`
 }
 
-export function validateImportFileMeta(file: {
-  name: string
-  size: number
-  type?: string
-}): { ok: true } | { ok: false; error: string } {
+export function validateImportFileMeta(
+  file: {
+    name: string
+    size: number
+    type?: string
+  },
+  maxBytes: number = MAX_IMPORT_FILE_BYTES,
+): { ok: true } | { ok: false; error: string } {
   const lowerName = file.name.trim().toLowerCase()
   const lowerType = (file.type ?? '').trim().toLowerCase()
 
@@ -46,10 +49,10 @@ export function validateImportFileMeta(file: {
     }
   }
 
-  if (file.size > MAX_IMPORT_FILE_BYTES) {
+  if (file.size > maxBytes) {
     return {
       ok: false,
-      error: `Tệp "${file.name}" vượt quá giới hạn ${formatMegabytes(MAX_IMPORT_FILE_BYTES)} (kích thước hiện tại: ${formatMegabytes(file.size)}).`,
+      error: `Tệp "${file.name}" vượt quá giới hạn ${formatMegabytes(maxBytes)} (kích thước hiện tại: ${formatMegabytes(file.size)}).`,
     }
   }
 

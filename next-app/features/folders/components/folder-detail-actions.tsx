@@ -4,12 +4,12 @@ import * as React from 'react'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import {
+  DownloadIcon,
   FileUpIcon,
   FolderInputIcon,
   FolderPlusIcon,
   MoreHorizontalIcon,
   PencilIcon,
-  PlayIcon,
   Trash2Icon,
 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
@@ -21,17 +21,24 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu'
-import type {
-  FolderChildSummary,
-  FolderQuizSetSummary,
-  FolderSubtreeStats,
-  FolderTreeNode,
-} from '../schemas'
+import {
+  downloadJsonExport,
+  getFolderBranchExportUrl,
+} from '@/features/import-export/public-client'
+import type { FolderChildSummary, FolderSubtreeStats, FolderTreeNode } from '../schemas'
 import { expandFolderInStorage } from '../use-expanded-folders'
 import { DeleteFolderDialog, type DeleteFolderTarget } from './delete-folder-dialog'
-import { DeleteQuizSetDialog, type DeleteQuizSetTarget } from './delete-quiz-set-dialog'
 import { FolderFormDialog } from './folder-form-dialog'
-import { MoveItemDialog, type MoveItemTarget } from './move-item-dialog'
+import { MoveItemDialog } from './move-item-dialog'
+
+export { QuizSetRowActions, type QuizSetRowActionsProps } from './quiz-set-row-actions'
+
+function triggerFolderBranchExport(folderId: string) {
+  void downloadJsonExport(getFolderBranchExportUrl(folderId), {
+    fallbackFilename: 'geminiquiz-folder.json',
+    successTitle: 'Đã xuất nhánh thư mục JSON',
+  })
+}
 
 export interface FolderDetailHeaderActionsProps {
   folder: {
@@ -80,6 +87,10 @@ export function FolderDetailHeaderActions({
           </DropdownMenuTrigger>
           <DropdownMenuContent align="end" className="min-w-44">
             <DropdownMenuGroup>
+              <DropdownMenuItem onClick={() => triggerFolderBranchExport(folder.id)}>
+                <DownloadIcon aria-hidden="true" />
+                Xuất nhánh thư mục (.json)
+              </DropdownMenuItem>
               <DropdownMenuItem onClick={() => setDialog('rename')}>
                 <PencilIcon aria-hidden="true" />
                 Đổi tên thư mục
@@ -207,6 +218,10 @@ export function SubfolderCardActions({ subfolder, parentName, tree }: SubfolderC
         </DropdownMenuTrigger>
         <DropdownMenuContent align="end" className="min-w-44">
           <DropdownMenuGroup>
+            <DropdownMenuItem onClick={() => triggerFolderBranchExport(subfolder.id)}>
+              <DownloadIcon aria-hidden="true" />
+              Xuất nhánh (.json)
+            </DropdownMenuItem>
             <DropdownMenuItem onClick={() => setDialog('rename')}>
               <PencilIcon aria-hidden="true" />
               Đổi tên
@@ -264,102 +279,6 @@ export function SubfolderCardActions({ subfolder, parentName, tree }: SubfolderC
           if (!open) setDialog(null)
         }}
         tree={tree}
-        target={deleteTarget}
-        onDeleted={() => router.refresh()}
-      />
-    </>
-  )
-}
-
-export interface QuizSetRowActionsProps {
-  quizSet: FolderQuizSetSummary
-  tree: FolderTreeNode[]
-}
-
-export function QuizSetRowActions({ quizSet, tree }: QuizSetRowActionsProps) {
-  const router = useRouter()
-  const [dialog, setDialog] = React.useState<'move' | 'delete' | null>(null)
-
-  const moveTarget: MoveItemTarget | null =
-    dialog === 'move'
-      ? {
-          kind: 'quiz-set',
-          id: quizSet.id,
-          title: quizSet.title,
-          currentFolderId: quizSet.folderId,
-        }
-      : null
-
-  const deleteTarget: DeleteQuizSetTarget | null =
-    dialog === 'delete'
-      ? {
-          id: quizSet.id,
-          title: quizSet.title,
-          folderId: quizSet.folderId,
-        }
-      : null
-
-  return (
-    <>
-      <DropdownMenu>
-        <DropdownMenuTrigger
-          render={
-            <Button
-              type="button"
-              variant="ghost"
-              size="icon-sm"
-              aria-label={`Thao tác với bộ đề ${quizSet.title}`}
-            />
-          }
-        >
-          <MoreHorizontalIcon aria-hidden="true" />
-        </DropdownMenuTrigger>
-        <DropdownMenuContent align="end" className="min-w-48">
-          <DropdownMenuGroup>
-            <DropdownMenuItem
-              disabled={quizSet.questionCount === 0}
-              onClick={() => router.push(`/sets/${quizSet.id}/practice`)}
-            >
-              <PlayIcon aria-hidden="true" />
-              Bắt đầu làm bài
-            </DropdownMenuItem>
-            <DropdownMenuItem onClick={() => router.push(`/sets/${quizSet.id}/edit`)}>
-              <PencilIcon aria-hidden="true" />
-              Chỉnh sửa bộ đề
-            </DropdownMenuItem>
-            <DropdownMenuItem onClick={() => setDialog('move')}>
-              <FolderInputIcon aria-hidden="true" />
-              Di chuyển sang thư mục khác...
-            </DropdownMenuItem>
-          </DropdownMenuGroup>
-          <DropdownMenuSeparator />
-          <DropdownMenuGroup>
-            <DropdownMenuItem variant="destructive" onClick={() => setDialog('delete')}>
-              <Trash2Icon aria-hidden="true" />
-              Xóa bộ đề
-            </DropdownMenuItem>
-          </DropdownMenuGroup>
-        </DropdownMenuContent>
-      </DropdownMenu>
-
-      <MoveItemDialog
-        open={dialog === 'move'}
-        onOpenChange={(open) => {
-          if (!open) setDialog(null)
-        }}
-        tree={tree}
-        target={moveTarget}
-        onSuccess={(destinationFolderId) => {
-          expandFolderInStorage(destinationFolderId)
-          router.refresh()
-        }}
-      />
-
-      <DeleteQuizSetDialog
-        open={dialog === 'delete'}
-        onOpenChange={(open) => {
-          if (!open) setDialog(null)
-        }}
         target={deleteTarget}
         onDeleted={() => router.refresh()}
       />

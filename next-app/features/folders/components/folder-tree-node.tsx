@@ -3,6 +3,7 @@
 import Link from 'next/link'
 import {
   ChevronRightIcon,
+  DownloadIcon,
   FileTextIcon,
   FileUpIcon,
   FolderIcon,
@@ -30,11 +31,13 @@ export interface FolderTreeNodeCallbacks {
   onToggleExpand: (folderId: string) => void
   onImportToFolder: (folder: FolderTreeNode) => void
   onCreateChild: (folder: FolderTreeNode) => void
+  onExportFolder: (folder: FolderTreeNode) => void
   onRenameFolder: (folder: FolderTreeNode) => void
   onMoveFolder: (folder: FolderTreeNode) => void
   onDeleteFolder: (folder: FolderTreeNode) => void
   onPracticeQuizSet: (quizSet: SidebarQuizSetItem) => void
   onEditQuizSet: (quizSet: SidebarQuizSetItem) => void
+  onExportQuizSet: (quizSet: SidebarQuizSetItem) => void
   onMoveQuizSet: (quizSet: SidebarQuizSetItem) => void
   onDeleteQuizSet: (quizSet: SidebarQuizSetItem) => void
   onNavigate?: () => void
@@ -132,6 +135,10 @@ export function FolderTreeNodeItem({
                 <FolderPlusIcon aria-hidden="true" />
                 Tạo thư mục con
               </DropdownMenuItem>
+              <DropdownMenuItem onClick={() => callbacks.onExportFolder(node)}>
+                <DownloadIcon aria-hidden="true" />
+                Xuất nhánh (.json)
+              </DropdownMenuItem>
               <DropdownMenuItem onClick={() => callbacks.onRenameFolder(node)}>
                 <PencilIcon aria-hidden="true" />
                 Đổi tên
@@ -220,6 +227,10 @@ export function FolderTreeNodeItem({
                         <DropdownMenuItem onClick={() => callbacks.onEditQuizSet(quizSet)}>
                           <PencilIcon aria-hidden="true" />
                           Chỉnh sửa bộ đề
+                        </DropdownMenuItem>
+                        <DropdownMenuItem onClick={() => callbacks.onExportQuizSet(quizSet)}>
+                          <DownloadIcon aria-hidden="true" />
+                          Xuất JSON (.json)
                         </DropdownMenuItem>
                         <DropdownMenuItem onClick={() => callbacks.onMoveQuizSet(quizSet)}>
                           <FolderInputIcon aria-hidden="true" />
