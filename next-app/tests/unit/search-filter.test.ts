@@ -84,6 +84,9 @@ describe('search-filter helpers', () => {
           parentId: null,
           position: 0,
           quizSets: [{ id: 's-root', folderId: 'f-jp', title: 'Tổng hợp JLPT', updatedAt: '' }],
+          flashcardDecks: [
+            { id: 'd-root', folderId: 'f-jp', title: 'Flashcard JLPT', updatedAt: '' },
+          ],
           children: [
             {
               id: 'f-n4',
@@ -91,6 +94,7 @@ describe('search-filter helpers', () => {
               parentId: 'f-jp',
               position: 0,
               quizSets: [{ id: 's-kanji', folderId: 'f-n4', title: 'Kanji Bài 1', updatedAt: '' }],
+              flashcardDecks: [],
               children: [],
             },
           ],
@@ -100,7 +104,15 @@ describe('search-filter helpers', () => {
 
     const tagData: Pick<SidebarTagData, 'ok' | 'tags'> = {
       ok: true,
-      tags: [{ id: 't-1', name: 'Kanji-N4', normalizedName: 'kanji-n4', quizSetCount: 2 }],
+      tags: [
+        {
+          id: 't-1',
+          name: 'Kanji-N4',
+          normalizedName: 'kanji-n4',
+          quizSetCount: 2,
+          flashcardDeckCount: 1,
+        },
+      ],
     }
 
     const items = buildSearchableItems(sidebarData, tagData)
@@ -108,15 +120,32 @@ describe('search-filter helpers', () => {
       { id: 's-root', title: 'Tổng hợp JLPT', folderId: 'f-jp', folderPath: 'Tiếng Nhật' },
       { id: 's-kanji', title: 'Kanji Bài 1', folderId: 'f-n4', folderPath: 'Tiếng Nhật / N4' },
     ])
-    assert.deepEqual(items.folders, [
-      { id: 'f-jp', name: 'Tiếng Nhật', pathLabel: 'Tiếng Nhật', totalQuizSetCount: 2 },
-      { id: 'f-n4', name: 'N4', pathLabel: 'Tiếng Nhật / N4', totalQuizSetCount: 1 },
+    assert.deepEqual(items.flashcardDecks, [
+      { id: 'd-root', title: 'Flashcard JLPT', folderId: 'f-jp', folderPath: 'Tiếng Nhật' },
     ])
-    assert.deepEqual(items.tags, [{ id: 't-1', name: 'Kanji-N4', quizSetCount: 2 }])
+    assert.deepEqual(items.folders, [
+      {
+        id: 'f-jp',
+        name: 'Tiếng Nhật',
+        pathLabel: 'Tiếng Nhật',
+        totalQuizSetCount: 2,
+        totalFlashcardDeckCount: 1,
+      },
+      {
+        id: 'f-n4',
+        name: 'N4',
+        pathLabel: 'Tiếng Nhật / N4',
+        totalQuizSetCount: 1,
+        totalFlashcardDeckCount: 0,
+      },
+    ])
+    assert.deepEqual(items.tags, [
+      { id: 't-1', name: 'Kanji-N4', quizSetCount: 2, flashcardDeckCount: 1 },
+    ])
 
     // Graceful empty result when DB load failed
     const failed = buildSearchableItems({ ok: false, tree: [] }, { ok: false, tags: [] })
-    assert.deepEqual(failed, { quizSets: [], folders: [], tags: [] })
+    assert.deepEqual(failed, { quizSets: [], flashcardDecks: [], folders: [], tags: [] })
   })
 
   it('filterQuickSearchItem restricts results to tags when query starts with #', () => {

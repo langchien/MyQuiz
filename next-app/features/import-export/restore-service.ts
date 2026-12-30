@@ -3,7 +3,7 @@ import { all } from '@prisma/orm-postgres/orm-client'
 import { FOLDER_NAME_MAX_LENGTH } from '@/features/folders/schemas'
 import { normalizeFolderNameForCompare } from '@/features/folders/tree'
 import { replayAttemptAnswersForMistakes } from '@/features/mistakes/sync-logic'
-import { resolveAndAttachTagsInTx } from '@/features/tags/service'
+import { resolveAndAttachDeckTagsInTx, resolveAndAttachTagsInTx } from '@/features/tags/service'
 import {
   validateFolderBranchJson,
   validateFullBackupJson,
@@ -95,6 +95,19 @@ function collectBranchCandidateQuestionIds(node: NormalizedFolderBranchNode, out
   }
   for (const child of node.children) {
     collectBranchCandidateQuestionIds(child, out)
+  }
+}
+
+function collectBranchCandidateCardIds(node: NormalizedFolderBranchNode, out: string[]): void {
+  for (const deck of node.flashcardDecks) {
+    for (const card of deck.cards) {
+      if (card.id !== null) {
+        out.push(card.id)
+      }
+    }
+  }
+  for (const child of node.children) {
+    collectBranchCandidateCardIds(child, out)
   }
 }
 
@@ -227,7 +240,7 @@ export async function importFolderBranch(
       siblingNames,
     )
 
-    // Pre-check candidate question UUIDs in DB to preserve non-colliding IDs
+    // Pre-check candidate question & flashcard UUIDs in DB to preserve non-colliding IDs
     const candidateIds: string[] = []
     collectBranchCandidateQuestionIds(branchRoot, candidateIds)
     const existingQuestionIdSet = new Set<string>()
@@ -240,12 +253,28 @@ export async function importFolderBranch(
       }
     }
 
+    const candidateCardIds: string[] = []
+    collectBranchCandidateCardIds(branchRoot, candidateCardIds)
+    const existingCardIdSet = new Set<string>()
+    for (const idChunk of chunkArray(candidateCardIds, IN_QUERY_CHUNK_SIZE)) {
+      const rows = await tx.orm.public.Flashcard.where((c) => c.id.in(idChunk))
+        .select('id')
+        .all()
+      for (const row of rows) {
+        existingCardIdSet.add(row.id.toLowerCase())
+      }
+    }
+
     let folderCount = 0
     let quizSetCount = 0
     let questionCount = 0
     let optionCount = 0
+    let flashcardDeckCount = 0
+    let flashcardCount = 0
     let preservedQuestionIdCount = 0
     let regeneratedQuestionIdCount = 0
+    let preservedCardIdCount = 0
+    let regeneratedCardIdCount = 0
     const createdTagIds = new Set<string>()
     const reusedTagIds = new Set<string>()
 
@@ -358,6 +387,63 @@ export async function importFolderBranch(
         }
       }
 
+      for (const deck of node.flashcardDecks) {
+        const createdDeck = await tx.orm.public.FlashcardDeck.select('id').create({
+          folderId: createdFolder.id,
+          title: deck.title,
+          description: deck.description,
+        })
+        flashcardDeckCount += 1
+
+        if (deck.tags.length > 0) {
+          const attached = await resolveAndAttachDeckTagsInTx(tx, createdDeck.id, {
+            newTagNames: deck.tags,
+          })
+          const newlyCreatedHere = new Set(attached.createdTags.map((t) => t.id))
+          for (const t of attached.createdTags) {
+            createdTagIds.add(t.id)
+          }
+          for (const t of attached.tags) {
+            if (!newlyCreatedHere.has(t.id) && !createdTagIds.has(t.id)) {
+              reusedTagIds.add(t.id)
+            }
+          }
+        }
+
+        if (deck.cards.length > 0) {
+          const cardRows = deck.cards.map((card, cPos) => {
+            let assignedCardId: string
+            if (card.id !== null && !existingCardIdSet.has(card.id.toLowerCase())) {
+              assignedCardId = card.id.toLowerCase()
+              existingCardIdSet.add(assignedCardId)
+              preservedCardIdCount += 1
+            } else {
+              assignedCardId = crypto.randomUUID()
+              existingCardIdSet.add(assignedCardId)
+              if (card.id !== null) {
+                regeneratedCardIdCount += 1
+              }
+            }
+
+            return {
+              id: assignedCardId,
+              deckId: createdDeck.id,
+              front: card.front,
+              back: card.back,
+              hint: card.hint,
+              frontImageUrl: card.frontImageUrl,
+              backImageUrl: card.backImageUrl,
+              position: cPos,
+            }
+          })
+
+          for (const cChunk of chunkArray(cardRows, INSERT_CHUNK_SIZE)) {
+            await tx.orm.public.Flashcard.createAndCount(cChunk)
+          }
+          flashcardCount += cardRows.length
+        }
+      }
+
       for (let i = 0; i < node.children.length; i += 1) {
         const child = node.children[i]!
         await insertNodeRecursive(child, createdFolder.id, null, child.position ?? i)
@@ -384,10 +470,14 @@ export async function importFolderBranch(
       quizSetCount,
       questionCount,
       optionCount,
+      flashcardDeckCount,
+      flashcardCount,
       createdTagCount: createdTagIds.size,
       reusedTagCount: reusedTagIds.size,
       preservedQuestionIdCount,
       regeneratedQuestionIdCount,
+      preservedCardIdCount,
+      regeneratedCardIdCount,
       warningCount: validation.warnings.length,
     }
   })
@@ -455,6 +545,12 @@ async function restoreBackupEmbeddedAssets(
     if (qFile) referencedManagedFiles.add(qFile)
     const expFile = extractManagedUploadFilename(q.explanationImageUrl)
     if (expFile) referencedManagedFiles.add(expFile)
+  }
+  for (const c of backup.data.flashcards) {
+    const frontFile = extractManagedUploadFilename(c.frontImageUrl)
+    if (frontFile) referencedManagedFiles.add(frontFile)
+    const backFile = extractManagedUploadFilename(c.backImageUrl)
+    if (backFile) referencedManagedFiles.add(backFile)
   }
 
   let missingLocalRefs = 0
@@ -536,16 +632,24 @@ export async function restoreFullBackup(
     const previousImageUrls: string[] = []
 
     const txResult = await dbClient.transaction(async (tx) => {
-      const prevQuestions = await tx.orm.public.Question.select(
-        'imageUrl',
-        'explanationImageUrl',
-      ).all()
+      const [prevQuestions, prevCards] = await Promise.all([
+        tx.orm.public.Question.select('imageUrl', 'explanationImageUrl').all(),
+        tx.orm.public.Flashcard.select('frontImageUrl', 'backImageUrl').all(),
+      ])
       for (const q of prevQuestions) {
         if (q.imageUrl) previousImageUrls.push(q.imageUrl)
         if (q.explanationImageUrl) previousImageUrls.push(q.explanationImageUrl)
       }
+      for (const c of prevCards) {
+        if (c.frontImageUrl) previousImageUrls.push(c.frontImageUrl)
+        if (c.backImageUrl) previousImageUrls.push(c.backImageUrl)
+      }
 
-      // 1. Clear all tables in reverse FK order
+      // 1. Clear all 13 tables in reverse FK order
+      await tx.orm.public.FlashcardProgress.where(all()).deleteAll()
+      await tx.orm.public.Flashcard.where(all()).deleteAll()
+      await tx.orm.public.FlashcardDeckTag.where(all()).deleteAll()
+      await tx.orm.public.FlashcardDeck.where(all()).deleteAll()
       await tx.orm.public.MistakeRecord.where(all()).deleteAll()
       await tx.orm.public.AttemptAnswer.where(all()).deleteAll()
       await tx.orm.public.QuizAttempt.where(all()).deleteAll()
@@ -704,6 +808,69 @@ export async function restoreFullBackup(
         await tx.orm.public.MistakeRecord.createAndCount(chunk)
       }
 
+      // 11. Re-insert FlashcardDecks, FlashcardDeckTags, Flashcards, FlashcardProgresses (v5+)
+      for (const chunk of chunkArray(
+        data.flashcardDecks.map((d) => ({
+          id: d.id,
+          folderId: d.folderId,
+          title: d.title,
+          description: d.description,
+          createdAt: new Date(d.createdAt),
+          updatedAt: new Date(d.updatedAt),
+        })),
+        INSERT_CHUNK_SIZE,
+      )) {
+        await tx.orm.public.FlashcardDeck.createAndCount(chunk)
+      }
+
+      for (const chunk of chunkArray(
+        data.flashcardDeckTags.map((dt) => ({
+          deckId: dt.deckId,
+          tagId: dt.tagId,
+          createdAt: new Date(dt.createdAt),
+        })),
+        INSERT_CHUNK_SIZE,
+      )) {
+        await tx.orm.public.FlashcardDeckTag.createAndCount(chunk)
+      }
+
+      for (const chunk of chunkArray(
+        data.flashcards.map((c) => ({
+          id: c.id,
+          deckId: c.deckId,
+          front: c.front,
+          back: c.back,
+          hint: c.hint,
+          frontImageUrl: c.frontImageUrl,
+          backImageUrl: c.backImageUrl,
+          position: c.position,
+          createdAt: new Date(c.createdAt),
+          updatedAt: new Date(c.updatedAt),
+        })),
+        INSERT_CHUNK_SIZE,
+      )) {
+        await tx.orm.public.Flashcard.createAndCount(chunk)
+      }
+
+      for (const chunk of chunkArray(
+        data.flashcardProgresses.map((p) => ({
+          id: p.id,
+          flashcardId: p.flashcardId,
+          status: p.status,
+          intervalDays: p.intervalDays,
+          streak: p.streak,
+          reviewCount: p.reviewCount,
+          lapseCount: p.lapseCount,
+          dueAt: p.dueAt ? new Date(p.dueAt) : null,
+          lastReviewedAt: p.lastReviewedAt ? new Date(p.lastReviewedAt) : null,
+          createdAt: new Date(p.createdAt),
+          updatedAt: new Date(p.updatedAt),
+        })),
+        INSERT_CHUNK_SIZE,
+      )) {
+        await tx.orm.public.FlashcardProgress.createAndCount(chunk)
+      }
+
       return {
         kind: 'full_backup' as const,
         mode: 'replace' as const,
@@ -719,6 +886,10 @@ export async function restoreFullBackup(
           quizAttempts: data.quizAttempts.length,
           attemptAnswers: data.attemptAnswers.length,
           mistakeRecords: sourceMistakeRows.length,
+          flashcardDecks: data.flashcardDecks.length,
+          flashcardDeckTags: data.flashcardDeckTags.length,
+          flashcards: data.flashcards.length,
+          flashcardProgresses: data.flashcardProgresses.length,
         },
         skipped: {
           folders: 0,
@@ -729,6 +900,9 @@ export async function restoreFullBackup(
           quizAttempts: 0,
           attemptAnswers: 0,
           mistakeRecords: 0,
+          flashcardDecks: 0,
+          flashcards: 0,
+          flashcardProgresses: 0,
         },
       }
     })
@@ -758,6 +932,10 @@ export async function restoreFullBackup(
       existingAttempts,
       existingAnswers,
       existingMistakeRecords,
+      existingFlashcardDecks,
+      existingFlashcardDeckTags,
+      existingFlashcards,
+      existingFlashcardProgresses,
     ] = await Promise.all([
       tx.orm.public.Folder.select('id', 'name', 'parentId', 'position').all(),
       tx.orm.public.Tag.select('id', 'normalizedName').all(),
@@ -768,6 +946,10 @@ export async function restoreFullBackup(
       tx.orm.public.QuizAttempt.select('id').all(),
       tx.orm.public.AttemptAnswer.select('id').all(),
       tx.orm.public.MistakeRecord.select('id', 'questionId').all(),
+      tx.orm.public.FlashcardDeck.select('id').all(),
+      tx.orm.public.FlashcardDeckTag.select('deckId', 'tagId').all(),
+      tx.orm.public.Flashcard.select('id').all(),
+      tx.orm.public.FlashcardProgress.select('id', 'flashcardId').all(),
     ])
 
     const dbFolderById = new Map(existingFolders.map((f) => [f.id.toLowerCase(), f]))
@@ -1213,6 +1395,167 @@ export async function restoreFullBackup(
       await tx.orm.public.MistakeRecord.createAndCount(chunk)
     }
 
+    // Merge FlashcardDecks, FlashcardDeckTags, Flashcards, FlashcardProgresses (v5+)
+    const existingDeckIds = new Set(existingFlashcardDecks.map((d) => d.id.toLowerCase()))
+    const existingDeckTagPairs = new Set(
+      existingFlashcardDeckTags.map((dt) => `${dt.deckId.toLowerCase()}:${dt.tagId.toLowerCase()}`),
+    )
+    const existingFlashcardIds = new Set(existingFlashcards.map((c) => c.id.toLowerCase()))
+    const existingProgressIds = new Set(existingFlashcardProgresses.map((p) => p.id.toLowerCase()))
+    const existingProgressCardIds = new Set(
+      existingFlashcardProgresses.map((p) => p.flashcardId.toLowerCase()),
+    )
+
+    const insertedDeckIds = new Set<string>()
+    const decksToInsert: Array<{
+      id: string
+      folderId: string
+      title: string
+      description: string | null
+      createdAt: Date
+      updatedAt: Date
+    }> = []
+    let skippedFlashcardDecks = 0
+
+    for (const deck of data.flashcardDecks) {
+      if (existingDeckIds.has(deck.id)) {
+        skippedFlashcardDecks += 1
+        continue
+      }
+      const mappedFolderId = folderIdMap.get(deck.folderId)
+      if (!mappedFolderId) continue
+      decksToInsert.push({
+        id: deck.id,
+        folderId: mappedFolderId,
+        title: deck.title,
+        description: deck.description,
+        createdAt: new Date(deck.createdAt),
+        updatedAt: new Date(deck.updatedAt),
+      })
+      insertedDeckIds.add(deck.id)
+      existingDeckIds.add(deck.id)
+    }
+
+    for (const chunk of chunkArray(decksToInsert, INSERT_CHUNK_SIZE)) {
+      await tx.orm.public.FlashcardDeck.createAndCount(chunk)
+    }
+
+    const deckTagsToInsert: Array<{ deckId: string; tagId: string; createdAt: Date }> = []
+    for (const link of data.flashcardDeckTags) {
+      if (!insertedDeckIds.has(link.deckId)) continue
+      const mappedTagId = tagIdMap.get(link.tagId)
+      if (!mappedTagId) continue
+      const pairKey = `${link.deckId}:${mappedTagId}`
+      if (existingDeckTagPairs.has(pairKey)) continue
+      existingDeckTagPairs.add(pairKey)
+      deckTagsToInsert.push({
+        deckId: link.deckId,
+        tagId: mappedTagId,
+        createdAt: new Date(link.createdAt),
+      })
+    }
+
+    for (const chunk of chunkArray(deckTagsToInsert, INSERT_CHUNK_SIZE)) {
+      await tx.orm.public.FlashcardDeckTag.createAndCount(chunk)
+    }
+
+    const flashcardIdMap = new Map<string, string>()
+    const cardsToInsert: Array<{
+      id: string
+      deckId: string
+      front: string
+      back: string
+      hint: string | null
+      frontImageUrl: string | null
+      backImageUrl: string | null
+      position: number
+      createdAt: Date
+      updatedAt: Date
+    }> = []
+    let skippedFlashcards = 0
+
+    for (const card of data.flashcards) {
+      if (!insertedDeckIds.has(card.deckId)) {
+        if (existingFlashcardIds.has(card.id)) {
+          flashcardIdMap.set(card.id, card.id)
+        }
+        skippedFlashcards += 1
+        continue
+      }
+      const finalCardId = existingFlashcardIds.has(card.id) ? crypto.randomUUID() : card.id
+      existingFlashcardIds.add(finalCardId)
+      flashcardIdMap.set(card.id, finalCardId)
+
+      cardsToInsert.push({
+        id: finalCardId,
+        deckId: card.deckId,
+        front: card.front,
+        back: card.back,
+        hint: card.hint,
+        frontImageUrl: card.frontImageUrl,
+        backImageUrl: card.backImageUrl,
+        position: card.position,
+        createdAt: new Date(card.createdAt),
+        updatedAt: new Date(card.updatedAt),
+      })
+    }
+
+    for (const chunk of chunkArray(cardsToInsert, INSERT_CHUNK_SIZE)) {
+      await tx.orm.public.Flashcard.createAndCount(chunk)
+    }
+
+    const progressesToInsert: Array<{
+      id: string
+      flashcardId: string
+      status: 'NEW' | 'LEARNING' | 'MASTERED'
+      intervalDays: number
+      streak: number
+      reviewCount: number
+      lapseCount: number
+      dueAt: Date | null
+      lastReviewedAt: Date | null
+      createdAt: Date
+      updatedAt: Date
+    }> = []
+    let skippedFlashcardProgresses = 0
+
+    for (const prog of data.flashcardProgresses) {
+      let resolvedCardId: string | null = null
+      const mapped = flashcardIdMap.get(prog.flashcardId)
+      if (mapped && existingFlashcardIds.has(mapped)) {
+        resolvedCardId = mapped
+      } else if (existingFlashcardIds.has(prog.flashcardId)) {
+        resolvedCardId = prog.flashcardId
+      }
+
+      if (!resolvedCardId || existingProgressCardIds.has(resolvedCardId.toLowerCase())) {
+        skippedFlashcardProgresses += 1
+        continue
+      }
+
+      const finalId = existingProgressIds.has(prog.id.toLowerCase()) ? crypto.randomUUID() : prog.id
+      existingProgressIds.add(finalId.toLowerCase())
+      existingProgressCardIds.add(resolvedCardId.toLowerCase())
+
+      progressesToInsert.push({
+        id: finalId,
+        flashcardId: resolvedCardId,
+        status: prog.status,
+        intervalDays: prog.intervalDays,
+        streak: prog.streak,
+        reviewCount: prog.reviewCount,
+        lapseCount: prog.lapseCount,
+        dueAt: prog.dueAt ? new Date(prog.dueAt) : null,
+        lastReviewedAt: prog.lastReviewedAt ? new Date(prog.lastReviewedAt) : null,
+        createdAt: new Date(prog.createdAt),
+        updatedAt: new Date(prog.updatedAt),
+      })
+    }
+
+    for (const chunk of chunkArray(progressesToInsert, INSERT_CHUNK_SIZE)) {
+      await tx.orm.public.FlashcardProgress.createAndCount(chunk)
+    }
+
     return {
       kind: 'full_backup' as const,
       mode: 'merge' as const,
@@ -1228,6 +1571,10 @@ export async function restoreFullBackup(
         quizAttempts: attemptsToInsert.length,
         attemptAnswers: answersToInsert.length,
         mistakeRecords: mistakeRecordsToInsert.length,
+        flashcardDecks: decksToInsert.length,
+        flashcardDeckTags: deckTagsToInsert.length,
+        flashcards: cardsToInsert.length,
+        flashcardProgresses: progressesToInsert.length,
       },
       skipped: {
         folders: skippedFolders,
@@ -1238,6 +1585,9 @@ export async function restoreFullBackup(
         quizAttempts: skippedQuizAttempts,
         attemptAnswers: skippedAttemptAnswers,
         mistakeRecords: skippedMistakeRecords,
+        flashcardDecks: skippedFlashcardDecks,
+        flashcards: skippedFlashcards,
+        flashcardProgresses: skippedFlashcardProgresses,
       },
     }
   })

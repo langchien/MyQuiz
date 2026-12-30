@@ -4,6 +4,7 @@ import { AppShell } from '@/components/app-shell'
 import { ThemeProvider } from '@/components/theme-provider'
 import { Toaster } from '@/components/ui/toast'
 import { TooltipProvider } from '@/components/ui/tooltip'
+import { getDueFlashcardCount } from '@/features/flashcards/queries'
 import { getSidebarFolderTree } from '@/features/folders/queries'
 import { getActiveMistakeCount } from '@/features/mistakes/queries'
 import { getSidebarTags } from '@/features/tags/queries'
@@ -42,10 +43,11 @@ export default async function RootLayout({
 }: Readonly<{
   children: React.ReactNode
 }>) {
-  const [sidebarData, tagData, mistakeCount] = await Promise.all([
+  const [sidebarData, tagData, mistakeCount, dueFlashcards] = await Promise.all([
     getSidebarFolderTree(),
     getSidebarTags(),
     getActiveMistakeCount(),
+    getDueFlashcardCount(),
   ])
 
   return (
@@ -67,6 +69,7 @@ export default async function RootLayout({
                 sidebarData={sidebarData}
                 tagData={tagData}
                 activeMistakeCount={mistakeCount.activeCount}
+                dueFlashcardCount={dueFlashcards.dueCount}
               >
                 {children}
               </AppShell>

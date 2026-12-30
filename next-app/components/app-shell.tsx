@@ -23,7 +23,9 @@ function isPracticeFocusRoute(pathname: string | null): boolean {
   return (
     /^\/sets\/[^/]+\/practice(?:\/|$)/.test(pathname) ||
     /^\/practice\/custom\/session(?:\/|$)/.test(pathname) ||
-    /^\/mistakes\/practice(?:\/|$)/.test(pathname)
+    /^\/mistakes\/practice(?:\/|$)/.test(pathname) ||
+    /^\/flashcards\/study(?:\/|$)/.test(pathname) ||
+    /^\/flashcards\/[^/]+\/study(?:\/|$)/.test(pathname)
   )
 }
 
@@ -31,11 +33,13 @@ export function AppShell({
   sidebarData,
   tagData,
   activeMistakeCount,
+  dueFlashcardCount,
   children,
 }: {
   sidebarData: SidebarFolderData
   tagData: SidebarTagData
   activeMistakeCount: number
+  dueFlashcardCount: number
   children: React.ReactNode
 }) {
   const pathname = usePathname()
@@ -53,6 +57,7 @@ export function AppShell({
             data={sidebarData}
             tagData={tagData}
             activeMistakeCount={activeMistakeCount}
+            dueFlashcardCount={dueFlashcardCount}
           />
         </div>
       </aside>
@@ -76,6 +81,7 @@ export function AppShell({
                     data={sidebarData}
                     tagData={tagData}
                     activeMistakeCount={activeMistakeCount}
+                    dueFlashcardCount={dueFlashcardCount}
                     onNavigate={() => setMobileOpen(false)}
                   />
                 </SheetContent>

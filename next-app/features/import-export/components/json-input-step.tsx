@@ -196,9 +196,10 @@ export function JsonInputStep({
                 />
 
                 <FieldDescription>
-                  Hỗ trợ cả 4 dạng bài (1 đáp án, nhiều đáp án, Đúng/Sai, điền từ) và Markdown. Bạn
-                  có thể dán nguyên phản hồi của Gemini kể cả khi có lời mở đầu hoặc dấu bao mã, sau
-                  đó bấm <span className="font-mono">Ctrl+Enter</span> để xem trước nhanh.
+                  Tự động nhận diện bộ đề Trắc nghiệm (4 dạng bài), bộ thẻ Flashcard và nhánh thư
+                  mục. Bạn có thể dán nguyên phản hồi của Gemini kể cả khi có khung mã{' '}
+                  <span className="font-mono">```json</span>, rồi bấm{' '}
+                  <span className="font-mono">Ctrl+Enter</span> để xem trước nhanh.
                 </FieldDescription>
               </Field>
             </FieldGroup>
@@ -237,8 +238,9 @@ export function JsonInputStep({
                     : 'Kéo thả tệp .json vào đây hoặc bấm nút chọn tệp'}
                 </p>
                 <p className="text-muted-foreground text-xs">
-                  Chấp nhận tệp <span className="font-mono">.json</span> chuẩn UTF-8: bộ đề lẻ (≤ 2
-                  MB, tối đa 500 câu) hoặc nhánh thư mục xuất từ GeminiQuiz (≤ 10 MB).
+                  Chấp nhận tệp <span className="font-mono">.json</span> chuẩn UTF-8: bộ đề Trắc
+                  nghiệm / bộ thẻ Flashcard lẻ (≤ 2 MB) hoặc nhánh thư mục xuất từ GeminiQuiz (≤ 10
+                  MB).
                 </p>
               </div>
 

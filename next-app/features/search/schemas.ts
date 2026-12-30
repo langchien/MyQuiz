@@ -33,21 +33,31 @@ export interface SearchableQuizSetItem {
   folderPath: string
 }
 
+export interface SearchableFlashcardDeckItem {
+  id: string
+  title: string
+  folderId: string
+  folderPath: string
+}
+
 export interface SearchableFolderItem {
   id: string
   name: string
   pathLabel: string
   totalQuizSetCount: number
+  totalFlashcardDeckCount: number
 }
 
 export interface SearchableTagItem {
   id: string
   name: string
   quizSetCount: number
+  flashcardDeckCount: number
 }
 
 export interface SearchableItems {
   quizSets: SearchableQuizSetItem[]
+  flashcardDecks: SearchableFlashcardDeckItem[]
   folders: SearchableFolderItem[]
   tags: SearchableTagItem[]
 }

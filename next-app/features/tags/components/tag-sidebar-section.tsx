@@ -44,21 +44,29 @@ type TagDialogState =
   | { kind: 'delete'; tag: SidebarTagItem }
   | null
 
-function parseActiveTagId(pathname: string | null): string | null {
+function parseActiveTagId(pathname: string | null, mode: 'quiz' | 'flashcards'): string | null {
   if (!pathname) return null
-  const match = pathname.match(/^\/tags\/([^/]+)/)
+  const match =
+    mode === 'flashcards'
+      ? pathname.match(/^\/flashcards\/tags\/([^/]+)/)
+      : pathname.match(/^\/tags\/([^/]+)/)
   return match?.[1] ?? null
 }
 
 export interface TagSidebarSectionProps {
   data: SidebarTagData
+  mode?: 'quiz' | 'flashcards'
   onNavigate?: () => void
 }
 
-export function TagSidebarSection({ data, onNavigate }: TagSidebarSectionProps) {
+export function TagSidebarSection({
+  data,
+  mode = 'quiz',
+  onNavigate,
+}: TagSidebarSectionProps) {
   const pathname = usePathname()
   const router = useRouter()
-  const activeTagId = parseActiveTagId(pathname)
+  const activeTagId = parseActiveTagId(pathname, mode)
 
   const [sectionOpen, setSectionOpen] = React.useState(true)
   const [dialogState, setDialogState] = React.useState<TagDialogState>(null)
@@ -148,6 +156,11 @@ export function TagSidebarSection({ data, onNavigate }: TagSidebarSectionProps) 
               <ul className="flex flex-col gap-0.5">
                 {data.tags.map((tag) => {
                   const isActive = activeTagId === tag.id
+                  const itemCount =
+                    mode === 'flashcards' ? tag.flashcardDeckCount : tag.quizSetCount
+                  const tagHref =
+                    mode === 'flashcards' ? `/flashcards/tags/${tag.id}` : `/tags/${tag.id}`
+                  const itemLabel = mode === 'flashcards' ? 'bộ thẻ' : 'bộ đề'
                   return (
                     <li key={tag.id}>
                       <div
@@ -159,9 +172,9 @@ export function TagSidebarSection({ data, onNavigate }: TagSidebarSectionProps) 
                         )}
                       >
                         <Link
-                          href={`/tags/${tag.id}`}
+                          href={tagHref}
                           onClick={onNavigate}
-                          title={`#${tag.name} (${tag.quizSetCount} bộ đề)`}
+                          title={`#${tag.name} (${itemCount} ${itemLabel})`}
                           className="focus-visible:ring-sidebar-ring flex min-w-0 flex-1 items-center justify-between gap-2 rounded-lg py-1.5 pr-1 text-sm outline-none focus-visible:ring-2"
                         >
                           <span className="flex min-w-0 items-center gap-1.5">
@@ -172,7 +185,7 @@ export function TagSidebarSection({ data, onNavigate }: TagSidebarSectionProps) 
                             <span className="truncate">{tag.name}</span>
                           </span>
                           <span className="text-muted-foreground shrink-0 text-xs tabular-nums">
-                            {tag.quizSetCount}
+                            {itemCount}
                           </span>
                         </Link>
 
@@ -240,7 +253,7 @@ export function TagSidebarSection({ data, onNavigate }: TagSidebarSectionProps) 
           target={dialogState?.kind === 'delete' ? dialogState.tag : null}
           onDeleted={(deleted) => {
             if (activeTagId === deleted.id) {
-              router.push('/')
+              router.push(mode === 'flashcards' ? '/flashcards' : '/')
             }
             router.refresh()
           }}

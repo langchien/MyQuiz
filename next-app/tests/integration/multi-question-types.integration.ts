@@ -373,9 +373,9 @@ describe('M13 multi-question-types integration (PostgreSQL TEST_DATABASE_URL)', 
     assert.equal(branchRes.quizSetCount, 1)
     assert.equal(branchRes.questionCount, 5)
 
-    // 3. Level 3 Full Backup (v4) -> Replace restore -> verify full fidelity
+    // 3. Level 3 Full Backup (latest schemaVersion) -> Replace restore -> verify full fidelity
     const lv3 = await exportFullBackup(testDb, { includeAssets: false })
-    assert.equal(lv3.payload.schemaVersion, 4)
+    assert.equal(lv3.payload.schemaVersion, EXPORT_SCHEMA_VERSION)
 
     await resetTestDatabase(testDb)
     const restoredV4 = await restoreFullBackup(testDb, {

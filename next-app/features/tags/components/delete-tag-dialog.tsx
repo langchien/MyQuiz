@@ -23,6 +23,7 @@ export interface DeleteTagTarget {
   id: string
   name: string
   quizSetCount: number
+  flashcardDeckCount?: number
 }
 
 export interface DeleteTagDialogProps {
@@ -52,12 +53,18 @@ function DeleteTagBody({ target, onClose, onDeleted }: DeleteTagBodyProps) {
         return
       }
 
+      const totalDetached =
+        result.data.detachedQuizSetCount + result.data.detachedFlashcardDeckCount
       toast.add({
         type: 'success',
         title: 'Đã xóa Tag',
         description:
-          result.data.detachedQuizSetCount > 0
-            ? `Đã xóa "#${result.data.name}" và gỡ liên kết khỏi ${result.data.detachedQuizSetCount} bộ đề (không xóa bộ đề).`
+          totalDetached > 0
+            ? `Đã xóa "#${result.data.name}" và gỡ liên kết khỏi ${result.data.detachedQuizSetCount} bộ đề${
+                result.data.detachedFlashcardDeckCount > 0
+                  ? ` và ${result.data.detachedFlashcardDeckCount} bộ thẻ Flashcard`
+                  : ''
+              }.`
             : `Tag "#${result.data.name}" đã được xóa.`,
       })
       onDeleted?.(result.data)
@@ -65,24 +72,31 @@ function DeleteTagBody({ target, onClose, onDeleted }: DeleteTagBodyProps) {
     })
   }
 
+  const totalAttached = target.quizSetCount + (target.flashcardDeckCount ?? 0)
+
   return (
     <>
       <AlertDialogHeader>
         <AlertDialogTitle>Xóa Tag &ldquo;#{target.name}&rdquo;?</AlertDialogTitle>
         <AlertDialogDescription>
-          {target.quizSetCount > 0
-            ? 'Thao tác này chỉ xóa Tag và gỡ liên kết khỏi các bộ đề đang gắn; toàn bộ bộ đề và lịch sử học tập vẫn được giữ nguyên.'
-            : 'Tag này hiện chưa được gắn vào bộ đề nào và có thể xóa ngay.'}
+          {totalAttached > 0
+            ? 'Thao tác này chỉ xóa Tag và gỡ liên kết khỏi các bộ đề / bộ thẻ đang gắn; toàn bộ dữ liệu và lịch sử học tập vẫn được giữ nguyên.'
+            : 'Tag này hiện chưa được gắn vào bộ đề hoặc bộ thẻ nào và có thể xóa ngay.'}
         </AlertDialogDescription>
       </AlertDialogHeader>
 
-      {target.quizSetCount > 0 ? (
+      {totalAttached > 0 ? (
         <Alert>
           <AlertTriangleIcon />
-          <AlertTitle>Đang gắn với {target.quizSetCount} bộ đề</AlertTitle>
+          <AlertTitle>
+            Đang gắn với {target.quizSetCount} bộ đề
+            {(target.flashcardDeckCount ?? 0) > 0
+              ? ` và ${target.flashcardDeckCount} bộ thẻ Flashcard`
+              : ''}
+          </AlertTitle>
           <AlertDescription>
-            Tag &ldquo;#{target.name}&rdquo; sẽ bị gỡ khỏi {target.quizSetCount} bộ đề sau khi xóa.
-            Các bộ đề vẫn nằm nguyên trong thư mục hiện tại.
+            Tag &ldquo;#{target.name}&rdquo; sẽ bị gỡ liên kết sau khi xóa. Toàn bộ bộ đề và bộ thẻ
+            vẫn nằm nguyên trong thư mục hiện tại.
           </AlertDescription>
         </Alert>
       ) : null}

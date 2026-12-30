@@ -24,8 +24,7 @@ function chunkStrings(values: readonly string[], size: number): string[][] {
 }
 
 /**
- * Checks whether any Question row currently references the given managed upload URL
- * (either via `imageUrl` or `explanationImageUrl`).
+ * Checks whether any Question or Flashcard row currently references the given managed upload URL.
  */
 export async function isUploadUrlReferencedInDb(dbClient: PrismaDb, url: string): Promise<boolean> {
   const filename = extractManagedUploadFilename(url)
@@ -34,13 +33,20 @@ export async function isUploadUrlReferencedInDb(dbClient: PrismaDb, url: string)
   }
   const canonicalUrl = buildManagedUploadUrl(filename)
 
-  const match = await dbClient.orm.public.Question.where((q) =>
-    or(q.imageUrl.eq(canonicalUrl), q.explanationImageUrl.eq(canonicalUrl)),
-  )
-    .select('id')
-    .first()
+  const [questionMatch, flashcardMatch] = await Promise.all([
+    dbClient.orm.public.Question.where((q) =>
+      or(q.imageUrl.eq(canonicalUrl), q.explanationImageUrl.eq(canonicalUrl)),
+    )
+      .select('id')
+      .first(),
+    dbClient.orm.public.Flashcard.where((c) =>
+      or(c.frontImageUrl.eq(canonicalUrl), c.backImageUrl.eq(canonicalUrl)),
+    )
+      .select('id')
+      .first(),
+  ])
 
-  return match !== null
+  return questionMatch !== null || flashcardMatch !== null
 }
 
 export type SafeDeleteUploadResult =
@@ -73,7 +79,7 @@ export async function deleteUploadedImageIfUnreferenced(
       return {
         ok: false,
         code: 'FILE_IN_USE',
-        error: 'Hình ảnh vẫn đang được sử dụng bởi một câu hỏi khác nên không thể xóa.',
+        error: 'Hình ảnh vẫn đang được sử dụng bởi một câu hỏi hoặc thẻ Flashcard khác nên không thể xóa.',
       }
     }
 
@@ -103,21 +109,34 @@ export async function deleteUploadedImageIfUnreferenced(
 
 /**
  * Collects the normalized set of managed upload filenames currently referenced
- * by any Question in PostgreSQL.
+ * by any Question or Flashcard in PostgreSQL.
  */
 export async function getReferencedManagedFilenames(dbClient: PrismaDb): Promise<Set<string>> {
-  const rows = await dbClient.orm.public.Question.where((q) =>
-    or(q.imageUrl.isNotNull(), q.explanationImageUrl.isNotNull()),
-  )
-    .select('imageUrl', 'explanationImageUrl')
-    .all()
+  const [questionRows, flashcardRows] = await Promise.all([
+    dbClient.orm.public.Question.where((q) =>
+      or(q.imageUrl.isNotNull(), q.explanationImageUrl.isNotNull()),
+    )
+      .select('imageUrl', 'explanationImageUrl')
+      .all(),
+    dbClient.orm.public.Flashcard.where((c) =>
+      or(c.frontImageUrl.isNotNull(), c.backImageUrl.isNotNull()),
+    )
+      .select('frontImageUrl', 'backImageUrl')
+      .all(),
+  ])
 
   const referenced = new Set<string>()
-  for (const row of rows) {
+  for (const row of questionRows) {
     const qFile = extractManagedUploadFilename(row.imageUrl)
     if (qFile) referenced.add(qFile)
     const expFile = extractManagedUploadFilename(row.explanationImageUrl)
     if (expFile) referenced.add(expFile)
+  }
+  for (const row of flashcardRows) {
+    const frontFile = extractManagedUploadFilename(row.frontImageUrl)
+    if (frontFile) referenced.add(frontFile)
+    const backFile = extractManagedUploadFilename(row.backImageUrl)
+    if (backFile) referenced.add(backFile)
   }
   return referenced
 }
@@ -156,17 +175,30 @@ export async function cleanupUnreferencedUploads(
   const stillReferenced = new Set<string>()
   try {
     for (const urlChunk of chunkStrings(candidateUrlList, IN_QUERY_CHUNK_SIZE)) {
-      const rows = await dbClient.orm.public.Question.where((q) =>
-        or(q.imageUrl.in(urlChunk), q.explanationImageUrl.in(urlChunk)),
-      )
-        .select('imageUrl', 'explanationImageUrl')
-        .all()
+      const [questionRows, flashcardRows] = await Promise.all([
+        dbClient.orm.public.Question.where((q) =>
+          or(q.imageUrl.in(urlChunk), q.explanationImageUrl.in(urlChunk)),
+        )
+          .select('imageUrl', 'explanationImageUrl')
+          .all(),
+        dbClient.orm.public.Flashcard.where((c) =>
+          or(c.frontImageUrl.in(urlChunk), c.backImageUrl.in(urlChunk)),
+        )
+          .select('frontImageUrl', 'backImageUrl')
+          .all(),
+      ])
 
-      for (const row of rows) {
+      for (const row of questionRows) {
         const qFile = extractManagedUploadFilename(row.imageUrl)
         if (qFile) stillReferenced.add(qFile)
         const expFile = extractManagedUploadFilename(row.explanationImageUrl)
         if (expFile) stillReferenced.add(expFile)
+      }
+      for (const row of flashcardRows) {
+        const frontFile = extractManagedUploadFilename(row.frontImageUrl)
+        if (frontFile) stillReferenced.add(frontFile)
+        const backFile = extractManagedUploadFilename(row.backImageUrl)
+        if (backFile) stillReferenced.add(backFile)
       }
     }
   } catch {

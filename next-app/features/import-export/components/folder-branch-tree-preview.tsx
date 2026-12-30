@@ -6,6 +6,7 @@ import {
   ChevronDownIcon,
   FileTextIcon,
   FolderIcon,
+  LayersIcon,
   TagIcon,
   TriangleAlertIcon,
 } from 'lucide-react'
@@ -25,7 +26,7 @@ const INITIAL_VISIBLE_WARNINGS = 5
 
 export function FolderBranchSummaryCards({ summary }: { summary: FolderBranchValidationSummary }) {
   return (
-    <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+    <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5">
       <Card>
         <CardHeader className="pb-2">
           <CardDescription>Thư mục</CardDescription>
@@ -34,7 +35,7 @@ export function FolderBranchSummaryCards({ summary }: { summary: FolderBranchVal
       </Card>
       <Card>
         <CardHeader className="pb-2">
-          <CardDescription>Bộ đề</CardDescription>
+          <CardDescription>Bộ đề Quiz</CardDescription>
           <CardTitle className="text-2xl">{summary.quizSetCount}</CardTitle>
         </CardHeader>
       </Card>
@@ -42,6 +43,12 @@ export function FolderBranchSummaryCards({ summary }: { summary: FolderBranchVal
         <CardHeader className="pb-2">
           <CardDescription>Câu hỏi</CardDescription>
           <CardTitle className="text-2xl">{summary.questionCount}</CardTitle>
+        </CardHeader>
+      </Card>
+      <Card>
+        <CardHeader className="pb-2">
+          <CardDescription>Bộ thẻ Flashcard</CardDescription>
+          <CardTitle className="text-2xl">{summary.flashcardDeckCount}</CardTitle>
         </CardHeader>
       </Card>
       <Card>
@@ -149,6 +156,7 @@ function BranchTreePreviewNode({
         <span className="font-medium">{displayName ?? node.name}</span>
         <Badge variant="outline" className="text-xs font-normal">
           {node.quizSets.length} bộ đề
+          {node.flashcardDecks.length > 0 ? ` · ${node.flashcardDecks.length} bộ thẻ` : ''}
           {node.children.length > 0 ? ` · ${node.children.length} thư mục con` : ''}
         </Badge>
       </div>
@@ -167,6 +175,30 @@ function BranchTreePreviewNode({
                 {set.questions.length} câu
               </Badge>
               {set.tags.map((tag) => (
+                <Badge key={tag} variant="outline" className="gap-1 text-xs font-normal">
+                  <TagIcon className="size-2.5" aria-hidden="true" />
+                  {tag}
+                </Badge>
+              ))}
+            </li>
+          ))}
+        </ul>
+      ) : null}
+
+      {node.flashcardDecks.length > 0 ? (
+        <ul className="flex flex-col gap-1">
+          {node.flashcardDecks.map((deck, idx) => (
+            <li
+              key={`deck-${deck.title}-${idx}`}
+              className="text-muted-foreground flex flex-wrap items-center gap-1.5 text-xs"
+              style={{ paddingLeft: `${Math.min(depth + 1, 7) * 16 + 4}px` }}
+            >
+              <LayersIcon className="size-3.5 shrink-0" aria-hidden="true" />
+              <span className="text-foreground">{deck.title}</span>
+              <Badge variant="secondary" className="text-xs font-normal">
+                {deck.cards.length} thẻ
+              </Badge>
+              {deck.tags.map((tag) => (
                 <Badge key={tag} variant="outline" className="gap-1 text-xs font-normal">
                   <TagIcon className="size-2.5" aria-hidden="true" />
                   {tag}

@@ -93,6 +93,7 @@ export interface TagSummary {
 
 export interface SidebarTagItem extends TagSummary {
   quizSetCount: number
+  flashcardDeckCount: number
 }
 
 export interface SidebarTagData {
@@ -106,6 +107,7 @@ export interface DeleteTagResult {
   id: string
   name: string
   detachedQuizSetCount: number
+  detachedFlashcardDeckCount: number
 }
 
 export interface AttachTagResult {

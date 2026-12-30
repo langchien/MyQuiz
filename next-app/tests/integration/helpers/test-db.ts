@@ -27,6 +27,10 @@ export function createTestDb(): PrismaDb {
 
 export async function resetTestDatabase(testDb: PrismaDb): Promise<void> {
   await testDb.transaction(async (tx) => {
+    await tx.orm.public.FlashcardProgress.where(all()).deleteAll()
+    await tx.orm.public.Flashcard.where(all()).deleteAll()
+    await tx.orm.public.FlashcardDeckTag.where(all()).deleteAll()
+    await tx.orm.public.FlashcardDeck.where(all()).deleteAll()
     await tx.orm.public.MistakeRecord.where(all()).deleteAll()
     await tx.orm.public.AttemptAnswer.where(all()).deleteAll()
     await tx.orm.public.QuizAttempt.where(all()).deleteAll()

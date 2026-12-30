@@ -144,6 +144,7 @@ export async function fetchMistakeWorkspaceData(dbClient: PrismaDb): Promise<Mis
         name: tag.name,
         normalizedName: tag.normalizedName,
         quizSetCount: tag.quizSetTags,
+        flashcardDeckCount: 0,
       }))
       .sort(compareTags)
 

@@ -237,27 +237,41 @@ export async function deleteFolder(
 
     const directChildren = allFolders.filter((f) => f.parentId === id).sort(compareFolderRows)
 
-    const directQuizSetAgg = await tx.orm.public.QuizSet.where({ folderId: id }).aggregate((a) => ({
-      count: a.count(),
-    }))
+    const [directQuizSetAgg, directDeckAgg] = await Promise.all([
+      tx.orm.public.QuizSet.where({ folderId: id }).aggregate((a) => ({
+        count: a.count(),
+      })),
+      tx.orm.public.FlashcardDeck.where({ folderId: id }).aggregate((a) => ({
+        count: a.count(),
+      })),
+    ])
     const directQuizSetCount = directQuizSetAgg.count
+    const directFlashcardDeckCount = directDeckAgg.count
+    const directItemCount = directQuizSetCount + directFlashcardDeckCount
 
     // Empty folder can always be deleted cleanly in one step
-    if (directChildren.length === 0 && directQuizSetCount === 0) {
+    if (directChildren.length === 0 && directItemCount === 0) {
       await tx.orm.public.Folder.where({ id }).deleteFirst()
       return {
         deletedFolderCount: 1,
         deletedQuizSetCount: 0,
+        deletedFlashcardDeckCount: 0,
         movedFolderCount: 0,
         movedQuizSetCount: 0,
+        movedFlashcardDeckCount: 0,
         parentId: targetFolder.parentId,
       }
     }
 
     if (mode === 'restrict') {
+      const parts: string[] = []
+      if (directChildren.length > 0) parts.push(`${directChildren.length} thư mục con trực tiếp`)
+      if (directQuizSetCount > 0) parts.push(`${directQuizSetCount} bộ đề trực tiếp`)
+      if (directFlashcardDeckCount > 0)
+        parts.push(`${directFlashcardDeckCount} bộ thẻ Flashcard trực tiếp`)
       throw new FolderServiceError(
         'FOLDER_NOT_EMPTY',
-        `Thư mục "${targetFolder.name}" vẫn còn dữ liệu bên trong (${directChildren.length} thư mục con trực tiếp, ${directQuizSetCount} bộ đề trực tiếp).`,
+        `Thư mục "${targetFolder.name}" vẫn còn dữ liệu bên trong (${parts.join(', ')}).`,
       )
     }
 
@@ -281,31 +295,38 @@ export async function deleteFolder(
         destinationNameSet.add(key)
       }
 
-      if (directQuizSetCount > 0) {
-        const quizDestinationId = reassignQuizSetsToFolderId ?? targetParentId
-        if (!quizDestinationId) {
+      if (directItemCount > 0) {
+        const itemDestinationId = reassignQuizSetsToFolderId ?? targetParentId
+        if (!itemDestinationId) {
           throw new FolderServiceError(
             'REASSIGN_TARGET_REQUIRED',
-            'Thư mục gốc đang chứa bộ đề. Vui lòng chọn một thư mục khác để chuyển bộ đề trước khi xóa.',
+            'Thư mục gốc đang chứa bộ đề hoặc bộ thẻ Flashcard. Vui lòng chọn một thư mục khác để chuyển dữ liệu trước khi xóa.',
           )
         }
-        if (quizDestinationId === id) {
+        if (itemDestinationId === id) {
           throw new FolderServiceError(
             'INVALID_REASSIGN_TARGET',
-            'Không thể chuyển bộ đề vào chính thư mục đang xóa.',
+            'Không thể chuyển dữ liệu vào chính thư mục đang xóa.',
           )
         }
-        const quizDestExists = allFolders.some((f) => f.id === quizDestinationId)
-        if (!quizDestExists) {
+        const destExists = allFolders.some((f) => f.id === itemDestinationId)
+        if (!destExists) {
           throw new FolderServiceError(
             'TARGET_FOLDER_NOT_FOUND',
-            'Thư mục đích để chuyển bộ đề không tồn tại.',
+            'Thư mục đích để chuyển dữ liệu không tồn tại.',
           )
         }
 
-        await tx.orm.public.QuizSet.where({ folderId: id }).updateAll({
-          folderId: quizDestinationId,
-        })
+        if (directQuizSetCount > 0) {
+          await tx.orm.public.QuizSet.where({ folderId: id }).updateAll({
+            folderId: itemDestinationId,
+          })
+        }
+        if (directFlashcardDeckCount > 0) {
+          await tx.orm.public.FlashcardDeck.where({ folderId: id }).updateAll({
+            folderId: itemDestinationId,
+          })
+        }
       }
 
       if (directChildren.length > 0) {
@@ -324,8 +345,10 @@ export async function deleteFolder(
       return {
         deletedFolderCount: 1,
         deletedQuizSetCount: 0,
+        deletedFlashcardDeckCount: 0,
         movedFolderCount: directChildren.length,
         movedQuizSetCount: directQuizSetCount,
+        movedFlashcardDeckCount: directFlashcardDeckCount,
         parentId: targetParentId,
       }
     }
@@ -333,10 +356,15 @@ export async function deleteFolder(
     // mode === 'delete_recursive'
     const subtreeIds = getSubtreeFolderIds(allFolders, id)
 
-    // Collect local upload URLs from questions inside the subtree before deleting
-    const subtreeSets = await tx.orm.public.QuizSet.where((s) => s.folderId.in(subtreeIds))
-      .select('id')
-      .all()
+    // Collect local upload URLs from questions and flashcards inside the subtree before deleting
+    const [subtreeSets, subtreeDecks] = await Promise.all([
+      tx.orm.public.QuizSet.where((s) => s.folderId.in(subtreeIds))
+        .select('id')
+        .all(),
+      tx.orm.public.FlashcardDeck.where((d) => d.folderId.in(subtreeIds))
+        .select('id')
+        .all(),
+    ])
     if (subtreeSets.length > 0) {
       const setIds = subtreeSets.map((s) => s.id)
       const questionImages = await tx.orm.public.Question.where((q) => q.quizSetId.in(setIds))
@@ -347,10 +375,23 @@ export async function deleteFolder(
         if (q.explanationImageUrl) candidateImageUrls.push(q.explanationImageUrl)
       }
     }
+    if (subtreeDecks.length > 0) {
+      const deckIds = subtreeDecks.map((d) => d.id)
+      const cardImages = await tx.orm.public.Flashcard.where((c) => c.deckId.in(deckIds))
+        .select('frontImageUrl', 'backImageUrl')
+        .all()
+      for (const c of cardImages) {
+        if (c.frontImageUrl) candidateImageUrls.push(c.frontImageUrl)
+        if (c.backImageUrl) candidateImageUrls.push(c.backImageUrl)
+      }
+    }
 
-    // 1. Delete all quiz sets inside subtree (QuizAttempt / AttemptAnswer stay intact via ON DELETE SET NULL)
+    // 1. Delete all quiz sets & flashcard decks inside subtree
     const deletedQuizSetCount = await tx.orm.public.QuizSet.where((s) =>
       s.folderId.in(subtreeIds),
+    ).deleteAndCount()
+    const deletedFlashcardDeckCount = await tx.orm.public.FlashcardDeck.where((d) =>
+      d.folderId.in(subtreeIds),
     ).deleteAndCount()
 
     // 2. Detach parent references inside subtree so self-referencing ON DELETE RESTRICT succeeds at any depth
@@ -366,8 +407,10 @@ export async function deleteFolder(
     return {
       deletedFolderCount,
       deletedQuizSetCount,
+      deletedFlashcardDeckCount,
       movedFolderCount: 0,
       movedQuizSetCount: 0,
+      movedFlashcardDeckCount: 0,
       parentId: targetFolder.parentId,
     }
   })

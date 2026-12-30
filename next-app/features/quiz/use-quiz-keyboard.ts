@@ -48,7 +48,10 @@ function hasOpenModalDialog(): boolean {
   if (typeof document === 'undefined') {
     return false
   }
-  return document.querySelector('[role="dialog"], [role="alertdialog"]') !== null
+  return (
+    document.querySelector('[role="dialog"]:not([data-slot="toast"]), [role="alertdialog"]') !==
+    null
+  )
 }
 
 export function useQuizKeyboard({

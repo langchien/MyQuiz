@@ -91,21 +91,31 @@ export function buildSearchableItems(
   sidebarData: Pick<SidebarFolderData, 'ok' | 'tree'>,
   tagData: Pick<SidebarTagData, 'ok' | 'tags'>,
 ): SearchableItems {
-  const items: SearchableItems = { quizSets: [], folders: [], tags: [] }
+  const items: SearchableItems = { quizSets: [], flashcardDecks: [], folders: [], tags: [] }
 
   const walk = (nodes: readonly FolderTreeNode[], parentPath: string) => {
     for (const node of nodes) {
       const pathLabel = parentPath ? `${parentPath} / ${node.name}` : node.name
+      const stats = computeSubtreeStats(node)
       items.folders.push({
         id: node.id,
         name: node.name,
         pathLabel,
-        totalQuizSetCount: computeSubtreeStats(node).quizSetCount,
+        totalQuizSetCount: stats.quizSetCount,
+        totalFlashcardDeckCount: stats.flashcardDeckCount,
       })
       for (const quizSet of node.quizSets) {
         items.quizSets.push({
           id: quizSet.id,
           title: quizSet.title,
+          folderId: node.id,
+          folderPath: pathLabel,
+        })
+      }
+      for (const deck of node.flashcardDecks ?? []) {
+        items.flashcardDecks.push({
+          id: deck.id,
+          title: deck.title,
           folderId: node.id,
           folderPath: pathLabel,
         })
@@ -120,7 +130,12 @@ export function buildSearchableItems(
 
   if (tagData.ok) {
     for (const tag of tagData.tags) {
-      items.tags.push({ id: tag.id, name: tag.name, quizSetCount: tag.quizSetCount })
+      items.tags.push({
+        id: tag.id,
+        name: tag.name,
+        quizSetCount: tag.quizSetCount,
+        flashcardDeckCount: tag.flashcardDeckCount ?? 0,
+      })
     }
   }
 

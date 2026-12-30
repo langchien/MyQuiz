@@ -5,6 +5,7 @@ import { useRouter } from 'next/navigation'
 import { CheckIcon } from 'lucide-react'
 import { Badge } from '@/components/ui/badge'
 import { toast } from '@/components/ui/toast'
+import { FlashcardImportPreviewStep } from '@/features/flashcards/public-client'
 import type {
   FlatFolderRow,
   FolderMutationData,
@@ -20,6 +21,10 @@ import {
   validateFolderBranchJson,
   type FolderBranchValidationResult,
 } from '@/lib/export-json-schema'
+import {
+  validateFlashcardImportJson,
+  type FlashcardImportValidationResult,
+} from '@/lib/flashcard-json-schema'
 import { normalizeTagNameForCompare } from '@/lib/tag-utils'
 import { cn } from '@/lib/utils'
 import { importQuizSetAction } from '../actions'
@@ -29,13 +34,14 @@ import { FolderBranchPreviewStep } from './folder-branch-preview-step'
 import { ImportPackageNotice } from './import-package-notice'
 import { ImportPreviewStep } from './import-preview-step'
 import { JsonInputStep, type ImportInputTab } from './json-input-step'
-import { SamplePromptBar } from './sample-prompt-bar'
+import { SamplePromptBar, type SamplePromptDomain } from './sample-prompt-bar'
 
 export interface ImportWorkspaceProps {
   sidebarData: SidebarFolderData
   availableTags?: readonly SidebarTagItem[]
   initialFolderId: string | null
   requestedFolderId?: string | null
+  initialPromptDomain?: SamplePromptDomain
 }
 
 function collectQuizSetsFromTree(nodes: readonly FolderTreeNode[]): SidebarQuizSetItem[] {
@@ -50,23 +56,53 @@ function collectQuizSetsFromTree(nodes: readonly FolderTreeNode[]): SidebarQuizS
   return result
 }
 
+function splitSuggestedTags(
+  suggestedTags: readonly string[],
+  availableTags: readonly SidebarTagItem[],
+) {
+  const tagByNormalized = new Map(availableTags.map((tag) => [tag.normalizedName, tag]))
+  const matchedIds: string[] = []
+  const unmatchedNames: string[] = []
+  const seenMatchedIds = new Set<string>()
+  const seenPendingNorm = new Set<string>()
+
+  for (const suggestedName of suggestedTags) {
+    const norm = normalizeTagNameForCompare(suggestedName)
+    const existing = tagByNormalized.get(norm)
+    if (existing) {
+      if (!seenMatchedIds.has(existing.id)) {
+        seenMatchedIds.add(existing.id)
+        matchedIds.push(existing.id)
+      }
+    } else if (!seenPendingNorm.has(norm)) {
+      seenPendingNorm.add(norm)
+      unmatchedNames.push(suggestedName)
+    }
+  }
+
+  return { matchedIds, unmatchedNames }
+}
+
+type PreviewKind = 'quiz_set' | 'flashcard_deck' | 'folder_branch' | 'full_backup' | 'unsupported_type'
+
 export function ImportWorkspace({
   sidebarData,
   availableTags = [],
   initialFolderId,
   requestedFolderId = null,
+  initialPromptDomain = 'quiz',
 }: ImportWorkspaceProps) {
   const router = useRouter()
 
   const [step, setStep] = React.useState<'input' | 'preview'>('input')
-  const [previewKind, setPreviewKind] = React.useState<
-    'quiz_set' | 'folder_branch' | 'full_backup' | 'unsupported_type'
-  >('quiz_set')
+  const [previewKind, setPreviewKind] = React.useState<PreviewKind>('quiz_set')
   const [unsupportedMessage, setUnsupportedMessage] = React.useState<string | null>(null)
   const [activeTab, setActiveTab] = React.useState<ImportInputTab>('paste')
   const [rawJson, setRawJson] = React.useState('')
   const [sourceFileName, setSourceFileName] = React.useState<string | null>(null)
   const [report, setReport] = React.useState<QuizImportPreviewReport | null>(null)
+  const [flashcardValidation, setFlashcardValidation] =
+    React.useState<FlashcardImportValidationResult | null>(null)
   const [branchValidation, setBranchValidation] =
     React.useState<FolderBranchValidationResult | null>(null)
   const [previewSeq, setPreviewSeq] = React.useState(0)
@@ -76,13 +112,11 @@ export function ImportWorkspace({
     initialFolderId,
   )
   const [title, setTitle] = React.useState('')
-
   if (initialFolderId !== prevInitialFolderId) {
     setPrevInitialFolderId(initialFolderId)
-    if (initialFolderId) {
-      setSelectedFolderId(initialFolderId)
-    }
+    if (initialFolderId) setSelectedFolderId(initialFolderId)
   }
+
   const [description, setDescription] = React.useState('')
   const [selectedTagIds, setSelectedTagIds] = React.useState<string[]>([])
   const [pendingNewTagNames, setPendingNewTagNames] = React.useState<string[]>([])
@@ -108,19 +142,13 @@ export function ImportWorkspace({
     () => new Set(availableTags.map((tag) => tag.id)),
     [availableTags],
   )
-
   const effectiveSelectedTagIds = React.useMemo(
     () => selectedTagIds.filter((id) => validTagIds.has(id)),
     [selectedTagIds, validTagIds],
   )
-
   const resolvedSelectedFolderId = React.useMemo(() => {
-    if (selectedFolderId && validFolderIds.has(selectedFolderId)) {
-      return selectedFolderId
-    }
-    if (initialFolderId && validFolderIds.has(initialFolderId)) {
-      return initialFolderId
-    }
+    if (selectedFolderId && validFolderIds.has(selectedFolderId)) return selectedFolderId
+    if (initialFolderId && validFolderIds.has(initialFolderId)) return initialFolderId
     return null
   }, [initialFolderId, selectedFolderId, validFolderIds])
 
@@ -130,27 +158,29 @@ export function ImportWorkspace({
     setSubmitError(null)
     setUnsupportedMessage(null)
 
+    if (detected.kind === 'flashcard_deck') {
+      setPreviewKind('flashcard_deck')
+      setFlashcardValidation(validateFlashcardImportJson(jsonContent))
+      setBranchValidation(null)
+      setReport(null)
+      setStep('preview')
+      return
+    }
+
     if (detected.kind === 'folder_branch') {
-      const nextBranchValidation = validateFolderBranchJson(jsonContent)
       setPreviewKind('folder_branch')
-      setBranchValidation(nextBranchValidation)
+      setBranchValidation(validateFolderBranchJson(jsonContent))
+      setFlashcardValidation(null)
       setReport(null)
       setStep('preview')
       return
     }
 
-    if (detected.kind === 'full_backup') {
-      setPreviewKind('full_backup')
+    if (detected.kind === 'full_backup' || detected.kind === 'unsupported_type') {
+      setPreviewKind(detected.kind)
+      if (detected.kind === 'unsupported_type') setUnsupportedMessage(detected.message)
       setBranchValidation(null)
-      setReport(null)
-      setStep('preview')
-      return
-    }
-
-    if (detected.kind === 'unsupported_type') {
-      setPreviewKind('unsupported_type')
-      setUnsupportedMessage(detected.message)
-      setBranchValidation(null)
+      setFlashcardValidation(null)
       setReport(null)
       setStep('preview')
       return
@@ -159,49 +189,25 @@ export function ImportWorkspace({
     const nextReport = buildImportPreview(jsonContent)
     setPreviewKind('quiz_set')
     setBranchValidation(null)
+    setFlashcardValidation(null)
     setReport(nextReport)
     setTitle(nextReport.suggestedTitle)
     setDescription(nextReport.suggestedDescription)
 
-    const tagByNormalized = new Map(availableTags.map((tag) => [tag.normalizedName, tag]))
-    const matchedIds: string[] = []
-    const unmatchedNames: string[] = []
-    const seenMatchedIds = new Set<string>()
-    const seenPendingNorm = new Set<string>()
-
-    for (const suggestedName of nextReport.suggestedTags) {
-      const norm = normalizeTagNameForCompare(suggestedName)
-      const existing = tagByNormalized.get(norm)
-      if (existing) {
-        if (!seenMatchedIds.has(existing.id)) {
-          seenMatchedIds.add(existing.id)
-          matchedIds.push(existing.id)
-        }
-      } else if (!seenPendingNorm.has(norm)) {
-        seenPendingNorm.add(norm)
-        unmatchedNames.push(suggestedName)
-      }
-    }
-
+    const { matchedIds, unmatchedNames } = splitSuggestedTags(
+      nextReport.suggestedTags,
+      availableTags,
+    )
     setSelectedTagIds(matchedIds)
     setPendingNewTagNames(unmatchedNames)
     setStep('preview')
-  }
-
-  const handleProceedToPreview = () => {
-    openPreviewWithJson(rawJson)
-  }
-
-  const handleFileLoaded = (content: string, fileName: string) => {
-    setRawJson(content)
-    setSourceFileName(fileName)
-    openPreviewWithJson(content)
   }
 
   const handleClear = () => {
     setRawJson('')
     setSourceFileName(null)
     setReport(null)
+    setFlashcardValidation(null)
     setBranchValidation(null)
     setPreviewKind('quiz_set')
     setUnsupportedMessage(null)
@@ -215,24 +221,15 @@ export function ImportWorkspace({
   const handleFolderCreated = (created: FolderMutationData) => {
     setCreatedFolders((prev) => [
       ...prev,
-      {
-        id: created.id,
-        name: created.name,
-        parentId: created.parentId,
-        position: created.position,
-      },
+      { id: created.id, name: created.name, parentId: created.parentId, position: created.position },
     ])
     setSelectedFolderId(created.id)
-    if (created.parentId) {
-      expandFolderInStorage(created.parentId)
-    }
+    if (created.parentId) expandFolderInStorage(created.parentId)
     router.refresh()
   }
 
   const handleSave = () => {
-    if (!report || !report.validation.valid || !resolvedSelectedFolderId) {
-      return
-    }
+    if (!report || !report.validation.valid || !resolvedSelectedFolderId) return
     const trimmedTitle = title.trim()
     if (trimmedTitle.length === 0) {
       setSubmitError('Tên bộ đề không được để trống.')
@@ -240,7 +237,6 @@ export function ImportWorkspace({
     }
 
     setSubmitError(null)
-
     startTransition(async () => {
       try {
         const result = await importQuizSetAction({
@@ -254,56 +250,31 @@ export function ImportWorkspace({
 
         if (!result.ok) {
           setSubmitError(result.error)
-          toast.add({
-            type: 'error',
-            title: 'Lưu bộ đề thất bại',
-            description: result.error,
-          })
+          toast.add({ type: 'error', title: 'Lưu bộ đề thất bại', description: result.error })
           return
         }
 
         const saved = result.data
         expandFolderInStorage(saved.folderId)
-
-        const extraNotes: string[] = []
-        if (saved.tagCount > 0) {
-          extraNotes.push(`gắn ${saved.tagCount} Tag`)
-        }
-        if (saved.regeneratedDuplicateIdCount > 0) {
-          extraNotes.push(
-            `${saved.regeneratedDuplicateIdCount} câu trùng ID với kho hiện có đã được cấp ID mới`,
-          )
-        }
-        if (saved.warningCount > 0) {
-          extraNotes.push(`${saved.warningCount} cảnh báo tùy chọn`)
-        }
-
-        const extraSuffix = extraNotes.length > 0 ? ` (${extraNotes.join('; ')}).` : '.'
-
         toast.add({
           type: 'success',
           title: 'Đã lưu bộ đề thành công',
-          description: `"${saved.title}" (${saved.questionCount} câu hỏi) đã được thêm vào "${saved.folderName}"${extraSuffix}`,
+          description: `"${saved.title}" (${saved.questionCount} câu hỏi) đã được thêm vào "${saved.folderName}".`,
         })
-
         router.push(`/sets/${saved.quizSetId}`)
         router.refresh()
       } catch {
         const fallbackError =
-          'Không thể gửi yêu cầu lưu bộ đề (có thể nội dung vượt giới hạn 2 MB hoặc kết nối tới máy chủ tạm gián đoạn). Vui lòng thử lại.'
+          'Không thể gửi yêu cầu lưu bộ đề (có thể nội dung vượt giới hạn 2 MB hoặc kết nối gián đoạn). Vui lòng thử lại.'
         setSubmitError(fallbackError)
-        toast.add({
-          type: 'error',
-          title: 'Lưu bộ đề thất bại',
-          description: fallbackError,
-        })
+        toast.add({ type: 'error', title: 'Lưu bộ đề thất bại', description: fallbackError })
       }
     })
   }
 
   return (
     <div className="flex flex-col gap-6">
-      <SamplePromptBar />
+      <SamplePromptBar initialDomain={initialPromptDomain} />
 
       <div className="flex flex-wrap items-center gap-2 text-sm" aria-label="Tiến trình Import">
         <Badge
@@ -318,7 +289,7 @@ export function ImportWorkspace({
         </span>
         <Badge variant={step === 'preview' ? 'default' : 'outline'} className="gap-1.5 px-2.5 py-1">
           <span>2</span>
-          <span>Xem trước & Lưu</span>
+          <span>Xem trước &amp; Lưu</span>
         </Badge>
       </div>
 
@@ -330,13 +301,29 @@ export function ImportWorkspace({
           onActiveTabChange={setActiveTab}
           onRawJsonChange={(value) => {
             setRawJson(value)
-            if (sourceFileName && value.trim().length === 0) {
-              setSourceFileName(null)
-            }
+            if (sourceFileName && value.trim().length === 0) setSourceFileName(null)
           }}
-          onFileLoaded={handleFileLoaded}
-          onProceedToPreview={handleProceedToPreview}
+          onFileLoaded={(content, fileName) => {
+            setRawJson(content)
+            setSourceFileName(fileName)
+            openPreviewWithJson(content)
+          }}
+          onProceedToPreview={() => openPreviewWithJson(rawJson)}
           onClear={handleClear}
+        />
+      ) : previewKind === 'flashcard_deck' && flashcardValidation ? (
+        <FlashcardImportPreviewStep
+          key={`flashcard-${previewSeq}`}
+          rawJson={rawJson}
+          validation={flashcardValidation}
+          sourceFileName={sourceFileName}
+          tree={effectiveTree}
+          initialFolderId={resolvedSelectedFolderId}
+          availableTags={availableTags}
+          onBackToInput={() => {
+            setActiveTab('paste')
+            setStep('input')
+          }}
         />
       ) : previewKind === 'folder_branch' && branchValidation ? (
         <FolderBranchPreviewStep

@@ -29,12 +29,14 @@ export function BackupExportCard({
   const switchId = React.useId()
   const items = [
     { label: 'Thư mục', value: stats.folders },
-    { label: 'Bộ đề', value: stats.quizSets },
+    { label: 'Bộ đề Quiz', value: stats.quizSets },
     { label: 'Câu hỏi', value: stats.questions },
     { label: 'Tag', value: stats.tags },
     { label: 'Phiên lịch sử', value: stats.quizAttempts },
-    { label: 'Câu đã trả lời', value: stats.attemptAnswers },
     { label: 'Kho câu sai', value: stats.mistakeRecords },
+    { label: 'Bộ thẻ Flashcard', value: stats.flashcardDecks },
+    { label: 'Thẻ Flashcard', value: stats.flashcards },
+    { label: 'Tiến độ SRS', value: stats.flashcardProgresses },
   ]
 
   const hasLocalImages = stats.localImages.referencedFiles > 0
@@ -50,8 +52,8 @@ export function BackupExportCard({
               <span>Sao lưu toàn bộ dữ liệu (Cấp 3)</span>
             </CardTitle>
             <CardDescription>
-              Xuất toàn bộ cây thư mục, bộ đề, câu hỏi (kèm ID cố định), Tag, lịch sử làm bài và Kho
-              câu sai ra một tệp{' '}
+              Xuất toàn bộ cây thư mục, bộ đề, câu hỏi (kèm ID cố định), Tag, lịch sử làm bài, Kho
+              câu sai và phân khu Flashcard (kèm lịch ôn SRS) ra một tệp{' '}
               <code className="bg-muted rounded px-1 py-0.5 font-mono text-xs">.json</code> duy nhất
               để lưu trữ định kỳ.
             </CardDescription>
@@ -69,7 +71,7 @@ export function BackupExportCard({
       </CardHeader>
 
       <CardContent className="flex flex-col gap-4">
-        <div className="grid grid-cols-2 gap-3 sm:grid-cols-4 lg:grid-cols-7">
+        <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5">
           {items.map((item) => (
             <div
               key={item.label}

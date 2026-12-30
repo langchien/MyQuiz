@@ -18,9 +18,9 @@ import type {
 } from '@prisma/orm-postgres/contract-types';
 
 export type StorageHash =
-  StorageHashBase<'a7b8e0e104ec40e8c00ef7de92453d2b0ba220595758805eca806021312f5434'>;
+  StorageHashBase<'79f52bc7dfa5609f761e5f28fb609ff510b7d64f3828b9ca6eafd889385a9cee'>;
 export type ExecutionHash =
-  ExecutionHashBase<'d5cc7104bd5e1d1d9f4132a8d8403e29bb357826952c854fa1043d1665c71ddc'>;
+  ExecutionHashBase<'0aeaeb56b63e08557f38296f98c938c891b2d090ffa053cc3dccaaf3c95ac901'>;
 export type ProfileHash =
   ProfileHashBase<'920532fde7341fbe4f5288c999ab3fa01252b7c83634ff4234ad3e8c751e2cc7'>;
 
@@ -293,6 +293,12 @@ type ParameterizedOutputTypeFunctions = PgParameterizedOutputTypes;
 type FieldTypeOverrides = {
   readonly public: {
     readonly models: {
+      readonly FlashcardProgress: {
+        readonly status: {
+          readonly output: 'NEW' | 'LEARNING' | 'MASTERED';
+          readonly input: 'NEW' | 'LEARNING' | 'MASTERED';
+        };
+      };
       readonly MistakeRecord: {
         readonly resolvedReason: {
           readonly output: 'AUTO_CORRECT' | 'MANUAL';
@@ -336,6 +342,12 @@ export type FieldInputTypes = FieldTypesFromDomain<
 >;
 type ColumnTypeOverrides = {
   readonly public: {
+    readonly flashcard_progresses: {
+      readonly status: {
+        readonly output: 'NEW' | 'LEARNING' | 'MASTERED';
+        readonly input: 'NEW' | 'LEARNING' | 'MASTERED';
+      };
+    };
     readonly mistake_records: {
       readonly resolved_reason: {
         readonly output: 'AUTO_CORRECT' | 'MANUAL';
@@ -389,6 +401,56 @@ export namespace Models {
     question: public_Question | null;
     readonly [RelationKeys]?: 'attempt' | 'question';
   };
+  export type public_Flashcard = {
+    back: FieldOutputTypes['public']['Flashcard']['back'];
+    backImageUrl: FieldOutputTypes['public']['Flashcard']['backImageUrl'];
+    createdAt: FieldOutputTypes['public']['Flashcard']['createdAt'];
+    deckId: FieldOutputTypes['public']['Flashcard']['deckId'];
+    front: FieldOutputTypes['public']['Flashcard']['front'];
+    frontImageUrl: FieldOutputTypes['public']['Flashcard']['frontImageUrl'];
+    hint: FieldOutputTypes['public']['Flashcard']['hint'];
+    id: FieldOutputTypes['public']['Flashcard']['id'];
+    position: FieldOutputTypes['public']['Flashcard']['position'];
+    updatedAt: FieldOutputTypes['public']['Flashcard']['updatedAt'];
+    deck: public_FlashcardDeck;
+    progress: public_FlashcardProgress | null;
+    readonly [RelationKeys]?: 'deck' | 'progress';
+  };
+  export type public_FlashcardDeck = {
+    createdAt: FieldOutputTypes['public']['FlashcardDeck']['createdAt'];
+    description: FieldOutputTypes['public']['FlashcardDeck']['description'];
+    folderId: FieldOutputTypes['public']['FlashcardDeck']['folderId'];
+    id: FieldOutputTypes['public']['FlashcardDeck']['id'];
+    title: FieldOutputTypes['public']['FlashcardDeck']['title'];
+    updatedAt: FieldOutputTypes['public']['FlashcardDeck']['updatedAt'];
+    cards: public_Flashcard[];
+    flashcardDeckTags: public_FlashcardDeckTag[];
+    folder: public_Folder;
+    readonly [RelationKeys]?: 'cards' | 'flashcardDeckTags' | 'folder';
+  };
+  export type public_FlashcardDeckTag = {
+    createdAt: FieldOutputTypes['public']['FlashcardDeckTag']['createdAt'];
+    deckId: FieldOutputTypes['public']['FlashcardDeckTag']['deckId'];
+    tagId: FieldOutputTypes['public']['FlashcardDeckTag']['tagId'];
+    deck: public_FlashcardDeck;
+    tag: public_Tag;
+    readonly [RelationKeys]?: 'deck' | 'tag';
+  };
+  export type public_FlashcardProgress = {
+    createdAt: FieldOutputTypes['public']['FlashcardProgress']['createdAt'];
+    dueAt: FieldOutputTypes['public']['FlashcardProgress']['dueAt'];
+    flashcardId: FieldOutputTypes['public']['FlashcardProgress']['flashcardId'];
+    id: FieldOutputTypes['public']['FlashcardProgress']['id'];
+    intervalDays: FieldOutputTypes['public']['FlashcardProgress']['intervalDays'];
+    lapseCount: FieldOutputTypes['public']['FlashcardProgress']['lapseCount'];
+    lastReviewedAt: FieldOutputTypes['public']['FlashcardProgress']['lastReviewedAt'];
+    reviewCount: FieldOutputTypes['public']['FlashcardProgress']['reviewCount'];
+    status: FieldOutputTypes['public']['FlashcardProgress']['status'];
+    streak: FieldOutputTypes['public']['FlashcardProgress']['streak'];
+    updatedAt: FieldOutputTypes['public']['FlashcardProgress']['updatedAt'];
+    flashcard: public_Flashcard;
+    readonly [RelationKeys]?: 'flashcard';
+  };
   export type public_Folder = {
     createdAt: FieldOutputTypes['public']['Folder']['createdAt'];
     id: FieldOutputTypes['public']['Folder']['id'];
@@ -397,9 +459,10 @@ export namespace Models {
     position: FieldOutputTypes['public']['Folder']['position'];
     updatedAt: FieldOutputTypes['public']['Folder']['updatedAt'];
     children: public_Folder[];
+    flashcardDecks: public_FlashcardDeck[];
     parent: public_Folder | null;
     quizSets: public_QuizSet[];
-    readonly [RelationKeys]?: 'children' | 'parent' | 'quizSets';
+    readonly [RelationKeys]?: 'children' | 'flashcardDecks' | 'parent' | 'quizSets';
   };
   export type public_MistakeRecord = {
     createdAt: FieldOutputTypes['public']['MistakeRecord']['createdAt'];
@@ -486,14 +549,19 @@ export namespace Models {
     name: FieldOutputTypes['public']['Tag']['name'];
     normalizedName: FieldOutputTypes['public']['Tag']['normalizedName'];
     updatedAt: FieldOutputTypes['public']['Tag']['updatedAt'];
+    flashcardDeckTags: public_FlashcardDeckTag[];
     quizSetTags: public_QuizSetTag[];
-    readonly [RelationKeys]?: 'quizSetTags';
+    readonly [RelationKeys]?: 'flashcardDeckTags' | 'quizSetTags';
   };
 }
 
 export declare const models: {
   public: {
     AttemptAnswer: Models.public_AttemptAnswer;
+    Flashcard: Models.public_Flashcard;
+    FlashcardDeck: Models.public_FlashcardDeck;
+    FlashcardDeckTag: Models.public_FlashcardDeckTag;
+    FlashcardProgress: Models.public_FlashcardProgress;
     Folder: Models.public_Folder;
     MistakeRecord: Models.public_MistakeRecord;
     Question: Models.public_Question;
@@ -618,6 +686,377 @@ type ContractBase = Omit<
                   readonly target: {
                     readonly namespaceId: 'public' & NamespaceId;
                     readonly tableName: 'questions';
+                    readonly columns: readonly ['id'];
+                  };
+                },
+              ];
+            };
+            readonly flashcard_deck_tags: {
+              columns: {
+                readonly created_at: {
+                  readonly dataType: 'pg/timestamptz';
+                  readonly codecId: 'pg/timestamptz-date@1';
+                  readonly nullable: false;
+                  readonly default: { readonly kind: 'function'; readonly expression: 'now()' };
+                  readonly typeParams: { readonly precision: 3 };
+                  readonly many: false;
+                };
+                readonly deck_id: {
+                  readonly dataType: 'pg/uuid';
+                  readonly codecId: 'pg/uuid@1';
+                  readonly nullable: false;
+                  readonly many: false;
+                };
+                readonly tag_id: {
+                  readonly dataType: 'pg/uuid';
+                  readonly codecId: 'pg/uuid@1';
+                  readonly nullable: false;
+                  readonly many: false;
+                };
+              };
+              primaryKey: { readonly columns: readonly ['deck_id', 'tag_id'] };
+              uniques: readonly [];
+              indexes: readonly [
+                {
+                  readonly name: 'flashcard_deck_tags_deck_id_idx_c038090d';
+                  readonly prefix: 'flashcard_deck_tags_deck_id_idx';
+                  readonly columns: readonly ['deck_id'];
+                  readonly unique: false;
+                },
+                {
+                  readonly name: 'flashcard_deck_tags_tag_id_idx_94b47830';
+                  readonly prefix: 'flashcard_deck_tags_tag_id_idx';
+                  readonly columns: readonly ['tag_id'];
+                  readonly unique: false;
+                },
+              ];
+              foreignKeys: readonly [
+                {
+                  readonly source: {
+                    readonly namespaceId: 'public' & NamespaceId;
+                    readonly tableName: 'flashcard_deck_tags';
+                    readonly columns: readonly ['deck_id'];
+                  };
+                  readonly target: {
+                    readonly namespaceId: 'public' & NamespaceId;
+                    readonly tableName: 'flashcard_decks';
+                    readonly columns: readonly ['id'];
+                  };
+                },
+                {
+                  readonly source: {
+                    readonly namespaceId: 'public' & NamespaceId;
+                    readonly tableName: 'flashcard_deck_tags';
+                    readonly columns: readonly ['tag_id'];
+                  };
+                  readonly target: {
+                    readonly namespaceId: 'public' & NamespaceId;
+                    readonly tableName: 'tags';
+                    readonly columns: readonly ['id'];
+                  };
+                },
+              ];
+            };
+            readonly flashcard_decks: {
+              columns: {
+                readonly created_at: {
+                  readonly dataType: 'pg/timestamptz';
+                  readonly codecId: 'pg/timestamptz-date@1';
+                  readonly nullable: false;
+                  readonly default: { readonly kind: 'function'; readonly expression: 'now()' };
+                  readonly typeParams: { readonly precision: 3 };
+                  readonly many: false;
+                };
+                readonly description: {
+                  readonly dataType: 'pg/text';
+                  readonly codecId: 'pg/text@1';
+                  readonly nullable: true;
+                  readonly many: false;
+                };
+                readonly folder_id: {
+                  readonly dataType: 'pg/uuid';
+                  readonly codecId: 'pg/uuid@1';
+                  readonly nullable: false;
+                  readonly many: false;
+                };
+                readonly id: {
+                  readonly dataType: 'pg/uuid';
+                  readonly codecId: 'pg/uuid@1';
+                  readonly nullable: false;
+                  readonly many: false;
+                };
+                readonly title: {
+                  readonly dataType: 'pg/text';
+                  readonly codecId: 'pg/text@1';
+                  readonly nullable: false;
+                  readonly many: false;
+                };
+                readonly updated_at: {
+                  readonly dataType: 'pg/timestamptz';
+                  readonly codecId: 'pg/timestamptz-date@1';
+                  readonly nullable: false;
+                  readonly default: { readonly kind: 'function'; readonly expression: 'now()' };
+                  readonly typeParams: { readonly precision: 3 };
+                  readonly many: false;
+                };
+              };
+              primaryKey: { readonly columns: readonly ['id'] };
+              uniques: readonly [];
+              indexes: readonly [
+                {
+                  readonly name: 'flashcard_decks_folder_id_idx_61252c35';
+                  readonly prefix: 'flashcard_decks_folder_id_idx';
+                  readonly columns: readonly ['folder_id'];
+                  readonly unique: false;
+                },
+                {
+                  readonly name: 'flashcard_decks_folder_id_updated_at_idx_5a07aafa';
+                  readonly prefix: 'flashcard_decks_folder_id_updated_at_idx';
+                  readonly columns: readonly [
+                    'folder_id',
+                    { readonly name: 'updated_at'; readonly direction: 'desc' },
+                  ];
+                  readonly unique: false;
+                },
+              ];
+              foreignKeys: readonly [
+                {
+                  readonly source: {
+                    readonly namespaceId: 'public' & NamespaceId;
+                    readonly tableName: 'flashcard_decks';
+                    readonly columns: readonly ['folder_id'];
+                  };
+                  readonly target: {
+                    readonly namespaceId: 'public' & NamespaceId;
+                    readonly tableName: 'folders';
+                    readonly columns: readonly ['id'];
+                  };
+                },
+              ];
+            };
+            readonly flashcard_progresses: {
+              columns: {
+                readonly created_at: {
+                  readonly dataType: 'pg/timestamptz';
+                  readonly codecId: 'pg/timestamptz-date@1';
+                  readonly nullable: false;
+                  readonly default: { readonly kind: 'function'; readonly expression: 'now()' };
+                  readonly typeParams: { readonly precision: 3 };
+                  readonly many: false;
+                };
+                readonly due_at: {
+                  readonly dataType: 'pg/timestamptz';
+                  readonly codecId: 'pg/timestamptz-date@1';
+                  readonly nullable: true;
+                  readonly typeParams: { readonly precision: 3 };
+                  readonly many: false;
+                };
+                readonly flashcard_id: {
+                  readonly dataType: 'pg/uuid';
+                  readonly codecId: 'pg/uuid@1';
+                  readonly nullable: false;
+                  readonly many: false;
+                };
+                readonly id: {
+                  readonly dataType: 'pg/uuid';
+                  readonly codecId: 'pg/uuid@1';
+                  readonly nullable: false;
+                  readonly many: false;
+                };
+                readonly interval_days: {
+                  readonly dataType: 'pg/int4';
+                  readonly codecId: 'pg/int4@1';
+                  readonly nullable: false;
+                  readonly default: {
+                    readonly kind: 'literal';
+                    readonly value: DefaultLiteralValue<'pg/int4@1', 0>;
+                  };
+                  readonly many: false;
+                };
+                readonly lapse_count: {
+                  readonly dataType: 'pg/int4';
+                  readonly codecId: 'pg/int4@1';
+                  readonly nullable: false;
+                  readonly default: {
+                    readonly kind: 'literal';
+                    readonly value: DefaultLiteralValue<'pg/int4@1', 0>;
+                  };
+                  readonly many: false;
+                };
+                readonly last_reviewed_at: {
+                  readonly dataType: 'pg/timestamptz';
+                  readonly codecId: 'pg/timestamptz-date@1';
+                  readonly nullable: true;
+                  readonly typeParams: { readonly precision: 3 };
+                  readonly many: false;
+                };
+                readonly review_count: {
+                  readonly dataType: 'pg/int4';
+                  readonly codecId: 'pg/int4@1';
+                  readonly nullable: false;
+                  readonly default: {
+                    readonly kind: 'literal';
+                    readonly value: DefaultLiteralValue<'pg/int4@1', 0>;
+                  };
+                  readonly many: false;
+                };
+                readonly status: {
+                  readonly dataType: 'pg/text';
+                  readonly codecId: 'pg/text@1';
+                  readonly nullable: false;
+                  readonly default: {
+                    readonly kind: 'literal';
+                    readonly value: DefaultLiteralValue<'pg/text@1', 'NEW'>;
+                  };
+                  readonly many: false;
+                };
+                readonly streak: {
+                  readonly dataType: 'pg/int4';
+                  readonly codecId: 'pg/int4@1';
+                  readonly nullable: false;
+                  readonly default: {
+                    readonly kind: 'literal';
+                    readonly value: DefaultLiteralValue<'pg/int4@1', 0>;
+                  };
+                  readonly many: false;
+                };
+                readonly updated_at: {
+                  readonly dataType: 'pg/timestamptz';
+                  readonly codecId: 'pg/timestamptz-date@1';
+                  readonly nullable: false;
+                  readonly default: { readonly kind: 'function'; readonly expression: 'now()' };
+                  readonly typeParams: { readonly precision: 3 };
+                  readonly many: false;
+                };
+              };
+              primaryKey: { readonly columns: readonly ['id'] };
+              uniques: readonly [{ readonly columns: readonly ['flashcard_id'] }];
+              indexes: readonly [
+                {
+                  readonly name: 'flashcard_progresses_due_at_idx_266b4393';
+                  readonly prefix: 'flashcard_progresses_due_at_idx';
+                  readonly columns: readonly ['due_at'];
+                  readonly unique: false;
+                },
+                {
+                  readonly name: 'flashcard_progresses_status_due_at_idx_4934f71d';
+                  readonly prefix: 'flashcard_progresses_status_due_at_idx';
+                  readonly columns: readonly ['status', 'due_at'];
+                  readonly unique: false;
+                },
+              ];
+              foreignKeys: readonly [
+                {
+                  readonly source: {
+                    readonly namespaceId: 'public' & NamespaceId;
+                    readonly tableName: 'flashcard_progresses';
+                    readonly columns: readonly ['flashcard_id'];
+                  };
+                  readonly target: {
+                    readonly namespaceId: 'public' & NamespaceId;
+                    readonly tableName: 'flashcards';
+                    readonly columns: readonly ['id'];
+                  };
+                },
+              ];
+            };
+            readonly flashcards: {
+              columns: {
+                readonly back: {
+                  readonly dataType: 'pg/text';
+                  readonly codecId: 'pg/text@1';
+                  readonly nullable: false;
+                  readonly many: false;
+                };
+                readonly back_image_url: {
+                  readonly dataType: 'pg/text';
+                  readonly codecId: 'pg/text@1';
+                  readonly nullable: true;
+                  readonly many: false;
+                };
+                readonly created_at: {
+                  readonly dataType: 'pg/timestamptz';
+                  readonly codecId: 'pg/timestamptz-date@1';
+                  readonly nullable: false;
+                  readonly default: { readonly kind: 'function'; readonly expression: 'now()' };
+                  readonly typeParams: { readonly precision: 3 };
+                  readonly many: false;
+                };
+                readonly deck_id: {
+                  readonly dataType: 'pg/uuid';
+                  readonly codecId: 'pg/uuid@1';
+                  readonly nullable: false;
+                  readonly many: false;
+                };
+                readonly front: {
+                  readonly dataType: 'pg/text';
+                  readonly codecId: 'pg/text@1';
+                  readonly nullable: false;
+                  readonly many: false;
+                };
+                readonly front_image_url: {
+                  readonly dataType: 'pg/text';
+                  readonly codecId: 'pg/text@1';
+                  readonly nullable: true;
+                  readonly many: false;
+                };
+                readonly hint: {
+                  readonly dataType: 'pg/text';
+                  readonly codecId: 'pg/text@1';
+                  readonly nullable: true;
+                  readonly many: false;
+                };
+                readonly id: {
+                  readonly dataType: 'pg/uuid';
+                  readonly codecId: 'pg/uuid@1';
+                  readonly nullable: false;
+                  readonly many: false;
+                };
+                readonly position: {
+                  readonly dataType: 'pg/int4';
+                  readonly codecId: 'pg/int4@1';
+                  readonly nullable: false;
+                  readonly default: {
+                    readonly kind: 'literal';
+                    readonly value: DefaultLiteralValue<'pg/int4@1', 0>;
+                  };
+                  readonly many: false;
+                };
+                readonly updated_at: {
+                  readonly dataType: 'pg/timestamptz';
+                  readonly codecId: 'pg/timestamptz-date@1';
+                  readonly nullable: false;
+                  readonly default: { readonly kind: 'function'; readonly expression: 'now()' };
+                  readonly typeParams: { readonly precision: 3 };
+                  readonly many: false;
+                };
+              };
+              primaryKey: { readonly columns: readonly ['id'] };
+              uniques: readonly [];
+              indexes: readonly [
+                {
+                  readonly name: 'flashcards_deck_id_idx_c038090d';
+                  readonly prefix: 'flashcards_deck_id_idx';
+                  readonly columns: readonly ['deck_id'];
+                  readonly unique: false;
+                },
+                {
+                  readonly name: 'flashcards_deck_id_position_idx_818549cc';
+                  readonly prefix: 'flashcards_deck_id_position_idx';
+                  readonly columns: readonly ['deck_id', 'position'];
+                  readonly unique: false;
+                },
+              ];
+              foreignKeys: readonly [
+                {
+                  readonly source: {
+                    readonly namespaceId: 'public' & NamespaceId;
+                    readonly tableName: 'flashcards';
+                    readonly columns: readonly ['deck_id'];
+                  };
+                  readonly target: {
+                    readonly namespaceId: 'public' & NamespaceId;
+                    readonly tableName: 'flashcard_decks';
                     readonly columns: readonly ['id'];
                   };
                 },
@@ -1330,6 +1769,10 @@ type ContractBase = Omit<
               readonly kind: 'valueSet';
               readonly values: readonly ['QUIZ_SET', 'CUSTOM_PRACTICE', 'MISTAKE_REVIEW'];
             };
+            readonly FlashcardStatus: {
+              readonly kind: 'valueSet';
+              readonly values: readonly ['NEW', 'LEARNING', 'MASTERED'];
+            };
             readonly MistakeResolveReason: {
               readonly kind: 'valueSet';
               readonly values: readonly ['AUTO_CORRECT', 'MANUAL'];
@@ -1361,6 +1804,22 @@ type ContractBase = Omit<
     readonly attempt_answers: {
       readonly namespace: 'public' & NamespaceId;
       readonly model: 'AttemptAnswer';
+    };
+    readonly flashcard_deck_tags: {
+      readonly namespace: 'public' & NamespaceId;
+      readonly model: 'FlashcardDeckTag';
+    };
+    readonly flashcard_decks: {
+      readonly namespace: 'public' & NamespaceId;
+      readonly model: 'FlashcardDeck';
+    };
+    readonly flashcard_progresses: {
+      readonly namespace: 'public' & NamespaceId;
+      readonly model: 'FlashcardProgress';
+    };
+    readonly flashcards: {
+      readonly namespace: 'public' & NamespaceId;
+      readonly model: 'Flashcard';
     };
     readonly folders: { readonly namespace: 'public' & NamespaceId; readonly model: 'Folder' };
     readonly mistake_records: {
@@ -1468,6 +1927,331 @@ type ContractBase = Omit<
               };
             };
           };
+          readonly Flashcard: {
+            readonly fields: {
+              readonly back: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
+              };
+              readonly backImageUrl: {
+                readonly nullable: true;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
+              };
+              readonly createdAt: {
+                readonly nullable: false;
+                readonly type: {
+                  readonly kind: 'scalar';
+                  readonly codecId: 'pg/timestamptz-date@1';
+                  readonly typeParams: { readonly precision: 3 };
+                };
+              };
+              readonly deckId: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/uuid@1' };
+              };
+              readonly front: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
+              };
+              readonly frontImageUrl: {
+                readonly nullable: true;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
+              };
+              readonly hint: {
+                readonly nullable: true;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
+              };
+              readonly id: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/uuid@1' };
+              };
+              readonly position: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/int4@1' };
+              };
+              readonly updatedAt: {
+                readonly nullable: false;
+                readonly type: {
+                  readonly kind: 'scalar';
+                  readonly codecId: 'pg/timestamptz-date@1';
+                  readonly typeParams: { readonly precision: 3 };
+                };
+              };
+            };
+            readonly relations: {
+              readonly deck: {
+                readonly to: {
+                  readonly namespace: 'public' & NamespaceId;
+                  readonly model: 'FlashcardDeck';
+                };
+                readonly cardinality: 'N:1';
+                readonly nullable: false;
+                readonly on: {
+                  readonly localFields: readonly ['deckId'];
+                  readonly targetFields: readonly ['id'];
+                };
+              };
+              readonly progress: {
+                readonly to: {
+                  readonly namespace: 'public' & NamespaceId;
+                  readonly model: 'FlashcardProgress';
+                };
+                readonly cardinality: '1:1';
+                readonly nullable: true;
+                readonly on: {
+                  readonly localFields: readonly ['id'];
+                  readonly targetFields: readonly ['flashcardId'];
+                };
+              };
+            };
+            readonly storage: {
+              readonly table: 'flashcards';
+              readonly namespaceId: 'public';
+              readonly fields: {
+                readonly back: { readonly column: 'back' };
+                readonly backImageUrl: { readonly column: 'back_image_url' };
+                readonly createdAt: { readonly column: 'created_at' };
+                readonly deckId: { readonly column: 'deck_id' };
+                readonly front: { readonly column: 'front' };
+                readonly frontImageUrl: { readonly column: 'front_image_url' };
+                readonly hint: { readonly column: 'hint' };
+                readonly id: { readonly column: 'id' };
+                readonly position: { readonly column: 'position' };
+                readonly updatedAt: { readonly column: 'updated_at' };
+              };
+            };
+          };
+          readonly FlashcardDeck: {
+            readonly fields: {
+              readonly createdAt: {
+                readonly nullable: false;
+                readonly type: {
+                  readonly kind: 'scalar';
+                  readonly codecId: 'pg/timestamptz-date@1';
+                  readonly typeParams: { readonly precision: 3 };
+                };
+              };
+              readonly description: {
+                readonly nullable: true;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
+              };
+              readonly folderId: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/uuid@1' };
+              };
+              readonly id: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/uuid@1' };
+              };
+              readonly title: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
+              };
+              readonly updatedAt: {
+                readonly nullable: false;
+                readonly type: {
+                  readonly kind: 'scalar';
+                  readonly codecId: 'pg/timestamptz-date@1';
+                  readonly typeParams: { readonly precision: 3 };
+                };
+              };
+            };
+            readonly relations: {
+              readonly cards: {
+                readonly to: {
+                  readonly namespace: 'public' & NamespaceId;
+                  readonly model: 'Flashcard';
+                };
+                readonly cardinality: '1:N';
+                readonly on: {
+                  readonly localFields: readonly ['id'];
+                  readonly targetFields: readonly ['deckId'];
+                };
+              };
+              readonly flashcardDeckTags: {
+                readonly to: {
+                  readonly namespace: 'public' & NamespaceId;
+                  readonly model: 'FlashcardDeckTag';
+                };
+                readonly cardinality: '1:N';
+                readonly on: {
+                  readonly localFields: readonly ['id'];
+                  readonly targetFields: readonly ['deckId'];
+                };
+              };
+              readonly folder: {
+                readonly to: {
+                  readonly namespace: 'public' & NamespaceId;
+                  readonly model: 'Folder';
+                };
+                readonly cardinality: 'N:1';
+                readonly nullable: false;
+                readonly on: {
+                  readonly localFields: readonly ['folderId'];
+                  readonly targetFields: readonly ['id'];
+                };
+              };
+            };
+            readonly storage: {
+              readonly table: 'flashcard_decks';
+              readonly namespaceId: 'public';
+              readonly fields: {
+                readonly createdAt: { readonly column: 'created_at' };
+                readonly description: { readonly column: 'description' };
+                readonly folderId: { readonly column: 'folder_id' };
+                readonly id: { readonly column: 'id' };
+                readonly title: { readonly column: 'title' };
+                readonly updatedAt: { readonly column: 'updated_at' };
+              };
+            };
+          };
+          readonly FlashcardDeckTag: {
+            readonly fields: {
+              readonly createdAt: {
+                readonly nullable: false;
+                readonly type: {
+                  readonly kind: 'scalar';
+                  readonly codecId: 'pg/timestamptz-date@1';
+                  readonly typeParams: { readonly precision: 3 };
+                };
+              };
+              readonly deckId: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/uuid@1' };
+              };
+              readonly tagId: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/uuid@1' };
+              };
+            };
+            readonly relations: {
+              readonly deck: {
+                readonly to: {
+                  readonly namespace: 'public' & NamespaceId;
+                  readonly model: 'FlashcardDeck';
+                };
+                readonly cardinality: 'N:1';
+                readonly nullable: false;
+                readonly on: {
+                  readonly localFields: readonly ['deckId'];
+                  readonly targetFields: readonly ['id'];
+                };
+              };
+              readonly tag: {
+                readonly to: { readonly namespace: 'public' & NamespaceId; readonly model: 'Tag' };
+                readonly cardinality: 'N:1';
+                readonly nullable: false;
+                readonly on: {
+                  readonly localFields: readonly ['tagId'];
+                  readonly targetFields: readonly ['id'];
+                };
+              };
+            };
+            readonly storage: {
+              readonly table: 'flashcard_deck_tags';
+              readonly namespaceId: 'public';
+              readonly fields: {
+                readonly createdAt: { readonly column: 'created_at' };
+                readonly deckId: { readonly column: 'deck_id' };
+                readonly tagId: { readonly column: 'tag_id' };
+              };
+            };
+          };
+          readonly FlashcardProgress: {
+            readonly fields: {
+              readonly createdAt: {
+                readonly nullable: false;
+                readonly type: {
+                  readonly kind: 'scalar';
+                  readonly codecId: 'pg/timestamptz-date@1';
+                  readonly typeParams: { readonly precision: 3 };
+                };
+              };
+              readonly dueAt: {
+                readonly nullable: true;
+                readonly type: {
+                  readonly kind: 'scalar';
+                  readonly codecId: 'pg/timestamptz-date@1';
+                  readonly typeParams: { readonly precision: 3 };
+                };
+              };
+              readonly flashcardId: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/uuid@1' };
+              };
+              readonly id: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/uuid@1' };
+              };
+              readonly intervalDays: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/int4@1' };
+              };
+              readonly lapseCount: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/int4@1' };
+              };
+              readonly lastReviewedAt: {
+                readonly nullable: true;
+                readonly type: {
+                  readonly kind: 'scalar';
+                  readonly codecId: 'pg/timestamptz-date@1';
+                  readonly typeParams: { readonly precision: 3 };
+                };
+              };
+              readonly reviewCount: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/int4@1' };
+              };
+              readonly status: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
+              };
+              readonly streak: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/int4@1' };
+              };
+              readonly updatedAt: {
+                readonly nullable: false;
+                readonly type: {
+                  readonly kind: 'scalar';
+                  readonly codecId: 'pg/timestamptz-date@1';
+                  readonly typeParams: { readonly precision: 3 };
+                };
+              };
+            };
+            readonly relations: {
+              readonly flashcard: {
+                readonly to: {
+                  readonly namespace: 'public' & NamespaceId;
+                  readonly model: 'Flashcard';
+                };
+                readonly cardinality: 'N:1';
+                readonly nullable: false;
+                readonly on: {
+                  readonly localFields: readonly ['flashcardId'];
+                  readonly targetFields: readonly ['id'];
+                };
+              };
+            };
+            readonly storage: {
+              readonly table: 'flashcard_progresses';
+              readonly namespaceId: 'public';
+              readonly fields: {
+                readonly createdAt: { readonly column: 'created_at' };
+                readonly dueAt: { readonly column: 'due_at' };
+                readonly flashcardId: { readonly column: 'flashcard_id' };
+                readonly id: { readonly column: 'id' };
+                readonly intervalDays: { readonly column: 'interval_days' };
+                readonly lapseCount: { readonly column: 'lapse_count' };
+                readonly lastReviewedAt: { readonly column: 'last_reviewed_at' };
+                readonly reviewCount: { readonly column: 'review_count' };
+                readonly status: { readonly column: 'status' };
+                readonly streak: { readonly column: 'streak' };
+                readonly updatedAt: { readonly column: 'updated_at' };
+              };
+            };
+          };
           readonly Folder: {
             readonly fields: {
               readonly createdAt: {
@@ -1513,6 +2297,17 @@ type ContractBase = Omit<
                 readonly on: {
                   readonly localFields: readonly ['id'];
                   readonly targetFields: readonly ['parentId'];
+                };
+              };
+              readonly flashcardDecks: {
+                readonly to: {
+                  readonly namespace: 'public' & NamespaceId;
+                  readonly model: 'FlashcardDeck';
+                };
+                readonly cardinality: '1:N';
+                readonly on: {
+                  readonly localFields: readonly ['id'];
+                  readonly targetFields: readonly ['folderId'];
                 };
               };
               readonly parent: {
@@ -2098,6 +2893,17 @@ type ContractBase = Omit<
               };
             };
             readonly relations: {
+              readonly flashcardDeckTags: {
+                readonly to: {
+                  readonly namespace: 'public' & NamespaceId;
+                  readonly model: 'FlashcardDeckTag';
+                };
+                readonly cardinality: '1:N';
+                readonly on: {
+                  readonly localFields: readonly ['id'];
+                  readonly targetFields: readonly ['tagId'];
+                };
+              };
               readonly quizSetTags: {
                 readonly to: {
                   readonly namespace: 'public' & NamespaceId;
@@ -2132,6 +2938,14 @@ type ContractBase = Omit<
               { readonly name: 'MISTAKE_REVIEW'; readonly value: 'MISTAKE_REVIEW' },
             ];
           };
+          readonly FlashcardStatus: {
+            readonly codecId: 'pg/text@1';
+            readonly members: readonly [
+              { readonly name: 'NEW'; readonly value: 'NEW' },
+              { readonly name: 'LEARNING'; readonly value: 'LEARNING' },
+              { readonly name: 'MASTERED'; readonly value: 'MASTERED' },
+            ];
+          };
           readonly MistakeResolveReason: {
             readonly codecId: 'pg/text@1';
             readonly members: readonly [
@@ -2161,6 +2975,11 @@ type ContractBase = Omit<
             { readonly name: 'QUIZ_SET'; readonly value: 'QUIZ_SET' },
             { readonly name: 'CUSTOM_PRACTICE'; readonly value: 'CUSTOM_PRACTICE' },
             { readonly name: 'MISTAKE_REVIEW'; readonly value: 'MISTAKE_REVIEW' },
+          ];
+          readonly FlashcardStatus: readonly [
+            { readonly name: 'NEW'; readonly value: 'NEW' },
+            { readonly name: 'LEARNING'; readonly value: 'LEARNING' },
+            { readonly name: 'MASTERED'; readonly value: 'MASTERED' },
           ];
           readonly MistakeResolveReason: readonly [
             { readonly name: 'AUTO_CORRECT'; readonly value: 'AUTO_CORRECT' },
@@ -2215,6 +3034,114 @@ type ContractBase = Omit<
           readonly ref: {
             readonly entry: 'attempt_answers';
             readonly field: 'id';
+            readonly namespace: 'public';
+          };
+        },
+        {
+          readonly onCreate: {
+            readonly id: 'timestampNow';
+            readonly kind: 'generator';
+            readonly params: { readonly precision: 3 };
+          };
+          readonly ref: {
+            readonly entry: 'flashcard_deck_tags';
+            readonly field: 'created_at';
+            readonly namespace: 'public';
+          };
+        },
+        {
+          readonly onCreate: {
+            readonly id: 'timestampNow';
+            readonly kind: 'generator';
+            readonly params: { readonly precision: 3 };
+          };
+          readonly ref: {
+            readonly entry: 'flashcard_decks';
+            readonly field: 'created_at';
+            readonly namespace: 'public';
+          };
+        },
+        {
+          readonly onCreate: { readonly id: 'uuidv7'; readonly kind: 'generator' };
+          readonly ref: {
+            readonly entry: 'flashcard_decks';
+            readonly field: 'id';
+            readonly namespace: 'public';
+          };
+        },
+        {
+          readonly onCreate: {
+            readonly id: 'timestampNow';
+            readonly kind: 'generator';
+            readonly params: { readonly precision: 3 };
+          };
+          readonly ref: {
+            readonly entry: 'flashcard_decks';
+            readonly field: 'updated_at';
+            readonly namespace: 'public';
+          };
+        },
+        {
+          readonly onCreate: {
+            readonly id: 'timestampNow';
+            readonly kind: 'generator';
+            readonly params: { readonly precision: 3 };
+          };
+          readonly ref: {
+            readonly entry: 'flashcard_progresses';
+            readonly field: 'created_at';
+            readonly namespace: 'public';
+          };
+        },
+        {
+          readonly onCreate: { readonly id: 'uuidv7'; readonly kind: 'generator' };
+          readonly ref: {
+            readonly entry: 'flashcard_progresses';
+            readonly field: 'id';
+            readonly namespace: 'public';
+          };
+        },
+        {
+          readonly onCreate: {
+            readonly id: 'timestampNow';
+            readonly kind: 'generator';
+            readonly params: { readonly precision: 3 };
+          };
+          readonly ref: {
+            readonly entry: 'flashcard_progresses';
+            readonly field: 'updated_at';
+            readonly namespace: 'public';
+          };
+        },
+        {
+          readonly onCreate: {
+            readonly id: 'timestampNow';
+            readonly kind: 'generator';
+            readonly params: { readonly precision: 3 };
+          };
+          readonly ref: {
+            readonly entry: 'flashcards';
+            readonly field: 'created_at';
+            readonly namespace: 'public';
+          };
+        },
+        {
+          readonly onCreate: { readonly id: 'uuidv7'; readonly kind: 'generator' };
+          readonly ref: {
+            readonly entry: 'flashcards';
+            readonly field: 'id';
+            readonly namespace: 'public';
+          };
+        },
+        {
+          readonly onCreate: {
+            readonly id: 'timestampNow';
+            readonly kind: 'generator';
+            readonly params: { readonly precision: 3 };
+          };
+          readonly ref: {
+            readonly entry: 'flashcards';
+            readonly field: 'updated_at';
             readonly namespace: 'public';
           };
         },

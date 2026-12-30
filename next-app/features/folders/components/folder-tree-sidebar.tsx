@@ -21,53 +21,63 @@ import {
   EmptyTitle,
 } from '@/components/ui/empty'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
+import { getFlashcardDeckExportUrl } from '@/features/flashcards/public-client'
 import {
   downloadJsonExport,
   getFolderBranchExportUrl,
   getQuizSetExportUrl,
 } from '@/features/import-export/public-client'
+import type { SidebarTagItem } from '@/features/tags/public-client'
 import { cn } from '@/lib/utils'
-import type { DeleteFolderResult, SidebarFolderData, SidebarQuizSetItem } from '../schemas'
+import type {
+  DeleteFolderResult,
+  SidebarFlashcardDeckItem,
+  SidebarFolderData,
+  SidebarQuizSetItem,
+} from '../schemas'
 import { computeSubtreeStats, getSubtreeFolderIds } from '../tree'
 import {
+  collectSubtreeFlashcardDeckIds,
   collectSubtreeQuizSetIds,
   parseFolderRouteTarget,
   useExpandedFolders,
 } from '../use-expanded-folders'
-import { DeleteFolderDialog, type DeleteFolderTarget } from './delete-folder-dialog'
-import { DeleteQuizSetDialog, type DeleteQuizSetTarget } from './delete-quiz-set-dialog'
-import { FolderFormDialog } from './folder-form-dialog'
-import { FolderTreeNodeItem, type FolderTreeNodeCallbacks } from './folder-tree-node'
-import { MoveItemDialog, type MoveItemTarget } from './move-item-dialog'
-
-type SidebarDialogState =
-  | { kind: 'create'; parentFolder: { id: string; name: string } | null }
-  | { kind: 'rename'; folder: { id: string; name: string } }
-  | { kind: 'move'; target: MoveItemTarget }
-  | { kind: 'delete-folder'; target: DeleteFolderTarget; subtreeQuizSetIds: string[] }
-  | { kind: 'delete-quiz-set'; target: DeleteQuizSetTarget }
-  | null
+import { FolderTreeDialogs, type FolderSidebarDialogState } from './folder-tree-dialogs'
+import {
+  FolderTreeNodeItem,
+  type FolderSidebarMode,
+  type FolderTreeNodeCallbacks,
+} from './folder-tree-node'
 
 export interface FolderTreeSidebarProps {
   data: SidebarFolderData
+  availableTags?: readonly SidebarTagItem[]
+  mode?: FolderSidebarMode
   onNavigate?: () => void
 }
 
-export function FolderTreeSidebar({ data, onNavigate }: FolderTreeSidebarProps) {
+export function FolderTreeSidebar({
+  data,
+  availableTags = [],
+  mode = 'quiz',
+  onNavigate,
+}: FolderTreeSidebarProps) {
   const pathname = usePathname()
   const router = useRouter()
-  const { activeFolderId, activeQuizSetId } = parseFolderRouteTarget(pathname)
+  const { activeFolderId, activeQuizSetId, activeFlashcardDeckId } =
+    parseFolderRouteTarget(pathname)
 
   const { expandedIds, expandFolder, toggleExpand, removeExpandedIds } = useExpandedFolders({
     pathname,
     activeFolderId,
     activeQuizSetId,
+    activeFlashcardDeckId,
     flatFolders: data.flatFolders,
     tree: data.tree,
   })
 
   const [sectionOpen, setSectionOpen] = React.useState(true)
-  const [dialogState, setDialogState] = React.useState<SidebarDialogState>(null)
+  const [dialogState, setDialogState] = React.useState<FolderSidebarDialogState>(null)
 
   const folderNameById = React.useMemo(() => {
     const map = new Map<string, string>()
@@ -82,13 +92,17 @@ export function FolderTreeSidebar({ data, onNavigate }: FolderTreeSidebarProps) 
       onToggleExpand: toggleExpand,
       onImportToFolder: (folder) => {
         onNavigate?.()
-        router.push(`/import?folderId=${folder.id}`)
+        router.push(
+          mode === 'flashcards'
+            ? `/import?folderId=${folder.id}&type=flashcards`
+            : `/import?folderId=${folder.id}`,
+        )
       },
       onCreateChild: (folder) => {
-        setDialogState({
-          kind: 'create',
-          parentFolder: { id: folder.id, name: folder.name },
-        })
+        setDialogState({ kind: 'create', parentFolder: { id: folder.id, name: folder.name } })
+      },
+      onCreateFlashcardDeck: (folder) => {
+        setDialogState({ kind: 'create-deck', folderId: folder.id })
       },
       onExportFolder: (folder) => {
         void downloadJsonExport(getFolderBranchExportUrl(folder.id), {
@@ -97,10 +111,7 @@ export function FolderTreeSidebar({ data, onNavigate }: FolderTreeSidebarProps) 
         })
       },
       onRenameFolder: (folder) => {
-        setDialogState({
-          kind: 'rename',
-          folder: { id: folder.id, name: folder.name },
-        })
+        setDialogState({ kind: 'rename', folder: { id: folder.id, name: folder.name } })
       },
       onMoveFolder: (folder) => {
         setDialogState({
@@ -124,6 +135,7 @@ export function FolderTreeSidebar({ data, onNavigate }: FolderTreeSidebarProps) 
             stats: computeSubtreeStats(folder),
           },
           subtreeQuizSetIds: collectSubtreeQuizSetIds(folder),
+          subtreeDeckIds: collectSubtreeFlashcardDeckIds(folder),
         })
       },
       onPracticeQuizSet: (quizSet: SidebarQuizSetItem) => {
@@ -154,27 +166,49 @@ export function FolderTreeSidebar({ data, onNavigate }: FolderTreeSidebarProps) 
       onDeleteQuizSet: (quizSet: SidebarQuizSetItem) => {
         setDialogState({
           kind: 'delete-quiz-set',
-          target: {
-            id: quizSet.id,
-            title: quizSet.title,
-            folderId: quizSet.folderId,
-          },
+          target: { id: quizSet.id, title: quizSet.title, folderId: quizSet.folderId },
+        })
+      },
+      onStudyFlashcardDeck: (deck: SidebarFlashcardDeckItem) => {
+        onNavigate?.()
+        router.push(`/flashcards/${deck.id}/study`)
+      },
+      onEditFlashcardDeck: (deck: SidebarFlashcardDeckItem) => {
+        onNavigate?.()
+        router.push(`/flashcards/${deck.id}/edit`)
+      },
+      onExportFlashcardDeck: (deck: SidebarFlashcardDeckItem) => {
+        void downloadJsonExport(getFlashcardDeckExportUrl(deck.id), {
+          fallbackFilename: 'geminiquiz-flashcard-deck.json',
+          successTitle: 'Đã xuất bộ thẻ Flashcard JSON',
+        })
+      },
+      onMoveFlashcardDeck: (deck: SidebarFlashcardDeckItem) => {
+        setDialogState({
+          kind: 'move-deck',
+          target: { id: deck.id, title: deck.title, currentFolderId: deck.folderId },
+        })
+      },
+      onDeleteFlashcardDeck: (deck: SidebarFlashcardDeckItem) => {
+        setDialogState({
+          kind: 'delete-deck',
+          target: { id: deck.id, title: deck.title, folderId: deck.folderId },
         })
       },
       onNavigate,
     }),
-    [folderNameById, onNavigate, router, toggleExpand],
+    [folderNameById, mode, onNavigate, router, toggleExpand],
   )
 
   const handleFolderDeleted = (
     result: DeleteFolderResult,
-    mode: 'restrict' | 'move_to_parent' | 'delete_recursive',
+    deleteMode: 'restrict' | 'move_to_parent' | 'delete_recursive',
   ) => {
     if (dialogState?.kind !== 'delete-folder') return
 
     const deletedTargetId = dialogState.target.id
     const deletedFolderIds =
-      mode === 'delete_recursive'
+      deleteMode === 'delete_recursive'
         ? new Set(getSubtreeFolderIds(data.flatFolders, deletedTargetId))
         : new Set([deletedTargetId])
 
@@ -182,12 +216,20 @@ export function FolderTreeSidebar({ data, onNavigate }: FolderTreeSidebarProps) 
 
     const isViewingDeletedFolder = activeFolderId !== null && deletedFolderIds.has(activeFolderId)
     const isViewingDeletedQuizSet =
-      mode === 'delete_recursive' &&
+      deleteMode === 'delete_recursive' &&
       activeQuizSetId !== null &&
       dialogState.subtreeQuizSetIds.includes(activeQuizSetId)
+    const isViewingDeletedDeck =
+      deleteMode === 'delete_recursive' &&
+      activeFlashcardDeckId !== null &&
+      dialogState.subtreeDeckIds.includes(activeFlashcardDeckId)
 
-    if (isViewingDeletedFolder || isViewingDeletedQuizSet) {
-      router.push(result.parentId ? `/folders/${result.parentId}` : '/')
+    if (isViewingDeletedFolder || isViewingDeletedQuizSet || isViewingDeletedDeck) {
+      if (mode === 'flashcards') {
+        router.push(result.parentId ? `/flashcards/folders/${result.parentId}` : '/flashcards')
+      } else {
+        router.push(result.parentId ? `/folders/${result.parentId}` : '/')
+      }
     }
     router.refresh()
   }
@@ -257,7 +299,7 @@ export function FolderTreeSidebar({ data, onNavigate }: FolderTreeSidebarProps) 
                 </EmptyMedia>
                 <EmptyTitle className="text-sm">Chưa có thư mục</EmptyTitle>
                 <EmptyDescription className="text-xs">
-                  Tạo thư mục đầu tiên để sắp xếp kho đề trắc nghiệm của bạn.
+                  Tạo thư mục đầu tiên để sắp xếp kho học tập của bạn.
                 </EmptyDescription>
               </EmptyHeader>
               <EmptyContent>
@@ -278,11 +320,13 @@ export function FolderTreeSidebar({ data, onNavigate }: FolderTreeSidebarProps) 
                 {data.tree.map((node) => (
                   <FolderTreeNodeItem
                     key={node.id}
+                    mode={mode}
                     node={node}
                     depth={0}
                     expandedIds={expandedIds}
                     activeFolderId={activeFolderId}
                     activeQuizSetId={activeQuizSetId}
+                    activeFlashcardDeckId={activeFlashcardDeckId}
                     callbacks={callbacks}
                   />
                 ))}
@@ -291,57 +335,15 @@ export function FolderTreeSidebar({ data, onNavigate }: FolderTreeSidebarProps) 
           )}
         </CollapsibleContent>
 
-        <FolderFormDialog
-          open={dialogState?.kind === 'create' || dialogState?.kind === 'rename'}
-          onOpenChange={(open) => {
-            if (!open) setDialogState(null)
-          }}
-          mode={dialogState?.kind === 'rename' ? 'rename' : 'create'}
-          parentFolder={dialogState?.kind === 'create' ? dialogState.parentFolder : null}
-          folder={dialogState?.kind === 'rename' ? dialogState.folder : null}
-          onSuccess={(folder) => {
-            if (folder.parentId) {
-              expandFolder(folder.parentId)
-            }
-            router.refresh()
-          }}
-        />
-
-        <MoveItemDialog
-          open={dialogState?.kind === 'move'}
-          onOpenChange={(open) => {
-            if (!open) setDialogState(null)
-          }}
+        <FolderTreeDialogs
+          dialogState={dialogState}
+          onClose={() => setDialogState(null)}
           tree={data.tree}
-          target={dialogState?.kind === 'move' ? dialogState.target : null}
-          onSuccess={(destinationFolderId) => {
-            expandFolder(destinationFolderId)
-            router.refresh()
-          }}
-        />
-
-        <DeleteFolderDialog
-          open={dialogState?.kind === 'delete-folder'}
-          onOpenChange={(open) => {
-            if (!open) setDialogState(null)
-          }}
-          target={dialogState?.kind === 'delete-folder' ? dialogState.target : null}
-          tree={data.tree}
-          onDeleted={handleFolderDeleted}
-        />
-
-        <DeleteQuizSetDialog
-          open={dialogState?.kind === 'delete-quiz-set'}
-          onOpenChange={(open) => {
-            if (!open) setDialogState(null)
-          }}
-          target={dialogState?.kind === 'delete-quiz-set' ? dialogState.target : null}
-          onDeleted={(deleted) => {
-            if (activeQuizSetId === deleted.id) {
-              router.push(`/folders/${deleted.folderId}`)
-            }
-            router.refresh()
-          }}
+          availableTags={availableTags}
+          activeQuizSetId={activeQuizSetId}
+          activeFlashcardDeckId={activeFlashcardDeckId}
+          onExpandFolder={expandFolder}
+          onFolderDeleted={handleFolderDeleted}
         />
       </section>
     </Collapsible>

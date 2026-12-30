@@ -8,6 +8,12 @@ WORKDIR /app
 COPY package.json pnpm-lock.yaml pnpm-workspace.yaml ./
 RUN pnpm install --frozen-lockfile
 
+FROM deps AS migrator
+WORKDIR /app
+COPY prisma.config.ts ./
+COPY prisma ./prisma
+CMD ["pnpm", "exec", "prisma", "db", "migrate", "--no-advance-ref"]
+
 FROM base AS builder
 WORKDIR /app
 COPY --from=deps /app/node_modules ./node_modules

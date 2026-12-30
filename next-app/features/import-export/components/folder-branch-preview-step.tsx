@@ -132,10 +132,15 @@ export function FolderBranchPreviewStep({
         ? ` Đã tự đổi tên từ "${saved.renamedFrom}" thành "${saved.rootFolderName}" để tránh trùng.`
         : ''
 
+      const deckPart =
+        saved.flashcardDeckCount > 0
+          ? `, ${saved.flashcardDeckCount} bộ thẻ Flashcard (${saved.flashcardCount} thẻ)`
+          : ''
+
       toast.add({
         type: 'success',
         title: 'Đã nhập nhánh thư mục thành công',
-        description: `Tạo ${saved.folderCount} thư mục, ${saved.quizSetCount} bộ đề (${saved.questionCount} câu hỏi).${renameNote}`,
+        description: `Tạo ${saved.folderCount} thư mục, ${saved.quizSetCount} bộ đề (${saved.questionCount} câu hỏi)${deckPart}.${renameNote}`,
       })
 
       router.push(`/folders/${saved.rootFolderId}`)

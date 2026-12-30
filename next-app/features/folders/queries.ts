@@ -8,6 +8,7 @@ import {
   type FolderChildSummary,
   type FolderDetailData,
   type QuizSetDetailData,
+  type SidebarFlashcardDeckItem,
   type SidebarFolderData,
   type SidebarQuizSetItem,
 } from './schemas'
@@ -20,12 +21,15 @@ import {
 
 export const getSidebarFolderTree = cache(async (): Promise<SidebarFolderData> => {
   try {
-    const [folderRows, quizSetRows] = await Promise.all([
+    const [folderRows, quizSetRows, deckRows] = await Promise.all([
       db.orm.public.Folder.select('id', 'name', 'parentId', 'position')
         .orderBy([(f) => f.position.asc(), (f) => f.name.asc(), (f) => f.id.asc()])
         .all(),
       db.orm.public.QuizSet.select('id', 'folderId', 'title', 'updatedAt')
         .orderBy([(s) => s.title.asc(), (s) => s.id.asc()])
+        .all(),
+      db.orm.public.FlashcardDeck.select('id', 'folderId', 'title', 'updatedAt')
+        .orderBy([(d) => d.title.asc(), (d) => d.id.asc()])
         .all(),
     ])
 
@@ -43,7 +47,14 @@ export const getSidebarFolderTree = cache(async (): Promise<SidebarFolderData> =
       updatedAt: s.updatedAt.toISOString(),
     }))
 
-    const tree = buildFolderTree(flatFolders, quizSets)
+    const flashcardDecks: SidebarFlashcardDeckItem[] = deckRows.map((d) => ({
+      id: d.id,
+      folderId: d.folderId,
+      title: d.title,
+      updatedAt: d.updatedAt.toISOString(),
+    }))
+
+    const tree = buildFolderTree(flatFolders, quizSets, flashcardDecks)
 
     return {
       ok: true,
@@ -51,6 +62,7 @@ export const getSidebarFolderTree = cache(async (): Promise<SidebarFolderData> =
       flatFolders,
       totalFolders: flatFolders.length,
       totalQuizSets: quizSets.length,
+      totalFlashcardDecks: flashcardDecks.length,
     }
   } catch (error) {
     return {
@@ -59,6 +71,7 @@ export const getSidebarFolderTree = cache(async (): Promise<SidebarFolderData> =
       flatFolders: [],
       totalFolders: 0,
       totalQuizSets: 0,
+      totalFlashcardDecks: 0,
       error:
         error instanceof Error ? error.message : 'Không thể tải danh sách thư mục từ PostgreSQL.',
     }
@@ -106,6 +119,8 @@ export const getFolderDetail = cache(async (folderId: string): Promise<FolderDet
         quizSetCount: quizSets.length,
         directSubfolderCount: 0,
         directQuizSetCount: quizSets.length,
+        flashcardDeckCount: 0,
+        directFlashcardDeckCount: 0,
       }
 
   const children: FolderChildSummary[] = (folderNode?.children ?? []).map((child) => {
@@ -117,8 +132,10 @@ export const getFolderDetail = cache(async (folderId: string): Promise<FolderDet
       position: child.position,
       directSubfolderCount: childStats.directSubfolderCount,
       directQuizSetCount: childStats.directQuizSetCount,
+      directFlashcardDeckCount: childStats.directFlashcardDeckCount,
       totalSubfolderCount: childStats.subfolderCount,
       totalQuizSetCount: childStats.quizSetCount,
+      totalFlashcardDeckCount: childStats.flashcardDeckCount,
     }
   })
 

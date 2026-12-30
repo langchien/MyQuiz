@@ -197,6 +197,8 @@ export function SubfolderCardActions({ subfolder, parentName, tree }: SubfolderC
             quizSetCount: subfolder.totalQuizSetCount,
             directSubfolderCount: subfolder.directSubfolderCount,
             directQuizSetCount: subfolder.directQuizSetCount,
+            flashcardDeckCount: subfolder.totalFlashcardDeckCount,
+            directFlashcardDeckCount: subfolder.directFlashcardDeckCount,
           },
         }
       : null

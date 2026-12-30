@@ -1,7 +1,7 @@
 import 'dotenv/config'
 import { expect, test } from '@playwright/test'
-import { all } from '@prisma/orm-postgres/orm-client'
 import { createDbClient, type PrismaDb } from '../lib/prisma'
+import { resetE2eDatabase } from './helpers/e2e-db'
 
 function resolveE2eDatabaseUrl(): string {
   const isCi = Boolean(process.env['CI'] && process.env['CI'] !== 'false')
@@ -24,20 +24,6 @@ function resolveE2eDatabaseUrl(): string {
   throw new Error(
     'Thiếu biến môi trường TEST_DATABASE_URL. Hãy cấu hình TEST_DATABASE_URL trỏ tới database test riêng (ví dụ gemini_quiz_test) trước khi chạy E2E.',
   )
-}
-
-async function resetE2eDatabase(db: PrismaDb): Promise<void> {
-  await db.transaction(async (tx) => {
-    await tx.orm.public.AttemptAnswer.where(all()).deleteAll()
-    await tx.orm.public.QuizAttempt.where(all()).deleteAll()
-    await tx.orm.public.QuizSetTag.where(all()).deleteAll()
-    await tx.orm.public.Tag.where(all()).deleteAll()
-    await tx.orm.public.QuestionOption.where(all()).deleteAll()
-    await tx.orm.public.Question.where(all()).deleteAll()
-    await tx.orm.public.QuizSet.where(all()).deleteAll()
-    await tx.orm.public.Folder.where(all()).updateAll({ parentId: null })
-    await tx.orm.public.Folder.where(all()).deleteAll()
-  })
 }
 
 function escapeRegExp(text: string): string {

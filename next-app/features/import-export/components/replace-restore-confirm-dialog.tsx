@@ -71,8 +71,9 @@ export function ReplaceRestoreConfirmDialog({
           <AlertDialogDescription>
             Hành động này sẽ <strong>xóa toàn bộ dữ liệu hiện tại</strong> trong cơ sở dữ liệu (
             {currentStats.folders} thư mục, {currentStats.quizSets} bộ đề, {currentStats.questions}{' '}
-            câu hỏi, {currentStats.tags} Tag và {currentStats.quizAttempts} phiên lịch sử làm bài)
-            rồi khôi phục lại hoàn toàn từ tệp sao lưu đã chọn.
+            câu hỏi, {currentStats.flashcardDecks} bộ thẻ Flashcard, {currentStats.flashcards} thẻ,{' '}
+            {currentStats.tags} Tag và {currentStats.quizAttempts} phiên lịch sử làm bài) rồi khôi
+            phục lại hoàn toàn từ tệp sao lưu đã chọn.
           </AlertDialogDescription>
         </AlertDialogHeader>
 

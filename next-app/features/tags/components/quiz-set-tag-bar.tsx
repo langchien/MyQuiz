@@ -136,6 +136,7 @@ export function QuizSetTagBar({
     const matched = knownTags.find((item) => item.id === tag.id) ?? {
       ...tag,
       quizSetCount: 1,
+      flashcardDeckCount: 0,
     }
     await handleToggleExistingTag(matched, false)
   }
@@ -164,7 +165,9 @@ export function QuizSetTagBar({
       setKnownTags((prev) => {
         const exists = prev.some((item) => item.id === tag.id)
         if (!exists) {
-          return [...prev, { ...tag, quizSetCount: attached ? 1 : 0 }].sort(compareTags)
+          return [...prev, { ...tag, quizSetCount: attached ? 1 : 0, flashcardDeckCount: 0 }].sort(
+            compareTags,
+          )
         }
         return prev.map((item) =>
           item.id === tag.id && attached ? { ...item, quizSetCount: item.quizSetCount + 1 } : item,

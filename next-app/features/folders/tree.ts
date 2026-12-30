@@ -4,6 +4,7 @@ import type {
   FolderSelectOption,
   FolderSubtreeStats,
   FolderTreeNode,
+  SidebarFlashcardDeckItem,
   SidebarQuizSetItem,
 } from './schemas'
 
@@ -166,6 +167,7 @@ export function getFolderAncestors(
 export function buildFolderTree(
   folders: readonly FlatFolderRow[],
   quizSets: readonly SidebarQuizSetItem[] = [],
+  flashcardDecks: readonly SidebarFlashcardDeckItem[] = [],
 ): FolderTreeNode[] {
   const nodeMap = new Map<string, FolderTreeNode>()
   const orderedFolders = [...folders].sort(compareFolderRows)
@@ -178,6 +180,7 @@ export function buildFolderTree(
       position: folder.position,
       children: [],
       quizSets: [],
+      flashcardDecks: [],
     })
   }
 
@@ -185,6 +188,13 @@ export function buildFolderTree(
     const folderNode = nodeMap.get(quizSet.folderId)
     if (folderNode) {
       folderNode.quizSets.push(quizSet)
+    }
+  }
+
+  for (const deck of flashcardDecks) {
+    const folderNode = nodeMap.get(deck.folderId)
+    if (folderNode) {
+      folderNode.flashcardDecks.push(deck)
     }
   }
 
@@ -225,6 +235,7 @@ export function buildFolderTree(
       }
       seen.add(node.id)
       node.quizSets.sort(compareSidebarQuizSets)
+      node.flashcardDecks.sort(compareSidebarQuizSets)
       sortSubtree(node.children, seen)
     }
   }
@@ -252,11 +263,13 @@ export function findFolderNodeInTree(
 export function computeSubtreeStats(node: FolderTreeNode): FolderSubtreeStats {
   let subfolderCount = 0
   let quizSetCount = node.quizSets.length
+  let flashcardDeckCount = node.flashcardDecks.length
 
   const walk = (current: FolderTreeNode) => {
     for (const child of current.children) {
       subfolderCount += 1
       quizSetCount += child.quizSets.length
+      flashcardDeckCount += child.flashcardDecks.length
       walk(child)
     }
   }
@@ -268,6 +281,8 @@ export function computeSubtreeStats(node: FolderTreeNode): FolderSubtreeStats {
     quizSetCount,
     directSubfolderCount: node.children.length,
     directQuizSetCount: node.quizSets.length,
+    flashcardDeckCount,
+    directFlashcardDeckCount: node.flashcardDecks.length,
   }
 }
 

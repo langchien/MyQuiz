@@ -70,6 +70,21 @@ export function BackupPreviewPanel({
         backup: validation.stats.mistakeRecords,
         current: currentStats.mistakeRecords,
       },
+      {
+        label: 'Bộ thẻ Flashcard',
+        backup: validation.stats.flashcardDecks,
+        current: currentStats.flashcardDecks,
+      },
+      {
+        label: 'Thẻ Flashcard',
+        backup: validation.stats.flashcards,
+        current: currentStats.flashcards,
+      },
+      {
+        label: 'Tiến độ SRS Flashcard',
+        backup: validation.stats.flashcardProgresses,
+        current: currentStats.flashcardProgresses,
+      },
     ]
   }, [currentStats, validation.stats])
 
@@ -241,8 +256,11 @@ export function BackupPreviewPanel({
               <strong>{restoreResult.restored.tags}</strong> Tag,{' '}
               <strong>{restoreResult.restored.quizSets}</strong> bộ đề (
               <strong>{restoreResult.restored.questions}</strong> câu hỏi),{' '}
-              <strong>{restoreResult.restored.quizAttempts}</strong> phiên lịch sử và{' '}
-              <strong>{restoreResult.restored.mistakeRecords}</strong> bản ghi Kho câu sai.
+              <strong>{restoreResult.restored.quizAttempts}</strong> phiên lịch sử,{' '}
+              <strong>{restoreResult.restored.mistakeRecords}</strong> bản ghi Kho câu sai và{' '}
+              <strong>{restoreResult.restored.flashcardDecks}</strong> bộ thẻ Flashcard (
+              <strong>{restoreResult.restored.flashcards}</strong> thẻ,{' '}
+              <strong>{restoreResult.restored.flashcardProgresses}</strong> tiến độ SRS).
             </p>
             {restoreResult.assets.restored > 0 || restoreResult.assets.skippedExisting > 0 ? (
               <p>

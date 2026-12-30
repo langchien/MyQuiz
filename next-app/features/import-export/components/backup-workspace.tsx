@@ -43,7 +43,11 @@ export interface BackupWorkspaceProps {
 
 type LoadedBackupState =
   | { kind: 'idle' }
-  | { kind: 'wrong_package'; detectedKind: 'quiz_set' | 'folder_branch'; fileName: string }
+  | {
+      kind: 'wrong_package'
+      detectedKind: 'quiz_set' | 'flashcard_deck' | 'folder_branch'
+      fileName: string
+    }
   | { kind: 'backup'; fileName: string; rawJson: string; validation: FullBackupValidationResult }
 
 export function BackupWorkspace({ stats }: BackupWorkspaceProps) {
@@ -97,7 +101,11 @@ export function BackupWorkspace({ stats }: BackupWorkspaceProps) {
       }
 
       const detected = detectExportPackageKind(content)
-      if (detected.kind === 'quiz_set' || detected.kind === 'folder_branch') {
+      if (
+        detected.kind === 'quiz_set' ||
+        detected.kind === 'flashcard_deck' ||
+        detected.kind === 'folder_branch'
+      ) {
         setLoaded({
           kind: 'wrong_package',
           detectedKind: detected.kind,
@@ -247,7 +255,9 @@ export function BackupWorkspace({ stats }: BackupWorkspaceProps) {
                   <strong>
                     {loaded.detectedKind === 'folder_branch'
                       ? 'Nhánh thư mục (Cấp 2)'
-                      : 'Bộ đề lẻ (Cấp 1)'}
+                      : loaded.detectedKind === 'flashcard_deck'
+                        ? 'Bộ thẻ Flashcard lẻ (Cấp 1)'
+                        : 'Bộ đề lẻ (Cấp 1)'}
                   </strong>
                   . Để nhập đề trắng hoặc nhánh thư mục mà không ảnh hưởng lịch sử làm bài, hãy sử
                   dụng trang <strong>Import JSON</strong>.

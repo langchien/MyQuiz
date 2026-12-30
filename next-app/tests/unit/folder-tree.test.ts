@@ -139,6 +139,8 @@ describe('buildFolderTree & tree queries', () => {
       quizSetCount: 2,
       directSubfolderCount: 2,
       directQuizSetCount: 0,
+      flashcardDeckCount: 0,
+      directFlashcardDeckCount: 0,
     })
   })
 

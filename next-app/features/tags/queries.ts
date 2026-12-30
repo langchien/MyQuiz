@@ -17,6 +17,7 @@ export async function fetchSidebarTags(dbClient: PrismaDb): Promise<SidebarTagDa
   try {
     const rows = await dbClient.orm.public.Tag.select('id', 'name', 'normalizedName')
       .include('quizSetTags', (qt) => qt.count())
+      .include('flashcardDeckTags', (dt) => dt.count())
       .all()
 
     const tags: SidebarTagItem[] = rows
@@ -25,6 +26,7 @@ export async function fetchSidebarTags(dbClient: PrismaDb): Promise<SidebarTagDa
         name: row.name,
         normalizedName: row.normalizedName,
         quizSetCount: row.quizSetTags,
+        flashcardDeckCount: row.flashcardDeckTags,
       }))
       .sort(compareTags)
 

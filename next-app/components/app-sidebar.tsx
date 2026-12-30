@@ -1,18 +1,22 @@
 'use client'
 
 import Link from 'next/link'
-import { usePathname } from 'next/navigation'
+import { usePathname, useRouter } from 'next/navigation'
 import {
   BarChart3Icon,
+  BookOpenCheckIcon,
   BookXIcon,
+  ClockIcon,
   DatabaseBackupIcon,
   FileUpIcon,
+  LayersIcon,
   ShuffleIcon,
   SparklesIcon,
 } from 'lucide-react'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Separator } from '@/components/ui/separator'
+import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group'
 import { FolderTreeSidebar } from '@/features/folders/components/folder-tree-sidebar'
 import type { SidebarFolderData } from '@/features/folders/schemas'
 import { TagSidebarSection, type SidebarTagData } from '@/features/tags/public-client'
@@ -21,22 +25,48 @@ export interface AppSidebarProps {
   data: SidebarFolderData
   tagData: SidebarTagData
   activeMistakeCount: number
+  dueFlashcardCount: number
   onNavigate?: () => void
 }
 
-export function AppSidebar({ data, tagData, activeMistakeCount, onNavigate }: AppSidebarProps) {
+export function AppSidebar({
+  data,
+  tagData,
+  activeMistakeCount,
+  dueFlashcardCount,
+  onNavigate,
+}: AppSidebarProps) {
   const pathname = usePathname()
+  const router = useRouter()
+
+  const activeSection: 'quiz' | 'flashcards' = pathname.startsWith('/flashcards')
+    ? 'flashcards'
+    : 'quiz'
+
   const isImportRoute = pathname === '/import'
   const isCustomPracticeRoute = pathname === '/practice/custom'
   const isMistakesRoute = pathname === '/mistakes' || pathname.startsWith('/mistakes/')
   const isStatsRoute = pathname === '/stats' || pathname.startsWith('/stats/')
   const isBackupRoute = pathname === '/backup'
+  const isFlashcardsHomeRoute = pathname === '/flashcards'
+  const isFlashcardsStudyRoute = pathname === '/flashcards/study'
+
+  const handleSectionChange = (values: string[]) => {
+    const next = values[0]
+    if (next === 'flashcards' && activeSection !== 'flashcards') {
+      onNavigate?.()
+      router.push('/flashcards')
+    } else if (next === 'quiz' && activeSection !== 'quiz') {
+      onNavigate?.()
+      router.push('/')
+    }
+  }
 
   return (
     <div className="bg-sidebar text-sidebar-foreground flex h-full flex-col">
       <div className="border-sidebar-border flex h-14 items-center justify-between border-b px-4">
         <Link
-          href="/"
+          href={activeSection === 'flashcards' ? '/flashcards' : '/'}
           onClick={onNavigate}
           className="focus-visible:ring-sidebar-ring flex items-center gap-2 rounded-lg font-semibold tracking-tight outline-none focus-visible:ring-2"
         >
@@ -45,63 +75,134 @@ export function AppSidebar({ data, tagData, activeMistakeCount, onNavigate }: Ap
         </Link>
       </div>
 
+      <div className="border-sidebar-border border-b px-3.5 py-2.5">
+        <ToggleGroup
+          value={[activeSection]}
+          onValueChange={handleSectionChange}
+          variant="outline"
+          size="sm"
+          aria-label="Chuyển phân khu học tập"
+          className="grid w-full grid-cols-2"
+        >
+          <ToggleGroupItem value="quiz" className="gap-1.5 text-xs">
+            <BookOpenCheckIcon className="size-3.5 shrink-0" aria-hidden="true" />
+            <span>Trắc nghiệm</span>
+          </ToggleGroupItem>
+          <ToggleGroupItem value="flashcards" className="gap-1.5 text-xs">
+            <LayersIcon className="size-3.5 shrink-0" aria-hidden="true" />
+            <span>Flashcard</span>
+          </ToggleGroupItem>
+        </ToggleGroup>
+      </div>
+
       <div className="flex flex-1 flex-col gap-4 overflow-y-auto p-3.5">
-        <Button
-          variant={isImportRoute ? 'secondary' : 'outline'}
-          size="sm"
-          className="w-full justify-start"
-          render={<Link href="/import" onClick={onNavigate} />}
-          nativeButton={false}
-        >
-          <FileUpIcon data-icon="inline-start" aria-hidden="true" />
-          Import JSON
-        </Button>
+        {activeSection === 'quiz' ? (
+          <>
+            <Button
+              variant={isImportRoute ? 'secondary' : 'outline'}
+              size="sm"
+              className="w-full justify-start"
+              render={<Link href="/import" onClick={onNavigate} />}
+              nativeButton={false}
+            >
+              <FileUpIcon data-icon="inline-start" aria-hidden="true" />
+              Import JSON
+            </Button>
 
-        <Button
-          variant={isCustomPracticeRoute ? 'secondary' : 'outline'}
-          size="sm"
-          className="w-full justify-start"
-          render={<Link href="/practice/custom" onClick={onNavigate} />}
-          nativeButton={false}
-        >
-          <ShuffleIcon data-icon="inline-start" aria-hidden="true" />
-          Làm bài tổng hợp
-        </Button>
+            <Button
+              variant={isCustomPracticeRoute ? 'secondary' : 'outline'}
+              size="sm"
+              className="w-full justify-start"
+              render={<Link href="/practice/custom" onClick={onNavigate} />}
+              nativeButton={false}
+            >
+              <ShuffleIcon data-icon="inline-start" aria-hidden="true" />
+              Làm bài tổng hợp
+            </Button>
 
-        <Button
-          variant={isMistakesRoute ? 'secondary' : 'outline'}
-          size="sm"
-          className="w-full justify-between"
-          render={<Link href="/mistakes" onClick={onNavigate} />}
-          nativeButton={false}
-        >
-          <span className="flex items-center gap-2">
-            <BookXIcon className="size-4 shrink-0" aria-hidden="true" />
-            <span>Kho câu sai</span>
-          </span>
-          {activeMistakeCount > 0 ? (
-            <Badge variant="destructive" className="px-1.5 py-0 text-[11px] tabular-nums">
-              {activeMistakeCount}
-            </Badge>
-          ) : null}
-        </Button>
+            <Button
+              variant={isMistakesRoute ? 'secondary' : 'outline'}
+              size="sm"
+              className="w-full justify-between"
+              render={<Link href="/mistakes" onClick={onNavigate} />}
+              nativeButton={false}
+            >
+              <span className="flex items-center gap-2">
+                <BookXIcon className="size-4 shrink-0" aria-hidden="true" />
+                <span>Kho câu sai</span>
+              </span>
+              {activeMistakeCount > 0 ? (
+                <Badge variant="destructive" className="px-1.5 py-0 text-[11px] tabular-nums">
+                  {activeMistakeCount}
+                </Badge>
+              ) : null}
+            </Button>
 
-        <Button
-          variant={isStatsRoute ? 'secondary' : 'outline'}
-          size="sm"
-          className="w-full justify-start"
-          render={<Link href="/stats" onClick={onNavigate} />}
-          nativeButton={false}
-        >
-          <BarChart3Icon data-icon="inline-start" aria-hidden="true" />
-          Thống kê học tập
-        </Button>
+            <Button
+              variant={isStatsRoute ? 'secondary' : 'outline'}
+              size="sm"
+              className="w-full justify-start"
+              render={<Link href="/stats" onClick={onNavigate} />}
+              nativeButton={false}
+            >
+              <BarChart3Icon data-icon="inline-start" aria-hidden="true" />
+              Thống kê học tập
+            </Button>
+          </>
+        ) : (
+          <>
+            <Button
+              variant={isFlashcardsHomeRoute ? 'secondary' : 'outline'}
+              size="sm"
+              className="w-full justify-start"
+              render={<Link href="/flashcards" onClick={onNavigate} />}
+              nativeButton={false}
+            >
+              <LayersIcon data-icon="inline-start" aria-hidden="true" />
+              Tổng quan Flashcard
+            </Button>
 
-        <FolderTreeSidebar data={data} onNavigate={onNavigate} />
+            <Button
+              variant={isFlashcardsStudyRoute ? 'secondary' : 'outline'}
+              size="sm"
+              className="w-full justify-between"
+              render={<Link href="/flashcards/study" onClick={onNavigate} />}
+              nativeButton={false}
+            >
+              <span className="flex items-center gap-2">
+                <ClockIcon className="size-4 shrink-0" aria-hidden="true" />
+                <span>Ôn thẻ đến hạn</span>
+              </span>
+              {dueFlashcardCount > 0 ? (
+                <Badge variant="secondary" className="px-1.5 py-0 text-[11px] tabular-nums">
+                  {dueFlashcardCount}
+                </Badge>
+              ) : null}
+            </Button>
+
+            <Button
+              variant={isImportRoute ? 'secondary' : 'outline'}
+              size="sm"
+              className="w-full justify-start"
+              render={<Link href="/import?type=flashcards" onClick={onNavigate} />}
+              nativeButton={false}
+            >
+              <FileUpIcon data-icon="inline-start" aria-hidden="true" />
+              Import JSON
+            </Button>
+          </>
+        )}
+
+        <FolderTreeSidebar
+          data={data}
+          availableTags={tagData.tags}
+          mode={activeSection}
+          onNavigate={onNavigate}
+        />
 
         <Separator />
 
-        <TagSidebarSection data={tagData} onNavigate={onNavigate} />
+        <TagSidebarSection data={tagData} mode={activeSection} onNavigate={onNavigate} />
       </div>
 
       <div className="border-sidebar-border border-t p-3">

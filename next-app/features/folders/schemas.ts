@@ -87,6 +87,13 @@ export interface SidebarQuizSetItem {
   updatedAt: string
 }
 
+export interface SidebarFlashcardDeckItem {
+  id: string
+  folderId: string
+  title: string
+  updatedAt: string
+}
+
 export interface FolderTreeNode {
   id: string
   name: string
@@ -94,6 +101,7 @@ export interface FolderTreeNode {
   position: number
   children: FolderTreeNode[]
   quizSets: SidebarQuizSetItem[]
+  flashcardDecks: SidebarFlashcardDeckItem[]
 }
 
 export interface SidebarFolderData {
@@ -102,6 +110,7 @@ export interface SidebarFolderData {
   flatFolders: FlatFolderRow[]
   totalFolders: number
   totalQuizSets: number
+  totalFlashcardDecks: number
   error?: string
 }
 
@@ -123,6 +132,8 @@ export interface FolderSubtreeStats {
   quizSetCount: number
   directSubfolderCount: number
   directQuizSetCount: number
+  flashcardDeckCount: number
+  directFlashcardDeckCount: number
 }
 
 export interface FolderMutationData {
@@ -135,8 +146,10 @@ export interface FolderMutationData {
 export interface DeleteFolderResult {
   deletedFolderCount: number
   deletedQuizSetCount: number
+  deletedFlashcardDeckCount: number
   movedFolderCount: number
   movedQuizSetCount: number
+  movedFlashcardDeckCount: number
   parentId: string | null
 }
 
@@ -153,8 +166,10 @@ export interface FolderChildSummary {
   position: number
   directSubfolderCount: number
   directQuizSetCount: number
+  directFlashcardDeckCount: number
   totalSubfolderCount: number
   totalQuizSetCount: number
+  totalFlashcardDeckCount: number
 }
 
 export interface FolderQuizSetSummary {

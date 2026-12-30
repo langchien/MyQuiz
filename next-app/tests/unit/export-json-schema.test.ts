@@ -46,6 +46,10 @@ function makeValidFullBackup(): FullBackupExportPayload {
       quizAttempts: 1,
       attemptAnswers: 1,
       mistakeRecords: 1,
+      flashcardDecks: 0,
+      flashcardDeckTags: 0,
+      flashcards: 0,
+      flashcardProgresses: 0,
     },
     data: {
       folders: [
@@ -160,6 +164,10 @@ function makeValidFullBackup(): FullBackupExportPayload {
           updatedAt: ISO,
         },
       ],
+      flashcardDecks: [],
+      flashcardDeckTags: [],
+      flashcards: [],
+      flashcardProgresses: [],
     },
   }
 }

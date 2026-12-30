@@ -94,6 +94,22 @@ export function findQuizSetFolderId(
   return null
 }
 
+export function findFlashcardDeckFolderId(
+  tree: readonly FolderTreeNode[],
+  deckId: string,
+): string | null {
+  for (const node of tree) {
+    if (node.flashcardDecks.some((deck) => deck.id === deckId)) {
+      return node.id
+    }
+    const nested = findFlashcardDeckFolderId(node.children, deckId)
+    if (nested) {
+      return nested
+    }
+  }
+  return null
+}
+
 export function collectSubtreeQuizSetIds(node: FolderTreeNode): string[] {
   const ids = node.quizSets.map((set) => set.id)
   for (const child of node.children) {
@@ -102,29 +118,60 @@ export function collectSubtreeQuizSetIds(node: FolderTreeNode): string[] {
   return ids
 }
 
+export function collectSubtreeFlashcardDeckIds(node: FolderTreeNode): string[] {
+  const ids = node.flashcardDecks.map((deck) => deck.id)
+  for (const child of node.children) {
+    ids.push(...collectSubtreeFlashcardDeckIds(child))
+  }
+  return ids
+}
+
+const RESERVED_FLASHCARD_SEGMENTS = new Set(['folders', 'tags', 'study', 'import'])
+
 export function parseFolderRouteTarget(pathname: string): {
   activeFolderId: string | null
   activeQuizSetId: string | null
+  activeFlashcardDeckId: string | null
 } {
   const folderMatch = pathname.match(/^\/folders\/([^/]+)/)
   if (folderMatch?.[1]) {
-    return { activeFolderId: folderMatch[1], activeQuizSetId: null }
+    return { activeFolderId: folderMatch[1], activeQuizSetId: null, activeFlashcardDeckId: null }
+  }
+  const flashcardFolderMatch = pathname.match(/^\/flashcards\/folders\/([^/]+)/)
+  if (flashcardFolderMatch?.[1]) {
+    return {
+      activeFolderId: flashcardFolderMatch[1],
+      activeQuizSetId: null,
+      activeFlashcardDeckId: null,
+    }
   }
   const setMatch = pathname.match(/^\/sets\/([^/]+)/)
   if (setMatch?.[1]) {
-    return { activeFolderId: null, activeQuizSetId: setMatch[1] }
+    return { activeFolderId: null, activeQuizSetId: setMatch[1], activeFlashcardDeckId: null }
   }
-  return { activeFolderId: null, activeQuizSetId: null }
+  const deckMatch = pathname.match(/^\/flashcards\/([^/]+)/)
+  if (deckMatch?.[1] && !RESERVED_FLASHCARD_SEGMENTS.has(deckMatch[1])) {
+    return { activeFolderId: null, activeQuizSetId: null, activeFlashcardDeckId: deckMatch[1] }
+  }
+  return { activeFolderId: null, activeQuizSetId: null, activeFlashcardDeckId: null }
 }
 
 export function useExpandedFolders(params: {
   pathname: string
   activeFolderId: string | null
   activeQuizSetId: string | null
+  activeFlashcardDeckId?: string | null
   flatFolders: readonly FlatFolderRow[]
   tree: readonly FolderTreeNode[]
 }) {
-  const { pathname, activeFolderId, activeQuizSetId, flatFolders, tree } = params
+  const {
+    pathname,
+    activeFolderId,
+    activeQuizSetId,
+    activeFlashcardDeckId = null,
+    flatFolders,
+    tree,
+  } = params
 
   const storedExpandedList = React.useSyncExternalStore(
     subscribeExpandedStorage,
@@ -150,8 +197,13 @@ export function useExpandedFolders(params: {
       if (!folderId) return []
       return getFolderAncestors(flatFolders, folderId).map((item) => item.id)
     }
+    if (activeFlashcardDeckId) {
+      const folderId = findFlashcardDeckFolderId(tree, activeFlashcardDeckId)
+      if (!folderId) return []
+      return getFolderAncestors(flatFolders, folderId).map((item) => item.id)
+    }
     return []
-  }, [activeFolderId, activeQuizSetId, flatFolders, tree])
+  }, [activeFolderId, activeQuizSetId, activeFlashcardDeckId, flatFolders, tree])
 
   const activeCollapsedIds = React.useMemo(
     () =>

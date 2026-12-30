@@ -1,5 +1,14 @@
 import { z } from 'zod'
 import {
+  CARD_HINT_MAX_LENGTH,
+  CARD_TEXT_MAX_LENGTH,
+  DECK_DESCRIPTION_MAX_LENGTH,
+  DECK_TITLE_MAX_LENGTH,
+  SUPPORTED_FLASHCARD_STATUSES,
+  validateParsedFlashcardObject,
+  type NormalizedFlashcardDeckImport,
+} from './flashcard-json-schema'
+import {
   ALLOWED_IMAGE_MIME_TYPES,
   MAX_EMBEDDED_BACKUP_ASSETS_BYTES,
   MAX_IMAGE_UPLOAD_BYTES,
@@ -29,17 +38,24 @@ import {
 } from './quiz-json-schema'
 import { normalizeTagNameForCompare, validateTagName } from './tag-utils'
 
-export const EXPORT_SCHEMA_VERSION = 4 as const
-export const SUPPORTED_EXPORT_SCHEMA_VERSIONS = [1, 2, 3, 4] as const
+export const EXPORT_SCHEMA_VERSION = 5 as const
+export const SUPPORTED_EXPORT_SCHEMA_VERSIONS = [1, 2, 3, 4, 5] as const
 export type SupportedExportSchemaVersion = (typeof SUPPORTED_EXPORT_SCHEMA_VERSIONS)[number]
 
-export const EXPORT_TYPES = ['quiz_set', 'folder_branch', 'full_backup'] as const
+export const EXPORT_TYPES = [
+  'quiz_set',
+  'flashcard_deck',
+  'folder_branch',
+  'full_backup',
+] as const
 export type ExportType = (typeof EXPORT_TYPES)[number]
 
 export const MAX_FOLDER_BRANCH_DEPTH = 32
 export const MAX_FOLDERS_PER_BRANCH = 500
 export const MAX_QUIZ_SETS_PER_BRANCH = 500
 export const MAX_QUESTIONS_PER_BRANCH = 5_000
+export const MAX_FLASHCARD_DECKS_PER_BRANCH = 500
+export const MAX_FLASHCARDS_PER_BRANCH = 5_000
 
 const FOLDER_NAME_MAX_LENGTH = 100
 const QUIZ_TITLE_MAX_LENGTH = 200
@@ -114,6 +130,25 @@ export interface QuizSetExportPayload {
   questions: ExportQuestionPayload[]
 }
 
+export interface ExportFlashcardPayload {
+  id: string
+  front: string
+  back: string
+  hint: string | null
+  frontImageUrl: string | null
+  backImageUrl: string | null
+}
+
+export interface FlashcardDeckExportPayload {
+  schemaVersion: typeof EXPORT_SCHEMA_VERSION
+  exportType: 'flashcard_deck'
+  exportedAt: string
+  title: string
+  description: string | null
+  tags: string[]
+  cards: ExportFlashcardPayload[]
+}
+
 // ============================================================================
 // Level 2: Folder Branch Export (recursive tree, history-free)
 // ============================================================================
@@ -125,10 +160,18 @@ export interface ExportBranchQuizSetPayload {
   questions: ExportQuestionPayload[]
 }
 
+export interface ExportBranchFlashcardDeckPayload {
+  title: string
+  description: string | null
+  tags: string[]
+  cards: ExportFlashcardPayload[]
+}
+
 export interface ExportFolderNodePayload {
   name: string
   position: number
   quizSets: ExportBranchQuizSetPayload[]
+  flashcardDecks?: ExportBranchFlashcardDeckPayload[]
   children: ExportFolderNodePayload[]
 }
 
@@ -143,6 +186,7 @@ export interface NormalizedFolderBranchNode {
   name: string
   position: number
   quizSets: NormalizedQuizImport[]
+  flashcardDecks: NormalizedFlashcardDeckImport[]
   children: NormalizedFolderBranchNode[]
 }
 
@@ -165,6 +209,9 @@ export interface FolderBranchValidationSummary {
   quizSetCount: number
   emptyQuizSetCount: number
   questionCount: number
+  flashcardDeckCount: number
+  emptyFlashcardDeckCount: number
+  flashcardCount: number
   uniqueTagNames: string[]
   errorCount: number
   warningCount: number
@@ -397,6 +444,99 @@ export const backupMistakeRecordRowSchema = z
     }
   })
 
+const flashcardStatusRowSchema = z.enum(SUPPORTED_FLASHCARD_STATUSES)
+
+export const backupFlashcardDeckRowSchema = z.object({
+  id: uuidStringSchema,
+  folderId: uuidStringSchema,
+  title: z
+    .string()
+    .trim()
+    .min(1, 'Tên bộ thẻ Flashcard không được để trống.')
+    .max(DECK_TITLE_MAX_LENGTH, `Tên bộ thẻ tối đa ${DECK_TITLE_MAX_LENGTH} ký tự.`),
+  description: z
+    .string()
+    .trim()
+    .max(DECK_DESCRIPTION_MAX_LENGTH, `Mô tả bộ thẻ tối đa ${DECK_DESCRIPTION_MAX_LENGTH} ký tự.`)
+    .transform((v) => (v.length > 0 ? v : null))
+    .nullable(),
+  createdAt: isoDateStringSchema,
+  updatedAt: isoDateStringSchema,
+})
+
+export const backupFlashcardDeckTagRowSchema = z.object({
+  deckId: uuidStringSchema,
+  tagId: uuidStringSchema,
+  createdAt: isoDateStringSchema,
+})
+
+export const backupFlashcardRowSchema = z
+  .object({
+    id: uuidStringSchema,
+    deckId: uuidStringSchema,
+    front: z
+      .string()
+      .trim()
+      .min(1, 'Nội dung mặt trước thẻ Flashcard không được để trống.')
+      .max(CARD_TEXT_MAX_LENGTH),
+    back: z
+      .string()
+      .trim()
+      .min(1, 'Nội dung mặt sau thẻ Flashcard không được để trống.')
+      .max(CARD_TEXT_MAX_LENGTH),
+    hint: z
+      .string()
+      .trim()
+      .max(CARD_HINT_MAX_LENGTH)
+      .transform((v) => (v.length > 0 ? v : null))
+      .nullable(),
+    frontImageUrl: z
+      .string()
+      .trim()
+      .transform((v) => (v.length > 0 ? v : null))
+      .nullable(),
+    backImageUrl: z
+      .string()
+      .trim()
+      .transform((v) => (v.length > 0 ? v : null))
+      .nullable(),
+    position: z.number().int().min(0),
+    createdAt: isoDateStringSchema,
+    updatedAt: isoDateStringSchema,
+  })
+  .superRefine((row, ctx) => {
+    if (row.frontImageUrl !== null && !isValidImageUrl(row.frontImageUrl)) {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['frontImageUrl'],
+        message:
+          'Đường dẫn frontImageUrl không hợp lệ (chỉ chấp nhận http(s):// hoặc /api/uploads/...).',
+      })
+    }
+    if (row.backImageUrl !== null && !isValidImageUrl(row.backImageUrl)) {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['backImageUrl'],
+        message:
+          'Đường dẫn backImageUrl không hợp lệ (chỉ chấp nhận http(s):// hoặc /api/uploads/...).',
+      })
+    }
+  })
+
+export const backupFlashcardProgressRowSchema = z.object({
+  id: uuidStringSchema,
+  flashcardId: uuidStringSchema,
+  status: flashcardStatusRowSchema,
+  intervalDays: z.number().int().min(0, 'intervalDays phải >= 0.'),
+  streak: z.number().int().min(0, 'streak phải >= 0.'),
+  reviewCount: z.number().int().min(0, 'reviewCount phải >= 0.'),
+  lapseCount: z.number().int().min(0, 'lapseCount phải >= 0.'),
+  dueAt: isoDateStringSchema.nullable(),
+  lastReviewedAt: isoDateStringSchema.nullable(),
+  createdAt: isoDateStringSchema,
+  updatedAt: isoDateStringSchema,
+})
+
 export const backupAssetEntrySchema = z.object({
   mimeType: z.enum(ALLOWED_IMAGE_MIME_TYPES),
   base64: z
@@ -437,6 +577,10 @@ export type FullBackupQuestionOptionRow = z.infer<typeof backupQuestionOptionRow
 export type FullBackupQuizAttemptRow = z.infer<typeof backupQuizAttemptRowSchema>
 export type FullBackupAttemptAnswerRow = z.infer<typeof backupAttemptAnswerRowSchema>
 export type FullBackupMistakeRecordRow = z.infer<typeof backupMistakeRecordRowSchema>
+export type FullBackupFlashcardDeckRow = z.infer<typeof backupFlashcardDeckRowSchema>
+export type FullBackupFlashcardDeckTagRow = z.infer<typeof backupFlashcardDeckTagRowSchema>
+export type FullBackupFlashcardRow = z.infer<typeof backupFlashcardRowSchema>
+export type FullBackupFlashcardProgressRow = z.infer<typeof backupFlashcardProgressRowSchema>
 
 export interface FullBackupData {
   folders: FullBackupFolderRow[]
@@ -448,6 +592,10 @@ export interface FullBackupData {
   quizAttempts: FullBackupQuizAttemptRow[]
   attemptAnswers: FullBackupAttemptAnswerRow[]
   mistakeRecords: FullBackupMistakeRecordRow[]
+  flashcardDecks: FullBackupFlashcardDeckRow[]
+  flashcardDeckTags: FullBackupFlashcardDeckTagRow[]
+  flashcards: FullBackupFlashcardRow[]
+  flashcardProgresses: FullBackupFlashcardProgressRow[]
 }
 
 export interface FullBackupStats {
@@ -460,6 +608,10 @@ export interface FullBackupStats {
   quizAttempts: number
   attemptAnswers: number
   mistakeRecords: number
+  flashcardDecks: number
+  flashcardDeckTags: number
+  flashcards: number
+  flashcardProgresses: number
 }
 
 export interface FullBackupExportPayload {
@@ -505,6 +657,12 @@ export type DetectedPackageResult =
   | { kind: 'invalid_root'; extraction: JsonExtractionResult; message: string }
   | {
       kind: 'quiz_set'
+      explicitExportType: boolean
+      schemaVersion: number | null
+      extraction: JsonExtractionResult
+    }
+  | {
+      kind: 'flashcard_deck'
       explicitExportType: boolean
       schemaVersion: number | null
       extraction: JsonExtractionResult
@@ -560,6 +718,14 @@ export function detectExportPackageKind(rawInput: string): DetectedPackageResult
       : null
 
   if (parsed.exportType === undefined || parsed.exportType === null) {
+    if (!Array.isArray(parsed.questions) && Array.isArray(parsed.cards)) {
+      return {
+        kind: 'flashcard_deck',
+        explicitExportType: false,
+        schemaVersion,
+        extraction,
+      }
+    }
     return {
       kind: 'quiz_set',
       explicitExportType: false,
@@ -575,12 +741,15 @@ export function detectExportPackageKind(rawInput: string): DetectedPackageResult
       schemaVersion,
       extraction,
       message:
-        'Trường "exportType" phải là chuỗi ("quiz_set", "folder_branch" hoặc "full_backup").',
+        'Trường "exportType" phải là chuỗi ("quiz_set", "flashcard_deck", "folder_branch" hoặc "full_backup").',
     }
   }
 
   if (parsed.exportType === 'quiz_set') {
     return { kind: 'quiz_set', explicitExportType: true, schemaVersion, extraction }
+  }
+  if (parsed.exportType === 'flashcard_deck') {
+    return { kind: 'flashcard_deck', explicitExportType: true, schemaVersion, extraction }
   }
   if (parsed.exportType === 'folder_branch') {
     return { kind: 'folder_branch', schemaVersion, extraction }
@@ -622,6 +791,9 @@ export function validateFolderBranchJson(rawInput: string): FolderBranchValidati
     quizSetCount: 0,
     emptyQuizSetCount: 0,
     questionCount: 0,
+    flashcardDeckCount: 0,
+    emptyFlashcardDeckCount: 0,
+    flashcardCount: 0,
     uniqueTagNames: [],
     errorCount: errors.length,
     warningCount: warnings.length,
@@ -703,8 +875,12 @@ export function validateFolderBranchJson(rawInput: string): FolderBranchValidati
   let quizSetCount = 0
   let emptyQuizSetCount = 0
   let questionCount = 0
+  let flashcardDeckCount = 0
+  let emptyFlashcardDeckCount = 0
+  let flashcardCount = 0
   const uniqueTagMap = new Map<string, string>()
   const seenQuestionIdsAcrossBranch = new Map<string, string>()
+  const seenCardIdsAcrossBranch = new Map<string, string>()
 
   const pushError = (issue: Omit<FolderBranchIssue, 'severity'>) => {
     if (errors.length < MAX_REPORTED_ISSUES) {
@@ -899,6 +1075,96 @@ export function validateFolderBranchJson(rawInput: string): FolderBranchValidati
       }
     }
 
+    // Validate optional flashcardDecks (v5+, backward compatible with v1–v4)
+    const normalizedFlashcardDecks: NormalizedFlashcardDeckImport[] = []
+    const rawFlashcardDecks = rawNode.flashcardDecks ?? []
+    if (!Array.isArray(rawFlashcardDecks)) {
+      pushError({
+        code: 'INVALID_FLASHCARD_DECKS',
+        path: currentPath,
+        message: `Thư mục "${currentPath}": trường "flashcardDecks" phải là mảng danh sách bộ thẻ Flashcard.`,
+      })
+    } else {
+      for (let i = 0; i < rawFlashcardDecks.length; i += 1) {
+        flashcardDeckCount += 1
+        if (flashcardDeckCount > MAX_FLASHCARD_DECKS_PER_BRANCH) {
+          pushError({
+            code: 'TOO_MANY_FLASHCARD_DECKS',
+            path: currentPath,
+            message: `Nhánh thư mục vượt quá giới hạn ${MAX_FLASHCARD_DECKS_PER_BRANCH} bộ thẻ Flashcard.`,
+          })
+          break
+        }
+
+        const rawDeck = rawFlashcardDecks[i]
+        const deckRes = validateParsedFlashcardObject(rawDeck, { allowEmptyCards: true })
+        const rawTitle =
+          isPlainObject(rawDeck) &&
+          typeof rawDeck.title === 'string' &&
+          rawDeck.title.trim()
+            ? rawDeck.title.trim()
+            : `Bộ thẻ #${i + 1}`
+        const deckPath = `${currentPath} · Flashcard: ${rawTitle}`
+
+        for (const err of deckRes.errors) {
+          pushError({
+            code: err.code,
+            path: deckPath,
+            message: `[${deckPath}] ${err.message}`,
+          })
+        }
+        for (const warn of deckRes.warnings) {
+          pushWarning({
+            code: warn.code,
+            path: deckPath,
+            message: `[${deckPath}] ${warn.message}`,
+          })
+        }
+
+        if (deckRes.valid && deckRes.data) {
+          if (deckRes.data.cards.length === 0) {
+            emptyFlashcardDeckCount += 1
+          }
+
+          flashcardCount += deckRes.data.cards.length
+          if (flashcardCount > MAX_FLASHCARDS_PER_BRANCH) {
+            pushError({
+              code: 'TOO_MANY_FLASHCARDS',
+              path: deckPath,
+              message: `Tổng số thẻ Flashcard trong nhánh vượt quá giới hạn ${MAX_FLASHCARDS_PER_BRANCH} thẻ.`,
+            })
+            break
+          }
+
+          for (const tag of deckRes.data.tags) {
+            const norm = normalizeTagNameForCompare(tag)
+            if (!uniqueTagMap.has(norm)) {
+              uniqueTagMap.set(norm, tag)
+            }
+          }
+
+          for (let cIdx = 0; cIdx < deckRes.data.cards.length; cIdx += 1) {
+            const card = deckRes.data.cards[cIdx]!
+            if (card.id !== null) {
+              const key = card.id.toLowerCase()
+              const prevLocation = seenCardIdsAcrossBranch.get(key)
+              if (prevLocation !== undefined) {
+                pushError({
+                  code: 'DUPLICATE_CARD_ID',
+                  path: deckPath,
+                  message: `[${deckPath}] Thẻ ${cIdx + 1}: mã "id" (${card.id}) bị trùng với thẻ trong "${prevLocation}".`,
+                })
+              } else {
+                seenCardIdsAcrossBranch.set(key, `${deckPath} (Thẻ ${cIdx + 1})`)
+              }
+            }
+          }
+
+          normalizedFlashcardDecks.push(deckRes.data)
+        }
+      }
+    }
+
     // Validate children recursively
     const normalizedChildren: NormalizedFolderBranchNode[] = []
     const rawChildren = rawNode.children ?? []
@@ -936,6 +1202,7 @@ export function validateFolderBranchJson(rawInput: string): FolderBranchValidati
       name: folderName,
       position,
       quizSets: normalizedQuizSets,
+      flashcardDecks: normalizedFlashcardDecks,
       children: normalizedChildren,
     }
   }
@@ -950,6 +1217,9 @@ export function validateFolderBranchJson(rawInput: string): FolderBranchValidati
     quizSetCount,
     emptyQuizSetCount,
     questionCount,
+    flashcardDeckCount,
+    emptyFlashcardDeckCount,
+    flashcardCount,
     uniqueTagNames,
     errorCount: errors.length,
     warningCount: warnings.length,
@@ -988,6 +1258,10 @@ function computeBackupStats(data: FullBackupData): FullBackupStats {
     quizAttempts: data.quizAttempts.length,
     attemptAnswers: data.attemptAnswers.length,
     mistakeRecords: data.mistakeRecords.length,
+    flashcardDecks: data.flashcardDecks.length,
+    flashcardDeckTags: data.flashcardDeckTags.length,
+    flashcards: data.flashcards.length,
+    flashcardProgresses: data.flashcardProgresses.length,
   }
 }
 
@@ -1169,6 +1443,22 @@ export function validateFullBackupJson(rawInput: string): FullBackupValidationRe
     parsed.schemaVersion === 1 && rawData['mistakeRecords'] === undefined
       ? []
       : parseTable('mistakeRecords', backupMistakeRecordRowSchema)
+  const flashcardDecks =
+    parsed.schemaVersion <= 4 && rawData['flashcardDecks'] === undefined
+      ? []
+      : parseTable('flashcardDecks', backupFlashcardDeckRowSchema)
+  const flashcardDeckTags =
+    parsed.schemaVersion <= 4 && rawData['flashcardDeckTags'] === undefined
+      ? []
+      : parseTable('flashcardDeckTags', backupFlashcardDeckTagRowSchema)
+  const flashcards =
+    parsed.schemaVersion <= 4 && rawData['flashcards'] === undefined
+      ? []
+      : parseTable('flashcards', backupFlashcardRowSchema)
+  const flashcardProgresses =
+    parsed.schemaVersion <= 4 && rawData['flashcardProgresses'] === undefined
+      ? []
+      : parseTable('flashcardProgresses', backupFlashcardProgressRowSchema)
 
   const normalizedData: FullBackupData = {
     folders,
@@ -1180,6 +1470,10 @@ export function validateFullBackupJson(rawInput: string): FullBackupValidationRe
     quizAttempts,
     attemptAnswers,
     mistakeRecords,
+    flashcardDecks,
+    flashcardDeckTags,
+    flashcards,
+    flashcardProgresses,
   }
   const stats = computeBackupStats(normalizedData)
 
@@ -1531,6 +1825,109 @@ export function validateFullBackupJson(rawInput: string): FullBackupValidationRe
     }
   }
 
+  // Flashcard cross-table referential integrity (v5+)
+  const flashcardDeckIds = new Set<string>()
+  for (let i = 0; i < flashcardDecks.length; i += 1) {
+    const deck = flashcardDecks[i]!
+    if (flashcardDeckIds.has(deck.id)) {
+      addError({
+        code: 'DUPLICATE_ID',
+        path: `data.flashcardDecks[${i}].id`,
+        message: `Trùng mã bộ thẻ Flashcard (id=${deck.id}).`,
+      })
+    } else {
+      flashcardDeckIds.add(deck.id)
+    }
+    if (!folderMap.has(deck.folderId)) {
+      addError({
+        code: 'BROKEN_FK',
+        path: `data.flashcardDecks[${i}].folderId`,
+        message: `Bộ thẻ "${deck.title}" trỏ tới folderId=${deck.folderId} không tồn tại.`,
+      })
+    }
+  }
+
+  const flashcardDeckTagPairs = new Set<string>()
+  for (let i = 0; i < flashcardDeckTags.length; i += 1) {
+    const link = flashcardDeckTags[i]!
+    const pairKey = `${link.deckId}:${link.tagId}`
+    if (flashcardDeckTagPairs.has(pairKey)) {
+      addError({
+        code: 'DUPLICATE_ID',
+        path: `data.flashcardDeckTags[${i}]`,
+        message: `Trùng liên kết Tag bộ thẻ (${link.deckId} - ${link.tagId}).`,
+      })
+    } else {
+      flashcardDeckTagPairs.add(pairKey)
+    }
+    if (!flashcardDeckIds.has(link.deckId)) {
+      addError({
+        code: 'BROKEN_FK',
+        path: `data.flashcardDeckTags[${i}].deckId`,
+        message: `Liên kết Tag bộ thẻ trỏ tới deckId=${link.deckId} không tồn tại.`,
+      })
+    }
+    if (!tagIds.has(link.tagId)) {
+      addError({
+        code: 'BROKEN_FK',
+        path: `data.flashcardDeckTags[${i}].tagId`,
+        message: `Liên kết Tag bộ thẻ trỏ tới tagId=${link.tagId} không tồn tại.`,
+      })
+    }
+  }
+
+  const flashcardIds = new Set<string>()
+  for (let i = 0; i < flashcards.length; i += 1) {
+    const card = flashcards[i]!
+    if (flashcardIds.has(card.id)) {
+      addError({
+        code: 'DUPLICATE_ID',
+        path: `data.flashcards[${i}].id`,
+        message: `Trùng mã thẻ Flashcard (id=${card.id}).`,
+      })
+    } else {
+      flashcardIds.add(card.id)
+    }
+    if (!flashcardDeckIds.has(card.deckId)) {
+      addError({
+        code: 'BROKEN_FK',
+        path: `data.flashcards[${i}].deckId`,
+        message: `Thẻ Flashcard id=${card.id} trỏ tới deckId=${card.deckId} không tồn tại.`,
+      })
+    }
+  }
+
+  const progressIds = new Set<string>()
+  const progressCardIds = new Set<string>()
+  for (let i = 0; i < flashcardProgresses.length; i += 1) {
+    const prog = flashcardProgresses[i]!
+    if (progressIds.has(prog.id)) {
+      addError({
+        code: 'DUPLICATE_ID',
+        path: `data.flashcardProgresses[${i}].id`,
+        message: `Trùng mã tiến độ Flashcard (id=${prog.id}).`,
+      })
+    } else {
+      progressIds.add(prog.id)
+    }
+    if (progressCardIds.has(prog.flashcardId)) {
+      addError({
+        code: 'DUPLICATE_FLASHCARD_PROGRESS',
+        path: `data.flashcardProgresses[${i}].flashcardId`,
+        message: `Trùng flashcardId=${prog.flashcardId} trong bảng tiến độ Flashcard.`,
+      })
+    } else {
+      progressCardIds.add(prog.flashcardId)
+    }
+    if (!flashcardIds.has(prog.flashcardId)) {
+      addError({
+        code: 'BROKEN_FK',
+        path: `data.flashcardProgresses[${i}].flashcardId`,
+        message: `Bản ghi tiến độ Flashcard id=${prog.id} trỏ tới flashcardId=${prog.flashcardId} không tồn tại.`,
+      })
+    }
+  }
+
   // Validate optional embedded local image assets (v3+)
   const referencedManagedFiles = new Set<string>()
   for (const q of questions) {
@@ -1538,6 +1935,12 @@ export function validateFullBackupJson(rawInput: string): FullBackupValidationRe
     if (qFile) referencedManagedFiles.add(qFile)
     const expFile = extractManagedUploadFilename(q.explanationImageUrl)
     if (expFile) referencedManagedFiles.add(expFile)
+  }
+  for (const c of flashcards) {
+    const frontFile = extractManagedUploadFilename(c.frontImageUrl)
+    if (frontFile) referencedManagedFiles.add(frontFile)
+    const backFile = extractManagedUploadFilename(c.backImageUrl)
+    if (backFile) referencedManagedFiles.add(backFile)
   }
 
   let normalizedAssets: FullBackupAssets | undefined
@@ -1712,7 +2115,7 @@ export interface ExportFilenamePair {
 }
 
 export function buildExportFilename(
-  prefix: 'quiz-set' | 'folder' | 'backup',
+  prefix: 'quiz-set' | 'flashcard-deck' | 'folder' | 'backup',
   label?: string,
   date: Date = new Date(),
 ): ExportFilenamePair {

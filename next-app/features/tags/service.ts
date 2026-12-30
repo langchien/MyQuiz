@@ -95,6 +95,7 @@ export async function createTag(
       return {
         ...created,
         quizSetCount: 0,
+        flashcardDeckCount: 0,
       }
     })
   } catch (error) {
@@ -189,6 +190,7 @@ export async function deleteTag(
   return dbClient.transaction(async (tx) => {
     const existing = await tx.orm.public.Tag.select('id', 'name')
       .include('quizSetTags', (qt) => qt.count())
+      .include('flashcardDeckTags', (dt) => dt.count())
       .first({ id })
 
     if (!existing) {
@@ -201,6 +203,7 @@ export async function deleteTag(
       id: existing.id,
       name: existing.name,
       detachedQuizSetCount: existing.quizSetTags,
+      detachedFlashcardDeckCount: existing.flashcardDeckTags,
     }
   })
 }
@@ -390,13 +393,11 @@ export interface ResolveAndAttachTagsOutput {
 }
 
 /**
- * Resolves selected tag IDs + pending new tag names and synchronizes a QuizSet's
- * tag links inside an existing database transaction. Shared by `setQuizSetTags`,
- * `importQuizSet`, and `createQuizSet`.
+ * Resolves selected tag IDs + pending new tag names inside an existing transaction
+ * without attaching them to a specific parent model. Shared by QuizSet and FlashcardDeck.
  */
-export async function resolveAndAttachTagsInTx(
+export async function resolveTagSummariesInTx(
   tx: TagTx,
-  quizSetId: string,
   input: ResolveAndAttachTagsInput,
 ): Promise<ResolveAndAttachTagsOutput> {
   const uniqueTagIds = [...new Set(input.tagIds ?? [])]
@@ -448,7 +449,7 @@ export async function resolveAndAttachTagsInTx(
     if (resolvedTagMap.size + toCreate.length > MAX_TAGS_PER_QUIZ_SET) {
       throw new TagServiceError(
         'TAG_LIMIT_EXCEEDED',
-        `Mỗi bộ đề chỉ được gắn tối đa ${MAX_TAGS_PER_QUIZ_SET} Tag.`,
+        `Mỗi bộ chỉ được gắn tối đa ${MAX_TAGS_PER_QUIZ_SET} Tag.`,
       )
     }
 
@@ -494,11 +495,29 @@ export async function resolveAndAttachTagsInTx(
   if (resolvedTagMap.size > MAX_TAGS_PER_QUIZ_SET) {
     throw new TagServiceError(
       'TAG_LIMIT_EXCEEDED',
-      `Mỗi bộ đề chỉ được gắn tối đa ${MAX_TAGS_PER_QUIZ_SET} Tag.`,
+      `Mỗi bộ chỉ được gắn tối đa ${MAX_TAGS_PER_QUIZ_SET} Tag.`,
     )
   }
 
-  const desiredIds = new Set(resolvedTagMap.keys())
+  const tags = [...resolvedTagMap.values()].sort(compareTags)
+  createdTags.sort(compareTags)
+
+  return { tags, createdTags }
+}
+
+/**
+ * Resolves selected tag IDs + pending new tag names and synchronizes a QuizSet's
+ * tag links inside an existing database transaction. Shared by `setQuizSetTags`,
+ * `importQuizSet`, and `createQuizSet`.
+ */
+export async function resolveAndAttachTagsInTx(
+  tx: TagTx,
+  quizSetId: string,
+  input: ResolveAndAttachTagsInput,
+): Promise<ResolveAndAttachTagsOutput> {
+  const { tags, createdTags } = await resolveTagSummariesInTx(tx, input)
+
+  const desiredIds = new Set(tags.map((tag) => tag.id))
   const currentLinks = await tx.orm.public.QuizSetTag.where({ quizSetId }).select('tagId').all()
   const currentIds = new Set(currentLinks.map((link) => link.tagId))
 
@@ -526,8 +545,47 @@ export async function resolveAndAttachTagsInTx(
     await tx.orm.public.QuizSetTag.createAndCount(toAdd)
   }
 
-  const tags = [...resolvedTagMap.values()].sort(compareTags)
-  createdTags.sort(compareTags)
+  return { tags, createdTags }
+}
+
+/**
+ * Resolves selected tag IDs + pending new tag names and synchronizes a FlashcardDeck's
+ * tag links inside an existing database transaction.
+ */
+export async function resolveAndAttachDeckTagsInTx(
+  tx: TagTx,
+  deckId: string,
+  input: ResolveAndAttachTagsInput,
+): Promise<ResolveAndAttachTagsOutput> {
+  const { tags, createdTags } = await resolveTagSummariesInTx(tx, input)
+
+  const desiredIds = new Set(tags.map((tag) => tag.id))
+  const currentLinks = await tx.orm.public.FlashcardDeckTag.where({ deckId }).select('tagId').all()
+  const currentIds = new Set(currentLinks.map((link) => link.tagId))
+
+  const toRemove: string[] = []
+  for (const currentId of currentIds) {
+    if (!desiredIds.has(currentId)) {
+      toRemove.push(currentId)
+    }
+  }
+
+  const toAdd: Array<{ deckId: string; tagId: string }> = []
+  for (const desiredId of desiredIds) {
+    if (!currentIds.has(desiredId)) {
+      toAdd.push({ deckId, tagId: desiredId })
+    }
+  }
+
+  if (toRemove.length > 0) {
+    await tx.orm.public.FlashcardDeckTag.where((dt) =>
+      and(dt.deckId.eq(deckId), dt.tagId.in(toRemove)),
+    ).deleteAll()
+  }
+
+  if (toAdd.length > 0) {
+    await tx.orm.public.FlashcardDeckTag.createAndCount(toAdd)
+  }
 
   return { tags, createdTags }
 }

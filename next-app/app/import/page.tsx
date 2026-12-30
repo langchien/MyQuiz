@@ -21,13 +21,15 @@ export const dynamic = 'force-dynamic'
 export default async function ImportPage({
   searchParams,
 }: {
-  searchParams: Promise<{ folderId?: string }>
+  searchParams: Promise<{ folderId?: string; type?: string }>
 }) {
-  const [{ folderId }, sidebarData, tagData] = await Promise.all([
+  const [{ folderId, type }, sidebarData, tagData] = await Promise.all([
     searchParams,
     getSidebarFolderTree(),
     getSidebarTags(),
   ])
+
+  const initialPromptDomain = type === 'flashcards' ? 'flashcards' : 'quiz'
 
   const requestedFolder =
     folderId && isValidFolderUuid(folderId)
@@ -43,8 +45,11 @@ export default async function ImportPage({
         <Breadcrumb>
           <BreadcrumbList>
             <BreadcrumbItem>
-              <Link href="/" className="hover:text-foreground transition-colors">
-                Kho đề
+              <Link
+                href={initialPromptDomain === 'flashcards' ? '/flashcards' : '/'}
+                className="hover:text-foreground transition-colors"
+              >
+                {initialPromptDomain === 'flashcards' ? 'Flashcard' : 'Kho đề'}
               </Link>
             </BreadcrumbItem>
             {requestedFolder ? (
@@ -52,7 +57,11 @@ export default async function ImportPage({
                 <BreadcrumbSeparator />
                 <BreadcrumbItem>
                   <Link
-                    href={`/folders/${requestedFolder.id}`}
+                    href={
+                      initialPromptDomain === 'flashcards'
+                        ? `/flashcards/folders/${requestedFolder.id}`
+                        : `/folders/${requestedFolder.id}`
+                    }
                     className="hover:text-foreground transition-colors"
                   >
                     {requestedFolder.name}
@@ -71,14 +80,12 @@ export default async function ImportPage({
           <div className="flex flex-col gap-1.5">
             <div className="flex items-center gap-2.5">
               <FileUpIcon className="text-muted-foreground size-6 shrink-0" aria-hidden="true" />
-              <h1 className="text-2xl font-semibold tracking-tight lg:text-3xl">
-                Import bộ đề JSON
-              </h1>
+              <h1 className="text-2xl font-semibold tracking-tight lg:text-3xl">Import JSON</h1>
             </div>
             <p className="text-muted-foreground max-w-2xl text-sm">
-              Lấy nhanh Prompt mẫu gửi Gemini, dán kết quả JSON hoặc tải file{' '}
-              <span className="font-mono">.json</span> và rà soát kiểm lỗi trước khi lưu vào thư
-              mục.
+              Lấy nhanh Prompt mẫu (Trắc nghiệm hoặc Flashcard) gửi Gemini, dán kết quả JSON hoặc
+              tải file <span className="font-mono">.json</span> và rà soát kiểm lỗi trước khi lưu
+              vào thư mục.
             </p>
           </div>
 
@@ -86,7 +93,15 @@ export default async function ImportPage({
             <Button
               variant="outline"
               size="sm"
-              render={<Link href={`/folders/${requestedFolder.id}`} />}
+              render={
+                <Link
+                  href={
+                    initialPromptDomain === 'flashcards'
+                      ? `/flashcards/folders/${requestedFolder.id}`
+                      : `/folders/${requestedFolder.id}`
+                  }
+                />
+              }
               nativeButton={false}
             >
               <ArrowLeftIcon data-icon="inline-start" aria-hidden="true" />
@@ -113,6 +128,7 @@ export default async function ImportPage({
           availableTags={tagData.tags}
           initialFolderId={defaultFolderId}
           requestedFolderId={requestedFolder?.id ?? null}
+          initialPromptDomain={initialPromptDomain}
         />
       )}
     </div>

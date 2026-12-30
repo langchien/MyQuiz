@@ -70,8 +70,10 @@ interface DeleteFolderBodyProps {
 }
 
 function DeleteFolderBody({ target, tree, onClose, onDeleted }: DeleteFolderBodyProps) {
-  const isEmpty = target.stats.subfolderCount === 0 && target.stats.quizSetCount === 0
-  const needsReassignDropdown = target.parentId === null && target.stats.directQuizSetCount > 0
+  const totalItemsInSubtree = target.stats.quizSetCount + target.stats.flashcardDeckCount
+  const directItemsCount = target.stats.directQuizSetCount + target.stats.directFlashcardDeckCount
+  const isEmpty = target.stats.subfolderCount === 0 && totalItemsInSubtree === 0
+  const needsReassignDropdown = target.parentId === null && directItemsCount > 0
 
   const reassignOptions = React.useMemo(() => {
     const excluded = new Set<string>([target.id])
@@ -94,9 +96,8 @@ function DeleteFolderBody({ target, tree, onClose, onDeleted }: DeleteFolderBody
   const [isPending, startTransition] = React.useTransition()
 
   const idPrefix = React.useId()
-  const requiresNameMatch = !isEmpty && mode === 'delete_recursive' && target.stats.quizSetCount > 0
-  const requiresCheckbox =
-    !isEmpty && mode === 'delete_recursive' && target.stats.quizSetCount === 0
+  const requiresNameMatch = !isEmpty && mode === 'delete_recursive' && totalItemsInSubtree > 0
+  const requiresCheckbox = !isEmpty && mode === 'delete_recursive' && totalItemsInSubtree === 0
 
   const isConfirmReady = isEmpty
     ? true
@@ -126,16 +127,24 @@ function DeleteFolderBody({ target, tree, onClose, onDeleted }: DeleteFolderBody
       }
 
       if (effectiveMode === 'move_to_parent') {
+        const deckSuffix =
+          result.data.movedFlashcardDeckCount > 0
+            ? `, ${result.data.movedFlashcardDeckCount} bộ thẻ Flashcard`
+            : ''
         toast.add({
           type: 'success',
           title: 'Đã xóa thư mục và bảo toàn dữ liệu',
-          description: `Đã xóa "${target.name}" và chuyển ${result.data.movedFolderCount} thư mục con, ${result.data.movedQuizSetCount} bộ đề sang vị trí mới.`,
+          description: `Đã xóa "${target.name}" và chuyển ${result.data.movedFolderCount} thư mục con, ${result.data.movedQuizSetCount} bộ đề${deckSuffix} sang vị trí mới.`,
         })
       } else if (effectiveMode === 'delete_recursive') {
+        const deckSuffix =
+          result.data.deletedFlashcardDeckCount > 0
+            ? `, ${result.data.deletedFlashcardDeckCount} bộ thẻ Flashcard`
+            : ''
         toast.add({
           type: 'success',
           title: 'Đã xóa nhánh thư mục',
-          description: `Đã xóa ${result.data.deletedFolderCount} thư mục và ${result.data.deletedQuizSetCount} bộ đề. Lịch sử làm bài cũ vẫn được giữ nguyên.`,
+          description: `Đã xóa ${result.data.deletedFolderCount} thư mục, ${result.data.deletedQuizSetCount} bộ đề${deckSuffix}. Lịch sử làm bài cũ vẫn được giữ nguyên.`,
         })
       } else {
         toast.add({
@@ -167,8 +176,12 @@ function DeleteFolderBody({ target, tree, onClose, onDeleted }: DeleteFolderBody
             <AlertTriangleIcon />
             <AlertTitle>Thư mục không rỗng</AlertTitle>
             <AlertDescription>
-              Đang chứa {target.stats.subfolderCount} thư mục con và {target.stats.quizSetCount} bộ
-              đề trong toàn bộ nhánh này.
+              Đang chứa {target.stats.subfolderCount} thư mục con, {target.stats.quizSetCount} bộ đề
+              trắc nghiệm
+              {target.stats.flashcardDeckCount > 0
+                ? ` và ${target.stats.flashcardDeckCount} bộ thẻ Flashcard`
+                : ''}{' '}
+              trong toàn bộ nhánh này.
             </AlertDescription>
           </Alert>
 
@@ -196,11 +209,11 @@ function DeleteFolderBody({ target, tree, onClose, onDeleted }: DeleteFolderBody
                   </FieldLabel>
                   <FieldDescription>
                     {target.parentId !== null
-                      ? `Đưa thư mục con và bộ đề trực tiếp lên thư mục cha "${target.parentName ?? 'cấp trên'}".`
+                      ? `Đưa thư mục con, bộ đề và bộ thẻ Flashcard trực tiếp lên thư mục cha "${target.parentName ?? 'cấp trên'}".`
                       : needsReassignDropdown
                         ? canMoveOut
-                          ? 'Đưa thư mục con lên cấp gốc và chuyển bộ đề trực tiếp sang thư mục đích bên dưới.'
-                          : 'Không thể chuyển vì chưa có thư mục nào khác để nhận các bộ đề trực tiếp.'
+                          ? 'Đưa thư mục con lên cấp gốc và chuyển bộ đề/bộ thẻ trực tiếp sang thư mục đích bên dưới.'
+                          : 'Không thể chuyển vì chưa có thư mục nào khác để nhận dữ liệu trực tiếp.'
                         : 'Đưa toàn bộ thư mục con trực tiếp lên cấp cao nhất (thư mục gốc).'}
                   </FieldDescription>
                 </FieldContent>
@@ -220,8 +233,8 @@ function DeleteFolderBody({ target, tree, onClose, onDeleted }: DeleteFolderBody
                     Xóa vĩnh viễn toàn bộ nhánh
                   </FieldLabel>
                   <FieldDescription>
-                    Xóa thư mục cùng toàn bộ thư mục con và bộ đề bên trong. Lịch sử làm bài cũ vẫn
-                    được bảo toàn.
+                    Xóa thư mục cùng toàn bộ thư mục con, bộ đề trắc nghiệm và bộ thẻ Flashcard bên
+                    trong. Lịch sử làm bài trắc nghiệm cũ vẫn được bảo toàn.
                   </FieldDescription>
                 </FieldContent>
               </Field>

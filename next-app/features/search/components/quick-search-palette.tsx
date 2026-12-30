@@ -7,9 +7,10 @@ import {
   FolderIcon,
   HashIcon,
   HomeIcon,
+  LayersIcon,
   ShuffleIcon,
 } from 'lucide-react'
-import { useRouter } from 'next/navigation'
+import { usePathname, useRouter } from 'next/navigation'
 import * as React from 'react'
 import { Badge } from '@/components/ui/badge'
 import {
@@ -57,6 +58,13 @@ const QUICK_ACTIONS: QuickAction[] = [
     icon: <BarChart3Icon aria-hidden="true" />,
   },
   {
+    id: 'flashcards',
+    label: 'Phân khu Flashcard',
+    href: '/flashcards',
+    keywords: ['flashcard', 'thẻ nhớ', 'lật thẻ', 'srs', 'ôn thẻ'],
+    icon: <LayersIcon aria-hidden="true" />,
+  },
+  {
     id: 'home',
     label: 'Kho đề (trang chủ)',
     href: '/',
@@ -73,6 +81,8 @@ export interface QuickSearchPaletteProps {
 
 export function QuickSearchPalette({ open, onOpenChange, items }: QuickSearchPaletteProps) {
   const router = useRouter()
+  const pathname = usePathname()
+  const isFlashcardMode = pathname?.startsWith('/flashcards') ?? false
   const [search, setSearch] = React.useState('')
 
   const handleOpenChange = (nextOpen: boolean) => {
@@ -121,6 +131,25 @@ export function QuickSearchPalette({ open, onOpenChange, items }: QuickSearchPal
             </CommandGroup>
           ) : null}
 
+          {items.flashcardDecks.length > 0 ? (
+            <CommandGroup heading="Bộ thẻ Flashcard">
+              {items.flashcardDecks.map((deck) => (
+                <CommandItem
+                  key={deck.id}
+                  value={`deck:${deck.id}`}
+                  keywords={[deck.title, deck.folderPath, 'flashcard']}
+                  onSelect={() => go(`/flashcards/${deck.id}`)}
+                >
+                  <LayersIcon aria-hidden="true" />
+                  <span className="min-w-0 flex-1 truncate">{deck.title}</span>
+                  <CommandShortcut className="max-w-44 shrink-0 truncate tracking-normal">
+                    {deck.folderPath}
+                  </CommandShortcut>
+                </CommandItem>
+              ))}
+            </CommandGroup>
+          ) : null}
+
           {items.tags.length > 0 ? (
             <CommandGroup heading="Tag">
               {items.tags.map((tag) => (
@@ -128,13 +157,17 @@ export function QuickSearchPalette({ open, onOpenChange, items }: QuickSearchPal
                   key={tag.id}
                   value={`tag:${tag.id}`}
                   keywords={[tag.name]}
-                  onSelect={() => go(`/tags/${tag.id}`)}
+                  onSelect={() =>
+                    go(isFlashcardMode ? `/flashcards/tags/${tag.id}` : `/tags/${tag.id}`)
+                  }
                 >
                   <HashIcon aria-hidden="true" />
                   <span className="min-w-0 flex-1 truncate">{tag.name}</span>
                   <CommandShortcut className="shrink-0 tracking-normal">
                     <Badge variant="secondary" className="tabular-nums">
-                      {tag.quizSetCount} bộ đề
+                      {isFlashcardMode
+                        ? `${tag.flashcardDeckCount} bộ thẻ`
+                        : `${tag.quizSetCount} bộ đề`}
                     </Badge>
                   </CommandShortcut>
                 </CommandItem>
@@ -149,12 +182,20 @@ export function QuickSearchPalette({ open, onOpenChange, items }: QuickSearchPal
                   key={folder.id}
                   value={`folder:${folder.id}`}
                   keywords={[folder.pathLabel]}
-                  onSelect={() => go(`/folders/${folder.id}`)}
+                  onSelect={() =>
+                    go(
+                      isFlashcardMode
+                        ? `/flashcards/folders/${folder.id}`
+                        : `/folders/${folder.id}`,
+                    )
+                  }
                 >
                   <FolderIcon aria-hidden="true" />
                   <span className="min-w-0 flex-1 truncate">{folder.pathLabel}</span>
                   <CommandShortcut className="shrink-0 tracking-normal tabular-nums">
-                    {folder.totalQuizSetCount} bộ đề
+                    {isFlashcardMode
+                      ? `${folder.totalFlashcardDeckCount} bộ thẻ`
+                      : `${folder.totalQuizSetCount} bộ đề`}
                   </CommandShortcut>
                 </CommandItem>
               ))}

@@ -60,6 +60,9 @@ export interface BackupOverviewStats {
   quizAttempts: number
   attemptAnswers: number
   mistakeRecords: number
+  flashcardDecks: number
+  flashcards: number
+  flashcardProgresses: number
   localImages: LocalUploadStorageStats
   error?: string
 }
@@ -89,10 +92,14 @@ export interface ImportFolderBranchResult {
   quizSetCount: number
   questionCount: number
   optionCount: number
+  flashcardDeckCount: number
+  flashcardCount: number
   createdTagCount: number
   reusedTagCount: number
   preservedQuestionIdCount: number
   regeneratedQuestionIdCount: number
+  preservedCardIdCount: number
+  regeneratedCardIdCount: number
   warningCount: number
 }
 
@@ -111,6 +118,10 @@ export interface RestoreFullBackupResult {
     quizAttempts: number
     attemptAnswers: number
     mistakeRecords: number
+    flashcardDecks: number
+    flashcardDeckTags: number
+    flashcards: number
+    flashcardProgresses: number
   }
   skipped: {
     folders: number
@@ -121,6 +132,9 @@ export interface RestoreFullBackupResult {
     quizAttempts: number
     attemptAnswers: number
     mistakeRecords: number
+    flashcardDecks: number
+    flashcards: number
+    flashcardProgresses: number
   }
   assets: {
     restored: number

@@ -1,23 +1,10 @@
 import 'dotenv/config'
 import fs from 'node:fs/promises'
 import { expect, test } from '@playwright/test'
-import { all } from '@prisma/orm-postgres/orm-client'
+import { EXPORT_SCHEMA_VERSION } from '../lib/export-json-schema'
 import { createDbClient, type PrismaDb } from '../lib/prisma'
 import { resolveE2eDatabaseUrl } from '../playwright.config'
-
-async function resetE2eDatabase(db: PrismaDb): Promise<void> {
-  await db.transaction(async (tx) => {
-    await tx.orm.public.AttemptAnswer.where(all()).deleteAll()
-    await tx.orm.public.QuizAttempt.where(all()).deleteAll()
-    await tx.orm.public.QuizSetTag.where(all()).deleteAll()
-    await tx.orm.public.Tag.where(all()).deleteAll()
-    await tx.orm.public.QuestionOption.where(all()).deleteAll()
-    await tx.orm.public.Question.where(all()).deleteAll()
-    await tx.orm.public.QuizSet.where(all()).deleteAll()
-    await tx.orm.public.Folder.where(all()).updateAll({ parentId: null })
-    await tx.orm.public.Folder.where(all()).deleteAll()
-  })
-}
+import { resetE2eDatabase } from './helpers/e2e-db'
 
 const PHASE2_QUIZ_JSON = {
   title: 'E2E Phase2 — Kanji & Mạng',
@@ -199,7 +186,7 @@ test.describe('E2E Giai đoạn 2 (M6–M9): Sửa bài, Tag, Tìm kiếm, Tổn
     const level1Text = await fs.readFile(level1Path!, 'utf8')
     const level1Json = JSON.parse(level1Text) as Record<string, unknown>
     expect(level1Json.exportType).toBe('quiz_set')
-    expect(level1Json.schemaVersion).toBe(1)
+    expect(level1Json.schemaVersion).toBe(EXPORT_SCHEMA_VERSION)
     expect('quizAttempts' in level1Json).toBe(false)
 
     // Đem file Cấp 1 import lại qua /import thành công
@@ -252,7 +239,7 @@ test.describe('E2E Giai đoạn 2 (M6–M9): Sửa bài, Tag, Tìm kiếm, Tổn
       stats: { folders: number; quizSets: number; quizAttempts: number }
     }
     expect(level3Json.exportType).toBe('full_backup')
-    expect(level3Json.schemaVersion).toBe(1)
+    expect(level3Json.schemaVersion).toBe(EXPORT_SCHEMA_VERSION)
     expect(level3Json.stats.folders).toBe(4)
     expect(level3Json.stats.quizAttempts).toBe(1)
 
