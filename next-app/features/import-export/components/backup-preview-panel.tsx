@@ -62,6 +62,11 @@ export function BackupPreviewPanel({
         backup: validation.stats.attemptAnswers,
         current: currentStats.attemptAnswers,
       },
+      {
+        label: 'Bản ghi Kho câu sai',
+        backup: validation.stats.mistakeRecords,
+        current: currentStats.mistakeRecords,
+      },
     ]
   }, [currentStats, validation.stats])
 
@@ -162,7 +167,9 @@ export function BackupPreviewPanel({
           <CardHeader className="pb-3">
             <CardTitle className="text-sm font-semibold">Đối chiếu dữ liệu bản sao lưu</CardTitle>
             <CardDescription className="text-xs">
-              So sánh số lượng bản ghi trong tệp sao lưu với dữ liệu hiện tại trong PostgreSQL.
+              {validation.schemaVersion === 1
+                ? 'Tệp sao lưu phiên bản v1 (trước M10): khi khôi phục, hệ thống sẽ tự động tổng hợp lại Kho câu sai từ lịch sử câu trả lời.'
+                : 'So sánh số lượng bản ghi trong tệp sao lưu với dữ liệu hiện tại trong PostgreSQL.'}
             </CardDescription>
           </CardHeader>
           <CardContent>
@@ -205,20 +212,23 @@ export function BackupPreviewPanel({
               Đã khôi phục: <strong>{restoreResult.restored.folders}</strong> thư mục,{' '}
               <strong>{restoreResult.restored.tags}</strong> Tag,{' '}
               <strong>{restoreResult.restored.quizSets}</strong> bộ đề (
-              <strong>{restoreResult.restored.questions}</strong> câu hỏi) và{' '}
-              <strong>{restoreResult.restored.quizAttempts}</strong> phiên lịch sử làm bài.
+              <strong>{restoreResult.restored.questions}</strong> câu hỏi),{' '}
+              <strong>{restoreResult.restored.quizAttempts}</strong> phiên lịch sử và{' '}
+              <strong>{restoreResult.restored.mistakeRecords}</strong> bản ghi Kho câu sai.
             </p>
             {restoreResult.mode === 'merge' &&
             (restoreResult.skipped.folders > 0 ||
               restoreResult.skipped.mergedFolders > 0 ||
               restoreResult.skipped.quizSets > 0 ||
               restoreResult.skipped.quizAttempts > 0 ||
-              restoreResult.skipped.tags > 0) ? (
+              restoreResult.skipped.tags > 0 ||
+              restoreResult.skipped.mistakeRecords > 0) ? (
               <p className="text-muted-foreground">
                 Giữ nguyên / bỏ qua do đã tồn tại: {restoreResult.skipped.folders} thư mục trùng ID,{' '}
                 {restoreResult.skipped.mergedFolders} thư mục gộp cùng tên,{' '}
-                {restoreResult.skipped.tags} Tag, {restoreResult.skipped.quizSets} bộ đề và{' '}
-                {restoreResult.skipped.quizAttempts} phiên lịch sử.
+                {restoreResult.skipped.tags} Tag, {restoreResult.skipped.quizSets} bộ đề,{' '}
+                {restoreResult.skipped.quizAttempts} phiên lịch sử và{' '}
+                {restoreResult.skipped.mistakeRecords} bản ghi Kho câu sai.
               </p>
             ) : null}
           </AlertDescription>

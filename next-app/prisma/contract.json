@@ -12,6 +12,10 @@
       "model": "Folder",
       "namespace": "public"
     },
+    "mistake_records": {
+      "model": "MistakeRecord",
+      "namespace": "public"
+    },
     "question_options": {
       "model": "QuestionOption",
       "namespace": "public"
@@ -55,6 +59,32 @@
               {
                 "name": "MISTAKE_REVIEW",
                 "value": "MISTAKE_REVIEW"
+              }
+            ]
+          },
+          "MistakeResolveReason": {
+            "codecId": "pg/text@1",
+            "members": [
+              {
+                "name": "AUTO_CORRECT",
+                "value": "AUTO_CORRECT"
+              },
+              {
+                "name": "MANUAL",
+                "value": "MANUAL"
+              }
+            ]
+          },
+          "MistakeStatus": {
+            "codecId": "pg/text@1",
+            "members": [
+              {
+                "name": "ACTIVE",
+                "value": "ACTIVE"
+              },
+              {
+                "name": "RESOLVED",
+                "value": "RESOLVED"
               }
             ]
           },
@@ -323,6 +353,161 @@
               "table": "folders"
             }
           },
+          "MistakeRecord": {
+            "fields": {
+              "createdAt": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/timestamptz-date@1",
+                  "kind": "scalar",
+                  "typeParams": {
+                    "precision": 3
+                  }
+                }
+              },
+              "firstWrongAt": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/timestamptz-date@1",
+                  "kind": "scalar",
+                  "typeParams": {
+                    "precision": 3
+                  }
+                }
+              },
+              "id": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/uuid@1",
+                  "kind": "scalar"
+                }
+              },
+              "lastWrongAt": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/timestamptz-date@1",
+                  "kind": "scalar",
+                  "typeParams": {
+                    "precision": 3
+                  }
+                }
+              },
+              "questionId": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/uuid@1",
+                  "kind": "scalar"
+                }
+              },
+              "resolvedAt": {
+                "nullable": true,
+                "type": {
+                  "codecId": "pg/timestamptz-date@1",
+                  "kind": "scalar",
+                  "typeParams": {
+                    "precision": 3
+                  }
+                }
+              },
+              "resolvedReason": {
+                "nullable": true,
+                "type": {
+                  "codecId": "pg/text@1",
+                  "kind": "scalar"
+                },
+                "valueSet": {
+                  "entityKind": "enum",
+                  "entityName": "MistakeResolveReason",
+                  "namespaceId": "public",
+                  "plane": "domain"
+                }
+              },
+              "status": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/text@1",
+                  "kind": "scalar"
+                },
+                "valueSet": {
+                  "entityKind": "enum",
+                  "entityName": "MistakeStatus",
+                  "namespaceId": "public",
+                  "plane": "domain"
+                }
+              },
+              "updatedAt": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/timestamptz-date@1",
+                  "kind": "scalar",
+                  "typeParams": {
+                    "precision": 3
+                  }
+                }
+              },
+              "wrongCount": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/int4@1",
+                  "kind": "scalar"
+                }
+              }
+            },
+            "relations": {
+              "question": {
+                "cardinality": "N:1",
+                "nullable": false,
+                "on": {
+                  "localFields": [
+                    "questionId"
+                  ],
+                  "targetFields": [
+                    "id"
+                  ]
+                },
+                "to": {
+                  "model": "Question",
+                  "namespace": "public"
+                }
+              }
+            },
+            "storage": {
+              "fields": {
+                "createdAt": {
+                  "column": "created_at"
+                },
+                "firstWrongAt": {
+                  "column": "first_wrong_at"
+                },
+                "id": {
+                  "column": "id"
+                },
+                "lastWrongAt": {
+                  "column": "last_wrong_at"
+                },
+                "questionId": {
+                  "column": "question_id"
+                },
+                "resolvedAt": {
+                  "column": "resolved_at"
+                },
+                "resolvedReason": {
+                  "column": "resolved_reason"
+                },
+                "status": {
+                  "column": "status"
+                },
+                "updatedAt": {
+                  "column": "updated_at"
+                },
+                "wrongCount": {
+                  "column": "wrong_count"
+                }
+              },
+              "namespaceId": "public",
+              "table": "mistake_records"
+            }
+          },
           "Question": {
             "fields": {
               "content": {
@@ -428,6 +613,22 @@
                 },
                 "to": {
                   "model": "AttemptAnswer",
+                  "namespace": "public"
+                }
+              },
+              "mistakeRecord": {
+                "cardinality": "1:1",
+                "nullable": true,
+                "on": {
+                  "localFields": [
+                    "id"
+                  ],
+                  "targetFields": [
+                    "questionId"
+                  ]
+                },
+                "to": {
+                  "model": "MistakeRecord",
                   "namespace": "public"
                 }
               },
@@ -1284,6 +1485,199 @@
               },
               "uniques": []
             },
+            "mistake_records": {
+              "checks": [
+                {
+                  "expression": "\"resolved_reason\" IN ('AUTO_CORRECT', 'MANUAL')",
+                  "name": "mistake_records_resolved_reason_check_d8ce4668",
+                  "prefix": "mistake_records_resolved_reason_check"
+                },
+                {
+                  "expression": "\"status\" IN ('ACTIVE', 'RESOLVED')",
+                  "name": "mistake_records_status_check_5ba0840a",
+                  "prefix": "mistake_records_status_check"
+                },
+                {
+                  "expression": "(status = 'ACTIVE' AND resolved_at IS NULL AND resolved_reason IS NULL) OR (status = 'RESOLVED' AND resolved_at IS NOT NULL AND resolved_reason IS NOT NULL)",
+                  "name": "mistake_records_status_consistency_44cc89de",
+                  "prefix": "mistake_records_status_consistency"
+                },
+                {
+                  "expression": "wrong_count >= 1",
+                  "name": "mistake_records_wrong_count_positive_d5d542ee",
+                  "prefix": "mistake_records_wrong_count_positive"
+                }
+              ],
+              "columns": {
+                "created_at": {
+                  "codecId": "pg/timestamptz-date@1",
+                  "dataType": "pg/timestamptz",
+                  "default": {
+                    "expression": "now()",
+                    "kind": "function"
+                  },
+                  "nullable": false,
+                  "typeParams": {
+                    "precision": 3
+                  }
+                },
+                "first_wrong_at": {
+                  "codecId": "pg/timestamptz-date@1",
+                  "dataType": "pg/timestamptz",
+                  "default": {
+                    "expression": "now()",
+                    "kind": "function"
+                  },
+                  "nullable": false,
+                  "typeParams": {
+                    "precision": 3
+                  }
+                },
+                "id": {
+                  "codecId": "pg/uuid@1",
+                  "dataType": "pg/uuid",
+                  "nullable": false
+                },
+                "last_wrong_at": {
+                  "codecId": "pg/timestamptz-date@1",
+                  "dataType": "pg/timestamptz",
+                  "default": {
+                    "expression": "now()",
+                    "kind": "function"
+                  },
+                  "nullable": false,
+                  "typeParams": {
+                    "precision": 3
+                  }
+                },
+                "question_id": {
+                  "codecId": "pg/uuid@1",
+                  "dataType": "pg/uuid",
+                  "nullable": false
+                },
+                "resolved_at": {
+                  "codecId": "pg/timestamptz-date@1",
+                  "dataType": "pg/timestamptz",
+                  "nullable": true,
+                  "typeParams": {
+                    "precision": 3
+                  }
+                },
+                "resolved_reason": {
+                  "codecId": "pg/text@1",
+                  "dataType": "pg/text",
+                  "nullable": true,
+                  "valueSet": {
+                    "entityKind": "valueSet",
+                    "entityName": "MistakeResolveReason",
+                    "namespaceId": "public",
+                    "plane": "storage"
+                  }
+                },
+                "status": {
+                  "codecId": "pg/text@1",
+                  "dataType": "pg/text",
+                  "default": {
+                    "kind": "literal",
+                    "value": "ACTIVE"
+                  },
+                  "nullable": false,
+                  "valueSet": {
+                    "entityKind": "valueSet",
+                    "entityName": "MistakeStatus",
+                    "namespaceId": "public",
+                    "plane": "storage"
+                  }
+                },
+                "updated_at": {
+                  "codecId": "pg/timestamptz-date@1",
+                  "dataType": "pg/timestamptz",
+                  "default": {
+                    "expression": "now()",
+                    "kind": "function"
+                  },
+                  "nullable": false,
+                  "typeParams": {
+                    "precision": 3
+                  }
+                },
+                "wrong_count": {
+                  "codecId": "pg/int4@1",
+                  "dataType": "pg/int4",
+                  "default": {
+                    "kind": "literal",
+                    "value": 1
+                  },
+                  "nullable": false
+                }
+              },
+              "foreignKeys": [
+                {
+                  "index": {
+                    "unique": [
+                      "question_id"
+                    ]
+                  },
+                  "onDelete": "cascade",
+                  "source": {
+                    "columns": [
+                      "question_id"
+                    ],
+                    "namespaceId": "public",
+                    "tableName": "mistake_records"
+                  },
+                  "target": {
+                    "columns": [
+                      "id"
+                    ],
+                    "namespaceId": "public",
+                    "tableName": "questions"
+                  }
+                }
+              ],
+              "indexes": [
+                {
+                  "columns": [
+                    "status",
+                    {
+                      "direction": "desc",
+                      "name": "last_wrong_at"
+                    }
+                  ],
+                  "name": "mistake_records_status_last_wrong_at_idx_5eb6c0aa",
+                  "prefix": "mistake_records_status_last_wrong_at_idx",
+                  "unique": false
+                },
+                {
+                  "columns": [
+                    "status",
+                    {
+                      "direction": "desc",
+                      "name": "wrong_count"
+                    },
+                    {
+                      "direction": "desc",
+                      "name": "last_wrong_at"
+                    }
+                  ],
+                  "name": "mistake_records_status_wrong_count_last_wrong_at_idx_8c051625",
+                  "prefix": "mistake_records_status_wrong_count_last_wrong_at_idx",
+                  "unique": false
+                }
+              ],
+              "primaryKey": {
+                "columns": [
+                  "id"
+                ]
+              },
+              "uniques": [
+                {
+                  "columns": [
+                    "question_id"
+                  ]
+                }
+              ]
+            },
             "question_options": {
               "columns": {
                 "explanation": {
@@ -1932,6 +2326,20 @@
                 "MISTAKE_REVIEW"
               ]
             },
+            "MistakeResolveReason": {
+              "kind": "valueSet",
+              "values": [
+                "AUTO_CORRECT",
+                "MANUAL"
+              ]
+            },
+            "MistakeStatus": {
+              "kind": "valueSet",
+              "values": [
+                "ACTIVE",
+                "RESOLVED"
+              ]
+            },
             "QuestionType": {
               "kind": "valueSet",
               "values": [
@@ -1944,10 +2352,10 @@
         "kind": "postgres-schema"
       }
     },
-    "storageHash": "5d560e3874512b4633c948bdb8fb9a77a6422f45fea310f5fcde2d25d4798c4c"
+    "storageHash": "d9cd9bc01a4354ce41a3b39441fbff07413fde8a5868fc047df7c36237b342f9"
   },
   "execution": {
-    "executionHash": "d22cc670e44aa43da858f9dee1c65f8fac1f9ec6330d14df911448ee283c9c6a",
+    "executionHash": "d5cc7104bd5e1d1d9f4132a8d8403e29bb357826952c854fa1043d1665c71ddc",
     "mutations": {
       "defaults": [
         {
@@ -2003,6 +2411,52 @@
           },
           "ref": {
             "entry": "folders",
+            "field": "updated_at",
+            "namespace": "public"
+          }
+        },
+        {
+          "onCreate": {
+            "id": "timestampNow",
+            "kind": "generator",
+            "params": {
+              "precision": 3
+            }
+          },
+          "ref": {
+            "entry": "mistake_records",
+            "field": "created_at",
+            "namespace": "public"
+          }
+        },
+        {
+          "onCreate": {
+            "id": "uuidv7",
+            "kind": "generator"
+          },
+          "ref": {
+            "entry": "mistake_records",
+            "field": "id",
+            "namespace": "public"
+          }
+        },
+        {
+          "onCreate": {
+            "id": "timestampNow",
+            "kind": "generator",
+            "params": {
+              "precision": 3
+            }
+          },
+          "onUpdate": {
+            "id": "timestampNow",
+            "kind": "generator",
+            "params": {
+              "precision": 3
+            }
+          },
+          "ref": {
+            "entry": "mistake_records",
             "field": "updated_at",
             "namespace": "public"
           }

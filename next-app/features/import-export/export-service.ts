@@ -338,8 +338,8 @@ export async function exportFolderBranch(
 }
 
 /**
- * Level 3 Export: Full point-in-time consistent backup of all 8 tables
- * (folders, tags, quiz sets, tag links, questions, options, attempts, answers).
+ * Level 3 Export: Full point-in-time consistent backup of all 9 tables
+ * (folders, tags, quiz sets, tag links, questions, options, attempts, answers, mistake records).
  */
 export async function exportFullBackup(
   dbClient: PrismaDb,
@@ -354,6 +354,7 @@ export async function exportFullBackup(
       questionOptions,
       quizAttempts,
       attemptAnswers,
+      mistakeRecords,
     ] = await Promise.all([
       tx.orm.public.Folder.select('id', 'name', 'parentId', 'position', 'createdAt', 'updatedAt')
         .orderBy([(f) => f.position.asc(), (f) => f.id.asc()])
@@ -424,6 +425,20 @@ export async function exportFullBackup(
         'answeredAt',
       )
         .orderBy([(a) => a.attemptId.asc(), (a) => a.answeredAt.asc(), (a) => a.id.asc()])
+        .all(),
+      tx.orm.public.MistakeRecord.select(
+        'id',
+        'questionId',
+        'status',
+        'wrongCount',
+        'firstWrongAt',
+        'lastWrongAt',
+        'resolvedAt',
+        'resolvedReason',
+        'createdAt',
+        'updatedAt',
+      )
+        .orderBy([(m) => m.lastWrongAt.asc(), (m) => m.id.asc()])
         .all(),
     ])
 
@@ -499,6 +514,18 @@ export async function exportFullBackup(
         usedHint: a.usedHint,
         answeredAt: a.answeredAt.toISOString(),
       })),
+      mistakeRecords: mistakeRecords.map((m) => ({
+        id: m.id,
+        questionId: m.questionId,
+        status: m.status,
+        wrongCount: m.wrongCount,
+        firstWrongAt: m.firstWrongAt.toISOString(),
+        lastWrongAt: m.lastWrongAt.toISOString(),
+        resolvedAt: m.resolvedAt ? m.resolvedAt.toISOString() : null,
+        resolvedReason: m.resolvedReason,
+        createdAt: m.createdAt.toISOString(),
+        updatedAt: m.updatedAt.toISOString(),
+      })),
     }
 
     const exportedAt = new Date()
@@ -516,6 +543,7 @@ export async function exportFullBackup(
         questionOptions: data.questionOptions.length,
         quizAttempts: data.quizAttempts.length,
         attemptAnswers: data.attemptAnswers.length,
+        mistakeRecords: data.mistakeRecords.length,
       },
       data,
     }
@@ -529,14 +557,16 @@ export async function exportFullBackup(
 
 export async function getBackupOverviewStats(dbClient: PrismaDb): Promise<BackupOverviewStats> {
   try {
-    const [folders, tags, quizSets, questions, quizAttempts, attemptAnswers] = await Promise.all([
-      dbClient.orm.public.Folder.aggregate((a) => ({ count: a.count() })),
-      dbClient.orm.public.Tag.aggregate((a) => ({ count: a.count() })),
-      dbClient.orm.public.QuizSet.aggregate((a) => ({ count: a.count() })),
-      dbClient.orm.public.Question.aggregate((a) => ({ count: a.count() })),
-      dbClient.orm.public.QuizAttempt.aggregate((a) => ({ count: a.count() })),
-      dbClient.orm.public.AttemptAnswer.aggregate((a) => ({ count: a.count() })),
-    ])
+    const [folders, tags, quizSets, questions, quizAttempts, attemptAnswers, mistakeRecords] =
+      await Promise.all([
+        dbClient.orm.public.Folder.aggregate((a) => ({ count: a.count() })),
+        dbClient.orm.public.Tag.aggregate((a) => ({ count: a.count() })),
+        dbClient.orm.public.QuizSet.aggregate((a) => ({ count: a.count() })),
+        dbClient.orm.public.Question.aggregate((a) => ({ count: a.count() })),
+        dbClient.orm.public.QuizAttempt.aggregate((a) => ({ count: a.count() })),
+        dbClient.orm.public.AttemptAnswer.aggregate((a) => ({ count: a.count() })),
+        dbClient.orm.public.MistakeRecord.aggregate((a) => ({ count: a.count() })),
+      ])
 
     return {
       ok: true,
@@ -546,6 +576,7 @@ export async function getBackupOverviewStats(dbClient: PrismaDb): Promise<Backup
       questions: questions.count,
       quizAttempts: quizAttempts.count,
       attemptAnswers: attemptAnswers.count,
+      mistakeRecords: mistakeRecords.count,
     }
   } catch (error) {
     return {
@@ -556,6 +587,7 @@ export async function getBackupOverviewStats(dbClient: PrismaDb): Promise<Backup
       questions: 0,
       quizAttempts: 0,
       attemptAnswers: 0,
+      mistakeRecords: 0,
       error:
         error instanceof Error ? error.message : 'Không thể đọc thống kê dữ liệu từ PostgreSQL.',
     }

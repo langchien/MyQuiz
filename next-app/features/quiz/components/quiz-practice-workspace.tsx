@@ -111,7 +111,7 @@ export function QuizPracticeWorkspace({
     }
   }, [state.phase, state.questions, state.answersByQuestionId, sourceQuestions])
 
-  const { saveStatus, saveError, retrySave } = useAttemptHistorySaver({
+  const { saveStatus, saveError, mistakeSync, retrySave } = useAttemptHistorySaver({
     phase: state.phase,
     attemptId: state.attemptId,
     quizSetId: data.quizSetId,
@@ -310,6 +310,7 @@ export function QuizPracticeWorkspace({
         {state.phase === 'completed' ? (
           <QuizSummaryView
             title={data.title}
+            sourceType={data.sourceType}
             mode={state.mode}
             summary={summary}
             reviewItems={completedData.reviewItems}
@@ -320,6 +321,7 @@ export function QuizPracticeWorkspace({
             backLabel={data.backLabel}
             saveStatus={saveStatus}
             saveError={saveError}
+            mistakeSync={mistakeSync}
             onRetrySave={retrySave}
             onRetryWrong={() => startRetryNow('wrong_only', completedData.wrongRetry)}
             onRetryWrongAndHint={() =>

@@ -58,6 +58,7 @@ export interface BackupOverviewStats {
   questions: number
   quizAttempts: number
   attemptAnswers: number
+  mistakeRecords: number
   error?: string
 }
 
@@ -93,6 +94,7 @@ export interface RestoreFullBackupResult {
     questionOptions: number
     quizAttempts: number
     attemptAnswers: number
+    mistakeRecords: number
   }
   skipped: {
     folders: number
@@ -102,6 +104,7 @@ export interface RestoreFullBackupResult {
     questions: number
     quizAttempts: number
     attemptAnswers: number
+    mistakeRecords: number
   }
 }
 

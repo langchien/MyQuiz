@@ -43,7 +43,7 @@ và docs/human-checklist.md xem có thiếu sót, mock thừa hoặc vi phạm n
 |                            | `M7`  | Hệ thống Tag & Sidebar 2 phân khu song song                     |   `[x]`    |
 |                            | `M8`  | Tìm kiếm nhanh (`cmdk`) & Làm bài tổng hợp                      |   `[x]`    |
 |                            | `M9`  | Export JSON 3 cấp độ & Sao lưu / Khôi phục                      |   `[x]`    |
-| **GĐ 3: Thông minh & Ảnh** | `M10` | Kho câu sai & Luồng ôn tập tập trung                            |   `[ ]`    |
+| **GĐ 3: Thông minh & Ảnh** | `M10` | Kho câu sai & Luồng ôn tập tập trung                            |   `[x]`    |
 |                            | `M11` | Đính kèm & hiển thị hình ảnh minh họa                           |   `[ ]`    |
 |                            | `M12` | Thống kê học tập cơ bản từ dữ liệu lịch sử                      |   `[ ]`    |
 | **GĐ 4: Mở rộng**          | `M13` | Mở rộng dạng bài (Nhiều đáp án, Điền từ, Đúng/Sai)              |   `[ ]`    |

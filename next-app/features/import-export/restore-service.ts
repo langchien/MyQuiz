@@ -2,12 +2,15 @@ import crypto from 'node:crypto'
 import { all } from '@prisma/orm-postgres/orm-client'
 import { FOLDER_NAME_MAX_LENGTH } from '@/features/folders/schemas'
 import { normalizeFolderNameForCompare } from '@/features/folders/tree'
+import { replayAttemptAnswersForMistakes } from '@/features/mistakes/sync-logic'
 import { resolveAndAttachTagsInTx } from '@/features/tags/service'
 import {
   validateFolderBranchJson,
   validateFullBackupJson,
   type FolderBranchIssue,
+  type FullBackupExportPayload,
   type FullBackupFolderRow,
+  type FullBackupMistakeRecordRow,
   type FullBackupValidationIssue,
   type NormalizedFolderBranchNode,
 } from '@/lib/export-json-schema'
@@ -384,6 +387,33 @@ export async function importFolderBranch(
   })
 }
 
+function resolveBackupMistakeRows(backup: FullBackupExportPayload): FullBackupMistakeRecordRow[] {
+  if (backup.schemaVersion >= 2 || backup.data.mistakeRecords.length > 0) {
+    return backup.data.mistakeRecords
+  }
+
+  // Backward compatibility for v1 backups: replay AttemptAnswer history to rebuild MistakeRecords
+  const allowedQuestionIds = new Set(backup.data.questions.map((q) => q.id.toLowerCase()))
+  const replayed = replayAttemptAnswersForMistakes(backup.data.attemptAnswers, allowedQuestionIds)
+
+  const rows: FullBackupMistakeRecordRow[] = []
+  for (const record of replayed.values()) {
+    rows.push({
+      id: crypto.randomUUID(),
+      questionId: record.questionId,
+      status: record.status,
+      wrongCount: record.wrongCount,
+      firstWrongAt: record.firstWrongAt.toISOString(),
+      lastWrongAt: record.lastWrongAt.toISOString(),
+      resolvedAt: record.resolvedAt ? record.resolvedAt.toISOString() : null,
+      resolvedReason: record.resolvedReason,
+      createdAt: record.createdAt.toISOString(),
+      updatedAt: record.updatedAt.toISOString(),
+    })
+  }
+  return rows
+}
+
 // ============================================================================
 // Level 3 Restore: Full Backup (atomic merge / replace)
 // ============================================================================
@@ -436,10 +466,12 @@ export async function restoreFullBackup(
   const backup = validation.data
   const { data } = backup
   const folderLayers = groupFoldersByDepth(data.folders)
+  const sourceMistakeRows = resolveBackupMistakeRows(backup)
 
   if (mode === 'replace') {
     return dbClient.transaction(async (tx) => {
       // 1. Clear all tables in reverse FK order
+      await tx.orm.public.MistakeRecord.where(all()).deleteAll()
       await tx.orm.public.AttemptAnswer.where(all()).deleteAll()
       await tx.orm.public.QuizAttempt.where(all()).deleteAll()
       await tx.orm.public.QuizSetTag.where(all()).deleteAll()
@@ -577,6 +609,25 @@ export async function restoreFullBackup(
         await tx.orm.public.AttemptAnswer.createAndCount(chunk)
       }
 
+      // 10. Re-insert MistakeRecords (from v2 table or replayed from v1 history)
+      for (const chunk of chunkArray(
+        sourceMistakeRows.map((m) => ({
+          id: m.id,
+          questionId: m.questionId,
+          status: m.status,
+          wrongCount: m.wrongCount,
+          firstWrongAt: new Date(m.firstWrongAt),
+          lastWrongAt: new Date(m.lastWrongAt),
+          resolvedAt: m.resolvedAt ? new Date(m.resolvedAt) : null,
+          resolvedReason: m.resolvedReason,
+          createdAt: new Date(m.createdAt),
+          updatedAt: new Date(m.updatedAt),
+        })),
+        INSERT_CHUNK_SIZE,
+      )) {
+        await tx.orm.public.MistakeRecord.createAndCount(chunk)
+      }
+
       return {
         kind: 'full_backup',
         mode: 'replace',
@@ -591,6 +642,7 @@ export async function restoreFullBackup(
           questionOptions: data.questionOptions.length,
           quizAttempts: data.quizAttempts.length,
           attemptAnswers: data.attemptAnswers.length,
+          mistakeRecords: sourceMistakeRows.length,
         },
         skipped: {
           folders: 0,
@@ -600,6 +652,7 @@ export async function restoreFullBackup(
           questions: 0,
           quizAttempts: 0,
           attemptAnswers: 0,
+          mistakeRecords: 0,
         },
       }
     })
@@ -616,6 +669,7 @@ export async function restoreFullBackup(
       existingOptions,
       existingAttempts,
       existingAnswers,
+      existingMistakeRecords,
     ] = await Promise.all([
       tx.orm.public.Folder.select('id', 'name', 'parentId', 'position').all(),
       tx.orm.public.Tag.select('id', 'normalizedName').all(),
@@ -625,6 +679,7 @@ export async function restoreFullBackup(
       tx.orm.public.QuestionOption.select('id').all(),
       tx.orm.public.QuizAttempt.select('id').all(),
       tx.orm.public.AttemptAnswer.select('id').all(),
+      tx.orm.public.MistakeRecord.select('id', 'questionId').all(),
     ])
 
     const dbFolderById = new Map(existingFolders.map((f) => [f.id.toLowerCase(), f]))
@@ -1010,6 +1065,64 @@ export async function restoreFullBackup(
       await tx.orm.public.AttemptAnswer.createAndCount(chunk)
     }
 
+    // Merge MistakeRecords: keep existing local MistakeRecords intact by questionId
+    const existingMistakeIds = new Set(existingMistakeRecords.map((m) => m.id.toLowerCase()))
+    const existingMistakeQuestionIds = new Set(
+      existingMistakeRecords.map((m) => m.questionId.toLowerCase()),
+    )
+
+    const mistakeRecordsToInsert: Array<{
+      id: string
+      questionId: string
+      status: 'ACTIVE' | 'RESOLVED'
+      wrongCount: number
+      firstWrongAt: Date
+      lastWrongAt: Date
+      resolvedAt: Date | null
+      resolvedReason: 'AUTO_CORRECT' | 'MANUAL' | null
+      createdAt: Date
+      updatedAt: Date
+    }> = []
+    let skippedMistakeRecords = 0
+
+    for (const record of sourceMistakeRows) {
+      let resolvedQuestionId: string | null = null
+      const mapped = questionIdMap.get(record.questionId)
+      if (mapped && existingQuestionIds.has(mapped)) {
+        resolvedQuestionId = mapped
+      } else if (existingQuestionIds.has(record.questionId)) {
+        resolvedQuestionId = record.questionId
+      }
+
+      if (!resolvedQuestionId || existingMistakeQuestionIds.has(resolvedQuestionId.toLowerCase())) {
+        skippedMistakeRecords += 1
+        continue
+      }
+
+      const finalId = existingMistakeIds.has(record.id.toLowerCase())
+        ? crypto.randomUUID()
+        : record.id
+      existingMistakeIds.add(finalId.toLowerCase())
+      existingMistakeQuestionIds.add(resolvedQuestionId.toLowerCase())
+
+      mistakeRecordsToInsert.push({
+        id: finalId,
+        questionId: resolvedQuestionId,
+        status: record.status,
+        wrongCount: record.wrongCount,
+        firstWrongAt: new Date(record.firstWrongAt),
+        lastWrongAt: new Date(record.lastWrongAt),
+        resolvedAt: record.resolvedAt ? new Date(record.resolvedAt) : null,
+        resolvedReason: record.resolvedReason,
+        createdAt: new Date(record.createdAt),
+        updatedAt: new Date(record.updatedAt),
+      })
+    }
+
+    for (const chunk of chunkArray(mistakeRecordsToInsert, INSERT_CHUNK_SIZE)) {
+      await tx.orm.public.MistakeRecord.createAndCount(chunk)
+    }
+
     return {
       kind: 'full_backup',
       mode: 'merge',
@@ -1024,6 +1137,7 @@ export async function restoreFullBackup(
         questionOptions: optionsToInsert.length,
         quizAttempts: attemptsToInsert.length,
         attemptAnswers: answersToInsert.length,
+        mistakeRecords: mistakeRecordsToInsert.length,
       },
       skipped: {
         folders: skippedFolders,
@@ -1033,6 +1147,7 @@ export async function restoreFullBackup(
         questions: skippedQuestions,
         quizAttempts: skippedQuizAttempts,
         attemptAnswers: skippedAttemptAnswers,
+        mistakeRecords: skippedMistakeRecords,
       },
     }
   })

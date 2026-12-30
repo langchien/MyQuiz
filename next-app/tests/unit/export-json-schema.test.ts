@@ -23,6 +23,8 @@ const UUID = {
   opt2: '0195b000-0000-7000-8000-000000000042',
   attempt1: '0195b000-0000-7000-8000-000000000051',
   ans1: '0195b000-0000-7000-8000-000000000061',
+  mistake1: '0195b000-0000-7000-8000-000000000071',
+  mistake2: '0195b000-0000-7000-8000-000000000072',
   missing: '0195b000-0000-7000-8000-999999999999',
 }
 
@@ -43,6 +45,7 @@ function makeValidFullBackup(): FullBackupExportPayload {
       questionOptions: 2,
       quizAttempts: 1,
       attemptAnswers: 1,
+      mistakeRecords: 1,
     },
     data: {
       folders: [
@@ -140,6 +143,20 @@ function makeValidFullBackup(): FullBackupExportPayload {
           isCorrect: true,
           usedHint: false,
           answeredAt: ISO,
+        },
+      ],
+      mistakeRecords: [
+        {
+          id: UUID.mistake1,
+          questionId: UUID.q1,
+          status: 'RESOLVED',
+          wrongCount: 2,
+          firstWrongAt: '2026-12-28T08:00:00.000Z',
+          lastWrongAt: '2026-12-29T08:00:00.000Z',
+          resolvedAt: ISO,
+          resolvedReason: 'AUTO_CORRECT',
+          createdAt: '2026-12-28T08:00:00.000Z',
+          updatedAt: ISO,
         },
       ],
     },
@@ -342,7 +359,7 @@ describe('validateFolderBranchJson', () => {
 })
 
 describe('validateFullBackupJson', () => {
-  it('accepts a valid 8-table full backup including nullable historical links', () => {
+  it('accepts a valid 9-table v2 full backup including mistakeRecords and nullable historical links', () => {
     const backup = makeValidFullBackup()
     backup.data.quizAttempts.push({
       id: '0195b000-0000-7000-8000-000000000052',
@@ -369,18 +386,74 @@ describe('validateFullBackupJson', () => {
 
     const res = validateFullBackupJson(JSON.stringify(backup))
     assert.equal(res.valid, true)
+    assert.equal(res.schemaVersion, 2)
     assert.equal(res.totalErrorCount, 0)
     assert.equal(res.stats?.folders, 2)
     assert.equal(res.stats?.quizAttempts, 2)
     assert.equal(res.stats?.attemptAnswers, 2)
+    assert.equal(res.stats?.mistakeRecords, 1)
   })
 
-  it('rejects future schemaVersion, folder cycles, broken FKs, duplicate tag names, and invalid attempt counts', () => {
+  it('remains backward-compatible with legacy v1 full backups missing mistakeRecords', () => {
+    const v2 = makeValidFullBackup()
+    const v1Tables = Object.fromEntries(
+      Object.entries(v2.data).filter(([key]) => key !== 'mistakeRecords'),
+    )
+    const legacyV1 = {
+      schemaVersion: 1,
+      exportType: 'full_backup',
+      exportedAt: ISO,
+      app: 'GeminiQuiz',
+      data: v1Tables,
+    }
+
+    const res = validateFullBackupJson(JSON.stringify(legacyV1))
+    assert.equal(res.valid, true)
+    assert.equal(res.schemaVersion, 1)
+    assert.equal(res.data?.schemaVersion, 1)
+    assert.deepEqual(res.data?.data.mistakeRecords, [])
+    assert.equal(res.stats?.mistakeRecords, 0)
+  })
+
+  it('rejects future schemaVersion, folder cycles, broken FKs, duplicate tag names, invalid attempt counts, and invalid mistakeRecords', () => {
     const future = makeValidFullBackup()
-    ;(future as { schemaVersion: number }).schemaVersion = 2
+    ;(future as { schemaVersion: number }).schemaVersion = 99
     const futureRes = validateFullBackupJson(JSON.stringify(future))
     assert.equal(futureRes.valid, false)
     assert.equal(futureRes.errors[0]?.code, 'UNSUPPORTED_SCHEMA_VERSION')
+
+    // v2 missing mistakeRecords table
+    const missingMistakeTable = makeValidFullBackup()
+    const rawMissing = JSON.parse(JSON.stringify(missingMistakeTable)) as {
+      data: Record<string, unknown>
+    }
+    delete rawMissing.data['mistakeRecords']
+    const missingTableRes = validateFullBackupJson(JSON.stringify(rawMissing))
+    assert.equal(missingTableRes.valid, false)
+    assert.ok(missingTableRes.errors.some((e) => e.code === 'MISSING_TABLE'))
+
+    // MistakeRecord status consistency violation (ACTIVE with resolvedAt)
+    const badStatus = makeValidFullBackup()
+    badStatus.data.mistakeRecords[0]!.status = 'ACTIVE'
+    const badStatusRes = validateFullBackupJson(JSON.stringify(badStatus))
+    assert.equal(badStatusRes.valid, false)
+    assert.ok(badStatusRes.errors.some((e) => e.code === 'INVALID_ROW'))
+
+    // Duplicate questionId in mistakeRecords & broken questionId FK
+    const badMistakeLinks = makeValidFullBackup()
+    badMistakeLinks.data.mistakeRecords.push({
+      ...badMistakeLinks.data.mistakeRecords[0]!,
+      id: UUID.mistake2,
+    })
+    const dupMistakeRes = validateFullBackupJson(JSON.stringify(badMistakeLinks))
+    assert.equal(dupMistakeRes.valid, false)
+    assert.ok(dupMistakeRes.errors.some((e) => e.code === 'DUPLICATE_MISTAKE_QUESTION'))
+
+    const brokenMistakeFk = makeValidFullBackup()
+    brokenMistakeFk.data.mistakeRecords[0]!.questionId = UUID.missing
+    const brokenMistakeRes = validateFullBackupJson(JSON.stringify(brokenMistakeFk))
+    assert.equal(brokenMistakeRes.valid, false)
+    assert.ok(brokenMistakeRes.errors.some((e) => e.code === 'BROKEN_FK'))
 
     // Folder cycle A <-> B
     const cyclic = makeValidFullBackup()

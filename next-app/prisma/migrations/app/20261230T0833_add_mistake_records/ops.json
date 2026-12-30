@@ -1,0 +1,278 @@
+[
+  {
+    "id": "table.mistake_records",
+    "label": "Create table \"mistake_records\"",
+    "summary": "Creates table \"mistake_records\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "table",
+        "name": "mistake_records"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure table \"mistake_records\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"mistake_records\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "table \"mistake_records\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "create table \"mistake_records\"",
+        "sql": "CREATE TABLE \"public\".\"mistake_records\" (\n  \"created_at\" timestamptz(3) DEFAULT (now()) NOT NULL,\n  \"first_wrong_at\" timestamptz(3) DEFAULT (now()) NOT NULL,\n  \"id\" uuid NOT NULL,\n  \"last_wrong_at\" timestamptz(3) DEFAULT (now()) NOT NULL,\n  \"question_id\" uuid NOT NULL,\n  \"resolved_at\" timestamptz(3),\n  \"resolved_reason\" text,\n  \"status\" text DEFAULT 'ACTIVE' NOT NULL,\n  \"updated_at\" timestamptz(3) DEFAULT (now()) NOT NULL,\n  \"wrong_count\" int4 DEFAULT 1 NOT NULL,\n  PRIMARY KEY (\"id\"),\n  CONSTRAINT \"mistake_records_resolved_reason_check_d8ce4668\" CHECK (\"resolved_reason\" IN ('AUTO_CORRECT', 'MANUAL')),\n  CONSTRAINT \"mistake_records_status_check_5ba0840a\" CHECK (\"status\" IN ('ACTIVE', 'RESOLVED')),\n  CONSTRAINT \"mistake_records_status_consistency_44cc89de\" CHECK ((status = 'ACTIVE' AND resolved_at IS NULL AND resolved_reason IS NULL) OR (status = 'RESOLVED' AND resolved_at IS NOT NULL AND resolved_reason IS NOT NULL)),\n  CONSTRAINT \"mistake_records_wrong_count_positive_d5d542ee\" CHECK (wrong_count >= 1)\n)",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify table \"mistake_records\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" WHERE (\"c\".\"oid\" = to_regclass($1) AND (\"c\".\"relkind\" = $2 OR \"c\".\"relkind\" = $3))) AS \"result\"",
+        "params": [
+          "\"public\".\"mistake_records\"",
+          "r",
+          "p"
+        ],
+        "expectation": {
+          "expects": "present",
+          "object": "table \"mistake_records\""
+        }
+      }
+    ]
+  },
+  {
+    "id": "unique.mistake_records.mistake_records_question_id_key",
+    "label": "Add unique constraint on \"mistake_records\" (question_id)",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "unique",
+        "name": "mistake_records_question_id_key",
+        "table": "mistake_records"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure constraint \"mistake_records_question_id_key\" does not exist",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "mistake_records_question_id_key",
+          "public",
+          "\"public\".\"mistake_records\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "constraint \"mistake_records_question_id_key\" on \"mistake_records\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "add unique constraint \"mistake_records_question_id_key\"",
+        "sql": "ALTER TABLE \"public\".\"mistake_records\" ADD CONSTRAINT \"mistake_records_question_id_key\" UNIQUE (\"question_id\")"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify unique constraint \"mistake_records_question_id_key\" exists on (question_id)",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3) AND \"c\".\"contype\" = $4 AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"c\".\"conkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"c\".\"conrelid\" AND key_attribute.attnum = key_column.attnum) = ($5)::jsonb)) AS \"result\"",
+        "params": [
+          "mistake_records_question_id_key",
+          "public",
+          "\"public\".\"mistake_records\"",
+          "u",
+          "[\"question_id\"]"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "index.mistake_records.mistake_records_status_last_wrong_at_idx_5eb6c0aa",
+    "label": "Create index \"mistake_records_status_last_wrong_at_idx_5eb6c0aa\" on \"mistake_records\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "index",
+        "name": "mistake_records_status_last_wrong_at_idx_5eb6c0aa",
+        "table": "mistake_records"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure index \"mistake_records_status_last_wrong_at_idx_5eb6c0aa\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"mistake_records_status_last_wrong_at_idx_5eb6c0aa\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "index \"mistake_records_status_last_wrong_at_idx_5eb6c0aa\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "create index \"mistake_records_status_last_wrong_at_idx_5eb6c0aa\"",
+        "sql": "CREATE INDEX \"mistake_records_status_last_wrong_at_idx_5eb6c0aa\" ON \"public\".\"mistake_records\" (\"status\", \"last_wrong_at\" DESC)",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify index \"mistake_records_status_last_wrong_at_idx_5eb6c0aa\" exists on \"mistake_records\" with the planned definition",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" INNER JOIN \"pg_index\" AS \"i\" ON \"i\".\"indexrelid\" = \"c\".\"oid\" INNER JOIN \"pg_am\" AS \"m\" ON \"m\".\"oid\" = \"c\".\"relam\" WHERE (\"c\".\"oid\" = to_regclass($1) AND (\"c\".\"relkind\" = $2 OR \"c\".\"relkind\" = $3) AND \"i\".\"indrelid\" = to_regclass($4) AND NOT (\"i\".\"indisunique\") AND \"m\".\"amname\" = $5 AND ((\"i\".\"indexprs\" IS NULL AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"i\".\"indkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"i\".\"indrelid\" AND key_attribute.attnum = key_column.attnum) = ($6)::jsonb) AND (SELECT coalesce(jsonb_agg(key_option.option ORDER BY key_option.position), '[]'::jsonb) FROM unnest(\"i\".\"indoption\"::int2[]) WITH ORDINALITY AS key_option(option, position)) = ($7)::jsonb) AND \"i\".\"indpred\" IS NULL)) AS \"result\"",
+        "params": [
+          "\"public\".\"mistake_records_status_last_wrong_at_idx_5eb6c0aa\"",
+          "i",
+          "I",
+          "\"public\".\"mistake_records\"",
+          "btree",
+          "[\"status\",\"last_wrong_at\"]",
+          "[0,3]"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "index.mistake_records.mistake_records_status_wrong_count_last_wrong_at_idx_8c051625",
+    "label": "Create index \"mistake_records_status_wrong_count_last_wrong_at_idx_8c051625\" on \"mistake_records\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "index",
+        "name": "mistake_records_status_wrong_count_last_wrong_at_idx_8c051625",
+        "table": "mistake_records"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure index \"mistake_records_status_wrong_count_last_wrong_at_idx_8c051625\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"mistake_records_status_wrong_count_last_wrong_at_idx_8c051625\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "index \"mistake_records_status_wrong_count_last_wrong_at_idx_8c051625\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "create index \"mistake_records_status_wrong_count_last_wrong_at_idx_8c051625\"",
+        "sql": "CREATE INDEX \"mistake_records_status_wrong_count_last_wrong_at_idx_8c051625\" ON \"public\".\"mistake_records\" (\"status\", \"wrong_count\" DESC, \"last_wrong_at\" DESC)",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify index \"mistake_records_status_wrong_count_last_wrong_at_idx_8c051625\" exists on \"mistake_records\" with the planned definition",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" INNER JOIN \"pg_index\" AS \"i\" ON \"i\".\"indexrelid\" = \"c\".\"oid\" INNER JOIN \"pg_am\" AS \"m\" ON \"m\".\"oid\" = \"c\".\"relam\" WHERE (\"c\".\"oid\" = to_regclass($1) AND (\"c\".\"relkind\" = $2 OR \"c\".\"relkind\" = $3) AND \"i\".\"indrelid\" = to_regclass($4) AND NOT (\"i\".\"indisunique\") AND \"m\".\"amname\" = $5 AND ((\"i\".\"indexprs\" IS NULL AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"i\".\"indkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"i\".\"indrelid\" AND key_attribute.attnum = key_column.attnum) = ($6)::jsonb) AND (SELECT coalesce(jsonb_agg(key_option.option ORDER BY key_option.position), '[]'::jsonb) FROM unnest(\"i\".\"indoption\"::int2[]) WITH ORDINALITY AS key_option(option, position)) = ($7)::jsonb) AND \"i\".\"indpred\" IS NULL)) AS \"result\"",
+        "params": [
+          "\"public\".\"mistake_records_status_wrong_count_last_wrong_at_idx_8c051625\"",
+          "i",
+          "I",
+          "\"public\".\"mistake_records\"",
+          "btree",
+          "[\"status\",\"wrong_count\",\"last_wrong_at\"]",
+          "[0,3,3]"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "foreignKey.mistake_records.mistake_records_question_id_fkey",
+    "label": "Add foreign key \"mistake_records_question_id_fkey\" on \"mistake_records\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "foreignKey",
+        "name": "mistake_records_question_id_fkey",
+        "table": "mistake_records"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure FK \"mistake_records_question_id_fkey\" does not exist",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "mistake_records_question_id_fkey",
+          "public",
+          "\"public\".\"mistake_records\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "FK \"mistake_records_question_id_fkey\" on \"mistake_records\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "add FK \"mistake_records_question_id_fkey\"",
+        "sql": "ALTER TABLE \"public\".\"mistake_records\"\nADD CONSTRAINT \"mistake_records_question_id_fkey\"\nFOREIGN KEY (\"question_id\")\nREFERENCES \"public\".\"questions\" (\"id\")\nON DELETE CASCADE"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify FK \"mistake_records_question_id_fkey\" exists with the planned columns, referenced table and actions",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3) AND \"c\".\"contype\" = $4 AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"c\".\"conkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"c\".\"conrelid\" AND key_attribute.attnum = key_column.attnum) = ($5)::jsonb AND \"c\".\"confrelid\" = to_regclass($6) AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"c\".\"confkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"c\".\"confrelid\" AND key_attribute.attnum = key_column.attnum) = ($7)::jsonb AND \"c\".\"confdeltype\" = $8 AND \"c\".\"confupdtype\" = $9)) AS \"result\"",
+        "params": [
+          "mistake_records_question_id_fkey",
+          "public",
+          "\"public\".\"mistake_records\"",
+          "f",
+          "[\"question_id\"]",
+          "\"public\".\"questions\"",
+          "[\"id\"]",
+          "c",
+          "a"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "data_migration.backfill-mistake-records",
+    "label": "Data transform: backfill-mistake-records",
+    "operationClass": "data",
+    "target": {
+      "id": "postgres"
+    },
+    "precheck": [
+      {
+        "description": "Check backfill-mistake-records has work to do",
+        "sql": "SELECT EXISTS (\n            SELECT aa.question_id AS id\n            FROM public.attempt_answers aa\n            INNER JOIN public.questions q ON q.id = aa.question_id\n            WHERE aa.is_correct = false\n              AND NOT EXISTS (\n                SELECT 1\n                FROM public.mistake_records mr\n                WHERE mr.question_id = aa.question_id\n              )\n            LIMIT 1\n          ) AS ok",
+        "params": []
+      }
+    ],
+    "execute": [
+      {
+        "description": "Run backfill-mistake-records",
+        "sql": "\n            WITH valid_answers AS (\n              SELECT\n                aa.id,\n                aa.question_id,\n                aa.is_correct,\n                aa.used_hint,\n                aa.answered_at\n              FROM public.attempt_answers aa\n              INNER JOIN public.questions q ON q.id = aa.question_id\n            ),\n            wrong_stats AS (\n              SELECT\n                question_id,\n                COUNT(*)::int4 AS wrong_count,\n                MIN(answered_at) AS first_wrong_at,\n                MAX(answered_at) AS last_wrong_at\n              FROM valid_answers\n              WHERE is_correct = false\n              GROUP BY question_id\n            ),\n            latest_wrong AS (\n              SELECT DISTINCT ON (question_id)\n                question_id,\n                answered_at AS last_wrong_at,\n                id AS last_wrong_id\n              FROM valid_answers\n              WHERE is_correct = false\n              ORDER BY question_id, answered_at DESC, id DESC\n            ),\n            resolved_after_last_wrong AS (\n              SELECT\n                va.question_id,\n                MIN(va.answered_at) AS resolved_at\n              FROM valid_answers va\n              INNER JOIN latest_wrong lw ON lw.question_id = va.question_id\n              WHERE va.is_correct = true\n                AND va.used_hint = false\n                AND (\n                  va.answered_at > lw.last_wrong_at\n                  OR (va.answered_at = lw.last_wrong_at AND va.id > lw.last_wrong_id)\n                )\n              GROUP BY va.question_id\n            )\n            INSERT INTO public.mistake_records (\n              id,\n              question_id,\n              status,\n              wrong_count,\n              first_wrong_at,\n              last_wrong_at,\n              resolved_at,\n              resolved_reason,\n              created_at,\n              updated_at\n            )\n            SELECT\n              gen_random_uuid(),\n              ws.question_id,\n              CASE WHEN r.resolved_at IS NOT NULL THEN 'RESOLVED' ELSE 'ACTIVE' END,\n              ws.wrong_count,\n              ws.first_wrong_at,\n              ws.last_wrong_at,\n              r.resolved_at,\n              CASE WHEN r.resolved_at IS NOT NULL THEN 'AUTO_CORRECT' ELSE NULL END,\n              ws.first_wrong_at,\n              COALESCE(r.resolved_at, ws.last_wrong_at)\n            FROM wrong_stats ws\n            LEFT JOIN resolved_after_last_wrong r ON r.question_id = ws.question_id\n            ON CONFLICT (question_id) DO NOTHING\n          ",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "Verify backfill-mistake-records resolved all violations",
+        "sql": "SELECT NOT EXISTS (\n            SELECT aa.question_id AS id\n            FROM public.attempt_answers aa\n            INNER JOIN public.questions q ON q.id = aa.question_id\n            WHERE aa.is_correct = false\n              AND NOT EXISTS (\n                SELECT 1\n                FROM public.mistake_records mr\n                WHERE mr.question_id = aa.question_id\n              )\n            LIMIT 1\n          ) AS ok",
+        "params": []
+      }
+    ]
+  }
+]

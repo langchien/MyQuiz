@@ -17,6 +17,18 @@ enum AttemptSourceType {
   MISTAKE_REVIEW  = "MISTAKE_REVIEW"
 }
 
+enum MistakeStatus {
+  @@type("pg/text@1")
+  ACTIVE   = "ACTIVE"
+  RESOLVED = "RESOLVED"
+}
+
+enum MistakeResolveReason {
+  @@type("pg/text@1")
+  AUTO_CORRECT = "AUTO_CORRECT"
+  MANUAL       = "MANUAL"
+}
+
 model Folder {
   id        Uuid               @id @onCreate(uuid(7))
   name      String
@@ -92,6 +104,7 @@ model Question {
   quizSet        QuizSet          @relation(fields: [quizSetId], references: [id], onDelete: Cascade)
   options        QuestionOption[]
   attemptAnswers AttemptAnswer[]
+  mistakeRecord  MistakeRecord?
 
   @@index([quizSetId, position])
   @@map("questions")
@@ -148,4 +161,25 @@ model AttemptAnswer {
   @@index([attemptId])
   @@index([questionId])
   @@map("attempt_answers")
+}
+
+model MistakeRecord {
+  id             Uuid                  @id @onCreate(uuid(7))
+  questionId     Uuid                  @unique @map("question_id")
+  status         MistakeStatus         @default(ACTIVE)
+  wrongCount     Int                   @default(1) @map("wrong_count")
+  firstWrongAt   DateTime              @default(now()) @map("first_wrong_at")
+  lastWrongAt    DateTime              @default(now()) @map("last_wrong_at")
+  resolvedAt     DateTime?             @map("resolved_at")
+  resolvedReason MistakeResolveReason? @map("resolved_reason")
+  createdAt      temporal.CreatedAt    @default(now()) @map("created_at")
+  updatedAt      temporal.UpdatedAt    @default(now()) @map("updated_at")
+
+  question Question @relation(fields: [questionId], references: [id], onDelete: Cascade)
+
+  @@check(expression: sql`wrong_count >= 1`, name: "mistake_records_wrong_count_positive")
+  @@check(expression: sql`(status = 'ACTIVE' AND resolved_at IS NULL AND resolved_reason IS NULL) OR (status = 'RESOLVED' AND resolved_at IS NOT NULL AND resolved_reason IS NOT NULL)`, name: "mistake_records_status_consistency")
+  @@index([status, sort(lastWrongAt, Desc)])
+  @@index([status, sort(wrongCount, Desc), sort(lastWrongAt, Desc)])
+  @@map("mistake_records")
 }

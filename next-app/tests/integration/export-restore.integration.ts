@@ -18,6 +18,7 @@ import {
 } from '../../features/import-export/restore-service'
 import { importQuizSet } from '../../features/import-export/service'
 import { createTag } from '../../features/tags/service'
+import { markMistakesResolved } from '../../features/mistakes/service'
 import {
   EXPORT_SCHEMA_VERSION,
   validateFolderBranchJson,
@@ -611,5 +612,148 @@ describe('M9 export & restore integration (PostgreSQL TEST_DATABASE_URL)', () =>
     assert.equal(overviewAfterRepeat.folders, 3)
     assert.equal(overviewAfterRepeat.quizSets, 2)
     assert.equal(overviewAfterRepeat.quizAttempts, 2)
+  })
+
+  it('Level 3 (M10 v2 + v1 compat): backs up & restores MistakeRecords in replace/merge and replays legacy v1 history', async () => {
+    const folder = await createFolder(testDb, { name: 'Ôn thi', parentId: null })
+    const set = await importQuizSet(testDb, {
+      folderId: folder.id,
+      rawJson: JSON.stringify({
+        title: 'Đề ôn Kho câu sai',
+        questions: [
+          {
+            id: Q_UUID_1,
+            question: 'Câu 1 sai sẽ còn ACTIVE',
+            hint: 'Gợi ý 1',
+            options: [
+              { text: 'Đúng 1', isCorrect: true, explanation: 'OK' },
+              { text: 'Sai 1', isCorrect: false, explanation: 'NO' },
+            ],
+          },
+          {
+            id: Q_UUID_2,
+            question: 'Câu 2 sai rồi đúng không gợi ý -> RESOLVED',
+            hint: 'Gợi ý 2',
+            options: [
+              { text: 'Đúng 2', isCorrect: true, explanation: 'OK' },
+              { text: 'Sai 2', isCorrect: false, explanation: 'NO' },
+            ],
+          },
+        ],
+      }),
+    })
+
+    const q1Opts = await testDb.orm.public.QuestionOption.where({ questionId: Q_UUID_1 })
+      .orderBy((o) => o.position.asc())
+      .all()
+    const q2Opts = await testDb.orm.public.QuestionOption.where({ questionId: Q_UUID_2 })
+      .orderBy((o) => o.position.asc())
+      .all()
+
+    await saveQuizAttempt(testDb, {
+      attemptId: ATTEMPT_1,
+      quizSetId: set.quizSetId,
+      sourceType: 'QUIZ_SET',
+      sourceTitle: set.title,
+      answers: [
+        {
+          questionId: Q_UUID_1,
+          selectedOptionIds: [q1Opts[1]!.id],
+          isCorrect: false,
+          usedHint: false,
+          answeredAtIso: '2026-12-28T08:00:00.000Z',
+        },
+        {
+          questionId: Q_UUID_2,
+          selectedOptionIds: [q2Opts[1]!.id],
+          isCorrect: false,
+          usedHint: false,
+          answeredAtIso: '2026-12-28T08:01:00.000Z',
+        },
+      ],
+    })
+
+    await saveQuizAttempt(testDb, {
+      attemptId: ATTEMPT_2,
+      quizSetId: null,
+      sourceType: 'MISTAKE_REVIEW',
+      sourceTitle: 'Ôn Kho câu sai',
+      answers: [
+        {
+          questionId: Q_UUID_1,
+          selectedOptionIds: [q1Opts[0]!.id],
+          isCorrect: true,
+          usedHint: true,
+          answeredAtIso: '2026-12-29T08:00:00.000Z',
+        },
+        {
+          questionId: Q_UUID_2,
+          selectedOptionIds: [q2Opts[0]!.id],
+          isCorrect: true,
+          usedHint: false,
+          answeredAtIso: '2026-12-29T08:01:00.000Z',
+        },
+      ],
+    })
+
+    // Export v2 backup
+    const v2Export = await exportFullBackup(testDb)
+    assert.equal(v2Export.payload.schemaVersion, 2)
+    assert.equal(v2Export.payload.stats.mistakeRecords, 2)
+
+    // 1. Replace restore v2 preserves both MistakeRecords identically
+    await resetTestDatabase(testDb)
+    const replaceV2 = await restoreFullBackup(testDb, {
+      kind: 'full_backup',
+      rawJson: JSON.stringify(v2Export.payload),
+      mode: 'replace',
+      confirmReplace: true,
+    })
+    assert.equal(replaceV2.restored.mistakeRecords, 2)
+    const m1AfterReplace = await testDb.orm.public.MistakeRecord.first({ questionId: Q_UUID_1 })
+    const m2AfterReplace = await testDb.orm.public.MistakeRecord.first({ questionId: Q_UUID_2 })
+    assert.equal(m1AfterReplace?.status, 'ACTIVE')
+    assert.equal(m2AfterReplace?.status, 'RESOLVED')
+    assert.equal(m2AfterReplace?.resolvedReason, 'AUTO_CORRECT')
+
+    // 2. Merge restore v2 preserves newer local status (mark Q1 resolved locally, then merge old backup where Q1 was ACTIVE)
+    await markMistakesResolved(testDb, { questionIds: [Q_UUID_1] })
+    const mergeV2 = await restoreFullBackup(testDb, {
+      kind: 'full_backup',
+      rawJson: JSON.stringify(v2Export.payload),
+      mode: 'merge',
+    })
+    assert.equal(mergeV2.restored.mistakeRecords, 0)
+    assert.equal(mergeV2.skipped.mistakeRecords, 2)
+    const m1StillManual = await testDb.orm.public.MistakeRecord.first({ questionId: Q_UUID_1 })
+    assert.equal(m1StillManual?.status, 'RESOLVED')
+    assert.equal(m1StillManual?.resolvedReason, 'MANUAL')
+
+    // 3. Legacy v1 backup (without mistakeRecords) automatically replays AttemptAnswer on replace
+    const v1Tables = Object.fromEntries(
+      Object.entries(v2Export.payload.data).filter(([key]) => key !== 'mistakeRecords'),
+    )
+    const legacyV1Raw = JSON.stringify({
+      schemaVersion: 1,
+      exportType: 'full_backup',
+      exportedAt: v2Export.payload.exportedAt,
+      app: 'GeminiQuiz',
+      data: v1Tables,
+    })
+
+    await resetTestDatabase(testDb)
+    const replaceV1 = await restoreFullBackup(testDb, {
+      kind: 'full_backup',
+      rawJson: legacyV1Raw,
+      mode: 'replace',
+      confirmReplace: true,
+    })
+    assert.equal(replaceV1.schemaVersion, 1)
+    assert.equal(replaceV1.restored.mistakeRecords, 2)
+    const v1M1 = await testDb.orm.public.MistakeRecord.first({ questionId: Q_UUID_1 })
+    const v1M2 = await testDb.orm.public.MistakeRecord.first({ questionId: Q_UUID_2 })
+    assert.equal(v1M1?.status, 'ACTIVE')
+    assert.equal(v1M2?.status, 'RESOLVED')
+    assert.equal(v1M2?.resolvedReason, 'AUTO_CORRECT')
   })
 })

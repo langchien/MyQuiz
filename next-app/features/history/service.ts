@@ -1,3 +1,5 @@
+import type { MistakeSyncSummary } from '@/features/mistakes/schemas'
+import { syncMistakesForAttemptInTx } from '@/features/mistakes/service'
 import type { PrismaDb } from '@/lib/prisma'
 import {
   saveQuizAttemptInputSchema,
@@ -61,6 +63,7 @@ interface QuizAttemptSummaryRow {
 function toSaveQuizAttemptData(
   row: QuizAttemptSummaryRow,
   deduplicated: boolean,
+  mistakeSync: MistakeSyncSummary | null,
 ): SaveQuizAttemptData {
   return {
     attemptId: row.id,
@@ -70,6 +73,7 @@ function toSaveQuizAttemptData(
     correctWithHintCount: row.correctWithHintCount,
     wrongCount: row.wrongCount,
     deduplicated,
+    mistakeSync,
   }
 }
 
@@ -115,7 +119,7 @@ export async function saveQuizAttempt(
       ).first({ id: input.attemptId })
 
       if (existing) {
-        return toSaveQuizAttemptData(existing, true)
+        return toSaveQuizAttemptData(existing, true, null)
       }
 
       let resolvedQuizSetId: string | null = input.quizSetId
@@ -165,7 +169,18 @@ export async function saveQuizAttempt(
 
       await tx.orm.public.AttemptAnswer.createAll(answerRows)
 
-      return toSaveQuizAttemptData(createdAttempt, false)
+      const mistakeSync = await syncMistakesForAttemptInTx(
+        tx,
+        answerRows.map((row) => ({
+          questionId: row.questionId,
+          isCorrect: row.isCorrect,
+          usedHint: row.usedHint,
+          answeredAt: row.answeredAt,
+        })),
+        completedAt,
+      )
+
+      return toSaveQuizAttemptData(createdAttempt, false, mistakeSync)
     })
   } catch (error) {
     if (isUniqueViolationError(error)) {
@@ -179,7 +194,7 @@ export async function saveQuizAttempt(
       ).first({ id: input.attemptId })
 
       if (existing) {
-        return toSaveQuizAttemptData(existing, true)
+        return toSaveQuizAttemptData(existing, true, null)
       }
     }
     throw error

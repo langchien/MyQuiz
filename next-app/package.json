@@ -26,6 +26,7 @@
     "@prisma/orm-postgres": "8.0.1",
     "@prisma/orm-target-postgres": "~8.0.1",
     "@prisma/orm-toolchain": "~8.0.1",
+    "@tanstack/react-table": "^9.3.8",
     "@types/pg": "^8.23.1",
     "class-variance-authority": "^0.7.1",
     "clsx": "^2.1.1",

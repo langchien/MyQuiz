@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { saveQuizAttemptAction } from '@/features/history/actions'
 import type { AttemptAnswerInput, SaveQuizAttemptInput } from '@/features/history/schemas'
+import type { MistakeSyncSummary } from '@/features/mistakes/schemas'
 import type {
   AnswerRecord,
   PracticePhase,
@@ -28,6 +29,7 @@ export interface UseAttemptHistorySaverParams {
 export interface UseAttemptHistorySaverResult {
   saveStatus: AttemptSaveStatus
   saveError: string | null
+  mistakeSync: MistakeSyncSummary | null
   retrySave: () => void
 }
 
@@ -35,6 +37,7 @@ interface SettledSaveState {
   attemptId: string
   status: Exclude<AttemptSaveStatus, 'idle'>
   error: string | null
+  mistakeSync: MistakeSyncSummary | null
 }
 
 const DEFAULT_SAVE_ERROR = 'Không thể lưu lịch sử làm bài. Vui lòng thử lại.'
@@ -101,7 +104,12 @@ export function useAttemptHistorySaver({
       if (result.ok) {
         submittedAttemptIdsRef.current.add(targetAttemptId)
         if (isMountedRef.current && activeAttemptIdRef.current === targetAttemptId) {
-          setSettledState({ attemptId: targetAttemptId, status: 'saved', error: null })
+          setSettledState({
+            attemptId: targetAttemptId,
+            status: 'saved',
+            error: null,
+            mistakeSync: result.data.mistakeSync,
+          })
         }
         return
       }
@@ -111,6 +119,7 @@ export function useAttemptHistorySaver({
           attemptId: targetAttemptId,
           status: 'error',
           error: result.error || DEFAULT_SAVE_ERROR,
+          mistakeSync: null,
         })
       }
     } catch {
@@ -122,6 +131,7 @@ export function useAttemptHistorySaver({
           attemptId: targetAttemptId,
           status: 'error',
           error: DEFAULT_SAVE_ERROR,
+          mistakeSync: null,
         })
       }
     }
@@ -195,22 +205,32 @@ export function useAttemptHistorySaver({
     ) {
       return
     }
-    setSettledState({ attemptId: cached.attemptId, status: 'saving', error: null })
+    setSettledState({
+      attemptId: cached.attemptId,
+      status: 'saving',
+      error: null,
+      mistakeSync: null,
+    })
     void submitAttempt(cached.input)
   }, [submitAttempt])
 
   if (phase !== 'completed' || !attemptId) {
-    return { saveStatus: 'idle', saveError: null, retrySave }
+    return { saveStatus: 'idle', saveError: null, mistakeSync: null, retrySave }
   }
 
   const hasAnswers = questions.some((question) => Boolean(answersByQuestionId[question.id]))
   if (!hasAnswers) {
-    return { saveStatus: 'idle', saveError: null, retrySave }
+    return { saveStatus: 'idle', saveError: null, mistakeSync: null, retrySave }
   }
 
   if (settledState?.attemptId === attemptId) {
-    return { saveStatus: settledState.status, saveError: settledState.error, retrySave }
+    return {
+      saveStatus: settledState.status,
+      saveError: settledState.error,
+      mistakeSync: settledState.mistakeSync,
+      retrySave,
+    }
   }
 
-  return { saveStatus: 'saving', saveError: null, retrySave }
+  return { saveStatus: 'saving', saveError: null, mistakeSync: null, retrySave }
 }

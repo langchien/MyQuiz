@@ -1,5 +1,6 @@
 'use server'
 
+import { revalidatePath } from 'next/cache'
 import { z } from 'zod'
 import { db } from '@/lib/prisma'
 import {
@@ -24,6 +25,10 @@ export async function saveQuizAttemptAction(
 
   try {
     const data = await saveQuizAttempt(db, parsed.data)
+    if (!data.deduplicated) {
+      revalidatePath('/mistakes')
+      revalidatePath('/', 'layout')
+    }
     return { ok: true, data }
   } catch (error) {
     if (error instanceof HistoryServiceError) {

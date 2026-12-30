@@ -15,8 +15,9 @@ import {
 } from './quiz-json-schema'
 import { normalizeTagNameForCompare, validateTagName } from './tag-utils'
 
-export const EXPORT_SCHEMA_VERSION = 1 as const
-export const SUPPORTED_EXPORT_SCHEMA_VERSIONS = [1] as const
+export const EXPORT_SCHEMA_VERSION = 2 as const
+export const SUPPORTED_EXPORT_SCHEMA_VERSIONS = [1, 2] as const
+export type SupportedExportSchemaVersion = (typeof SUPPORTED_EXPORT_SCHEMA_VERSIONS)[number]
 
 export const EXPORT_TYPES = ['quiz_set', 'folder_branch', 'full_backup'] as const
 export type ExportType = (typeof EXPORT_TYPES)[number]
@@ -332,6 +333,41 @@ export const backupAttemptAnswerRowSchema = z.object({
   answeredAt: isoDateStringSchema,
 })
 
+const mistakeStatusRowSchema = z.enum(['ACTIVE', 'RESOLVED'])
+const mistakeResolveReasonRowSchema = z.enum(['AUTO_CORRECT', 'MANUAL'])
+
+export const backupMistakeRecordRowSchema = z
+  .object({
+    id: uuidStringSchema,
+    questionId: uuidStringSchema,
+    status: mistakeStatusRowSchema,
+    wrongCount: z.number().int().min(1, 'Số lần sai (wrongCount) phải >= 1.'),
+    firstWrongAt: isoDateStringSchema,
+    lastWrongAt: isoDateStringSchema,
+    resolvedAt: isoDateStringSchema.nullable(),
+    resolvedReason: mistakeResolveReasonRowSchema.nullable(),
+    createdAt: isoDateStringSchema,
+    updatedAt: isoDateStringSchema,
+  })
+  .superRefine((row, ctx) => {
+    if (row.status === 'ACTIVE') {
+      if (row.resolvedAt !== null || row.resolvedReason !== null) {
+        ctx.addIssue({
+          code: 'custom',
+          path: ['status'],
+          message: 'Bản ghi Kho câu sai trạng thái ACTIVE không được có resolvedAt/resolvedReason.',
+        })
+      }
+    } else if (row.resolvedAt === null || row.resolvedReason === null) {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['status'],
+        message:
+          'Bản ghi Kho câu sai trạng thái RESOLVED bắt buộc có đủ resolvedAt và resolvedReason.',
+      })
+    }
+  })
+
 export type FullBackupFolderRow = z.infer<typeof backupFolderRowSchema>
 export type FullBackupTagRow = z.infer<typeof backupTagRowSchema>
 export type FullBackupQuizSetRow = z.infer<typeof backupQuizSetRowSchema>
@@ -340,6 +376,7 @@ export type FullBackupQuestionRow = z.infer<typeof backupQuestionRowSchema>
 export type FullBackupQuestionOptionRow = z.infer<typeof backupQuestionOptionRowSchema>
 export type FullBackupQuizAttemptRow = z.infer<typeof backupQuizAttemptRowSchema>
 export type FullBackupAttemptAnswerRow = z.infer<typeof backupAttemptAnswerRowSchema>
+export type FullBackupMistakeRecordRow = z.infer<typeof backupMistakeRecordRowSchema>
 
 export interface FullBackupData {
   folders: FullBackupFolderRow[]
@@ -350,6 +387,7 @@ export interface FullBackupData {
   questionOptions: FullBackupQuestionOptionRow[]
   quizAttempts: FullBackupQuizAttemptRow[]
   attemptAnswers: FullBackupAttemptAnswerRow[]
+  mistakeRecords: FullBackupMistakeRecordRow[]
 }
 
 export interface FullBackupStats {
@@ -361,10 +399,11 @@ export interface FullBackupStats {
   questionOptions: number
   quizAttempts: number
   attemptAnswers: number
+  mistakeRecords: number
 }
 
 export interface FullBackupExportPayload {
-  schemaVersion: typeof EXPORT_SCHEMA_VERSION
+  schemaVersion: SupportedExportSchemaVersion
   exportType: 'full_backup'
   exportedAt: string
   app: 'GeminiQuiz'
@@ -499,7 +538,7 @@ export function detectExportPackageKind(rawInput: string): DetectedPackageResult
 
 export function isSupportedSchemaVersion(
   version: unknown,
-): version is typeof EXPORT_SCHEMA_VERSION {
+): version is SupportedExportSchemaVersion {
   return (
     typeof version === 'number' &&
     Number.isInteger(version) &&
@@ -886,6 +925,7 @@ function computeBackupStats(data: FullBackupData): FullBackupStats {
     questionOptions: data.questionOptions.length,
     quizAttempts: data.quizAttempts.length,
     attemptAnswers: data.attemptAnswers.length,
+    mistakeRecords: data.mistakeRecords.length,
   }
 }
 
@@ -1057,6 +1097,10 @@ export function validateFullBackupJson(rawInput: string): FullBackupValidationRe
   const questionOptions = parseTable('questionOptions', backupQuestionOptionRowSchema)
   const quizAttempts = parseTable('quizAttempts', backupQuizAttemptRowSchema)
   const attemptAnswers = parseTable('attemptAnswers', backupAttemptAnswerRowSchema)
+  const mistakeRecords =
+    parsed.schemaVersion === 1 && rawData['mistakeRecords'] === undefined
+      ? []
+      : parseTable('mistakeRecords', backupMistakeRecordRowSchema)
 
   const normalizedData: FullBackupData = {
     folders,
@@ -1067,6 +1111,7 @@ export function validateFullBackupJson(rawInput: string): FullBackupValidationRe
     questionOptions,
     quizAttempts,
     attemptAnswers,
+    mistakeRecords,
   }
   const stats = computeBackupStats(normalizedData)
 
@@ -1346,6 +1391,37 @@ export function validateFullBackupJson(rawInput: string): FullBackupValidationRe
     }
   }
 
+  const mistakeIds = new Set<string>()
+  const mistakeQuestionIds = new Set<string>()
+  for (let i = 0; i < mistakeRecords.length; i += 1) {
+    const record = mistakeRecords[i]!
+    if (mistakeIds.has(record.id)) {
+      addError({
+        code: 'DUPLICATE_ID',
+        path: `data.mistakeRecords[${i}].id`,
+        message: `Trùng mã bản ghi Kho câu sai (id=${record.id}).`,
+      })
+    } else {
+      mistakeIds.add(record.id)
+    }
+    if (mistakeQuestionIds.has(record.questionId)) {
+      addError({
+        code: 'DUPLICATE_MISTAKE_QUESTION',
+        path: `data.mistakeRecords[${i}].questionId`,
+        message: `Trùng questionId=${record.questionId} trong bảng Kho câu sai (mistakeRecords).`,
+      })
+    } else {
+      mistakeQuestionIds.add(record.questionId)
+    }
+    if (!questionMap.has(record.questionId)) {
+      addError({
+        code: 'BROKEN_FK',
+        path: `data.mistakeRecords[${i}].questionId`,
+        message: `Bản ghi Kho câu sai id=${record.id} trỏ tới questionId=${record.questionId} không tồn tại.`,
+      })
+    }
+  }
+
   if (totalErrorCount > 0 || exportedAt === null) {
     return {
       valid: false,
@@ -1366,7 +1442,7 @@ export function validateFullBackupJson(rawInput: string): FullBackupValidationRe
     totalErrorCount: 0,
     stats,
     data: {
-      schemaVersion: EXPORT_SCHEMA_VERSION,
+      schemaVersion: parsed.schemaVersion,
       exportType: 'full_backup',
       exportedAt,
       app: 'GeminiQuiz',

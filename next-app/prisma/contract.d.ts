@@ -18,9 +18,9 @@ import type {
 } from '@prisma/orm-postgres/contract-types';
 
 export type StorageHash =
-  StorageHashBase<'5d560e3874512b4633c948bdb8fb9a77a6422f45fea310f5fcde2d25d4798c4c'>;
+  StorageHashBase<'d9cd9bc01a4354ce41a3b39441fbff07413fde8a5868fc047df7c36237b342f9'>;
 export type ExecutionHash =
-  ExecutionHashBase<'d22cc670e44aa43da858f9dee1c65f8fac1f9ec6330d14df911448ee283c9c6a'>;
+  ExecutionHashBase<'d5cc7104bd5e1d1d9f4132a8d8403e29bb357826952c854fa1043d1665c71ddc'>;
 export type ProfileHash =
   ProfileHashBase<'920532fde7341fbe4f5288c999ab3fa01252b7c83634ff4234ad3e8c751e2cc7'>;
 
@@ -293,6 +293,16 @@ type ParameterizedOutputTypeFunctions = PgParameterizedOutputTypes;
 type FieldTypeOverrides = {
   readonly public: {
     readonly models: {
+      readonly MistakeRecord: {
+        readonly resolvedReason: {
+          readonly output: 'AUTO_CORRECT' | 'MANUAL';
+          readonly input: 'AUTO_CORRECT' | 'MANUAL';
+        };
+        readonly status: {
+          readonly output: 'ACTIVE' | 'RESOLVED';
+          readonly input: 'ACTIVE' | 'RESOLVED';
+        };
+      };
       readonly Question: {
         readonly type: { readonly output: 'SINGLE_CHOICE'; readonly input: 'SINGLE_CHOICE' };
       };
@@ -323,6 +333,16 @@ export type FieldInputTypes = FieldTypesFromDomain<
 >;
 type ColumnTypeOverrides = {
   readonly public: {
+    readonly mistake_records: {
+      readonly resolved_reason: {
+        readonly output: 'AUTO_CORRECT' | 'MANUAL';
+        readonly input: 'AUTO_CORRECT' | 'MANUAL';
+      };
+      readonly status: {
+        readonly output: 'ACTIVE' | 'RESOLVED';
+        readonly input: 'ACTIVE' | 'RESOLVED';
+      };
+    };
     readonly questions: {
       readonly type: { readonly output: 'SINGLE_CHOICE'; readonly input: 'SINGLE_CHOICE' };
     };
@@ -375,6 +395,20 @@ export namespace Models {
     quizSets: public_QuizSet[];
     readonly [RelationKeys]?: 'children' | 'parent' | 'quizSets';
   };
+  export type public_MistakeRecord = {
+    createdAt: FieldOutputTypes['public']['MistakeRecord']['createdAt'];
+    firstWrongAt: FieldOutputTypes['public']['MistakeRecord']['firstWrongAt'];
+    id: FieldOutputTypes['public']['MistakeRecord']['id'];
+    lastWrongAt: FieldOutputTypes['public']['MistakeRecord']['lastWrongAt'];
+    questionId: FieldOutputTypes['public']['MistakeRecord']['questionId'];
+    resolvedAt: FieldOutputTypes['public']['MistakeRecord']['resolvedAt'];
+    resolvedReason: FieldOutputTypes['public']['MistakeRecord']['resolvedReason'];
+    status: FieldOutputTypes['public']['MistakeRecord']['status'];
+    updatedAt: FieldOutputTypes['public']['MistakeRecord']['updatedAt'];
+    wrongCount: FieldOutputTypes['public']['MistakeRecord']['wrongCount'];
+    question: public_Question;
+    readonly [RelationKeys]?: 'question';
+  };
   export type public_Question = {
     content: FieldOutputTypes['public']['Question']['content'];
     createdAt: FieldOutputTypes['public']['Question']['createdAt'];
@@ -388,9 +422,10 @@ export namespace Models {
     type: FieldOutputTypes['public']['Question']['type'];
     updatedAt: FieldOutputTypes['public']['Question']['updatedAt'];
     attemptAnswers: public_AttemptAnswer[];
+    mistakeRecord: public_MistakeRecord | null;
     options: public_QuestionOption[];
     quizSet: public_QuizSet;
-    readonly [RelationKeys]?: 'attemptAnswers' | 'options' | 'quizSet';
+    readonly [RelationKeys]?: 'attemptAnswers' | 'mistakeRecord' | 'options' | 'quizSet';
   };
   export type public_QuestionOption = {
     explanation: FieldOutputTypes['public']['QuestionOption']['explanation'];
@@ -453,6 +488,7 @@ export declare const models: {
   public: {
     AttemptAnswer: Models.public_AttemptAnswer;
     Folder: Models.public_Folder;
+    MistakeRecord: Models.public_MistakeRecord;
     Question: Models.public_Question;
     QuestionOption: Models.public_QuestionOption;
     QuizAttempt: Models.public_QuizAttempt;
@@ -653,6 +689,124 @@ type ContractBase = Omit<
                   readonly target: {
                     readonly namespaceId: 'public' & NamespaceId;
                     readonly tableName: 'folders';
+                    readonly columns: readonly ['id'];
+                  };
+                },
+              ];
+            };
+            readonly mistake_records: {
+              columns: {
+                readonly created_at: {
+                  readonly dataType: 'pg/timestamptz';
+                  readonly codecId: 'pg/timestamptz-date@1';
+                  readonly nullable: false;
+                  readonly default: { readonly kind: 'function'; readonly expression: 'now()' };
+                  readonly typeParams: { readonly precision: 3 };
+                  readonly many: false;
+                };
+                readonly first_wrong_at: {
+                  readonly dataType: 'pg/timestamptz';
+                  readonly codecId: 'pg/timestamptz-date@1';
+                  readonly nullable: false;
+                  readonly default: { readonly kind: 'function'; readonly expression: 'now()' };
+                  readonly typeParams: { readonly precision: 3 };
+                  readonly many: false;
+                };
+                readonly id: {
+                  readonly dataType: 'pg/uuid';
+                  readonly codecId: 'pg/uuid@1';
+                  readonly nullable: false;
+                  readonly many: false;
+                };
+                readonly last_wrong_at: {
+                  readonly dataType: 'pg/timestamptz';
+                  readonly codecId: 'pg/timestamptz-date@1';
+                  readonly nullable: false;
+                  readonly default: { readonly kind: 'function'; readonly expression: 'now()' };
+                  readonly typeParams: { readonly precision: 3 };
+                  readonly many: false;
+                };
+                readonly question_id: {
+                  readonly dataType: 'pg/uuid';
+                  readonly codecId: 'pg/uuid@1';
+                  readonly nullable: false;
+                  readonly many: false;
+                };
+                readonly resolved_at: {
+                  readonly dataType: 'pg/timestamptz';
+                  readonly codecId: 'pg/timestamptz-date@1';
+                  readonly nullable: true;
+                  readonly typeParams: { readonly precision: 3 };
+                  readonly many: false;
+                };
+                readonly resolved_reason: {
+                  readonly dataType: 'pg/text';
+                  readonly codecId: 'pg/text@1';
+                  readonly nullable: true;
+                  readonly many: false;
+                };
+                readonly status: {
+                  readonly dataType: 'pg/text';
+                  readonly codecId: 'pg/text@1';
+                  readonly nullable: false;
+                  readonly default: {
+                    readonly kind: 'literal';
+                    readonly value: DefaultLiteralValue<'pg/text@1', 'ACTIVE'>;
+                  };
+                  readonly many: false;
+                };
+                readonly updated_at: {
+                  readonly dataType: 'pg/timestamptz';
+                  readonly codecId: 'pg/timestamptz-date@1';
+                  readonly nullable: false;
+                  readonly default: { readonly kind: 'function'; readonly expression: 'now()' };
+                  readonly typeParams: { readonly precision: 3 };
+                  readonly many: false;
+                };
+                readonly wrong_count: {
+                  readonly dataType: 'pg/int4';
+                  readonly codecId: 'pg/int4@1';
+                  readonly nullable: false;
+                  readonly default: {
+                    readonly kind: 'literal';
+                    readonly value: DefaultLiteralValue<'pg/int4@1', 1>;
+                  };
+                  readonly many: false;
+                };
+              };
+              primaryKey: { readonly columns: readonly ['id'] };
+              uniques: readonly [{ readonly columns: readonly ['question_id'] }];
+              indexes: readonly [
+                {
+                  readonly name: 'mistake_records_status_last_wrong_at_idx_5eb6c0aa';
+                  readonly prefix: 'mistake_records_status_last_wrong_at_idx';
+                  readonly columns: readonly [
+                    'status',
+                    { readonly name: 'last_wrong_at'; readonly direction: 'desc' },
+                  ];
+                  readonly unique: false;
+                },
+                {
+                  readonly name: 'mistake_records_status_wrong_count_last_wrong_at_idx_8c051625';
+                  readonly prefix: 'mistake_records_status_wrong_count_last_wrong_at_idx';
+                  readonly columns: readonly [
+                    'status',
+                    { readonly name: 'wrong_count'; readonly direction: 'desc' },
+                    { readonly name: 'last_wrong_at'; readonly direction: 'desc' },
+                  ];
+                  readonly unique: false;
+                },
+              ];
+              foreignKeys: readonly [
+                {
+                  readonly source: {
+                    readonly namespaceId: 'public' & NamespaceId;
+                    readonly tableName: 'mistake_records';
+                    readonly columns: readonly ['question_id'];
+                  };
+                  readonly target: {
+                    readonly namespaceId: 'public' & NamespaceId;
+                    readonly tableName: 'questions';
                     readonly columns: readonly ['id'];
                   };
                 },
@@ -1159,6 +1313,14 @@ type ContractBase = Omit<
               readonly kind: 'valueSet';
               readonly values: readonly ['QUIZ_SET', 'CUSTOM_PRACTICE', 'MISTAKE_REVIEW'];
             };
+            readonly MistakeResolveReason: {
+              readonly kind: 'valueSet';
+              readonly values: readonly ['AUTO_CORRECT', 'MANUAL'];
+            };
+            readonly MistakeStatus: {
+              readonly kind: 'valueSet';
+              readonly values: readonly ['ACTIVE', 'RESOLVED'];
+            };
             readonly QuestionType: {
               readonly kind: 'valueSet';
               readonly values: readonly ['SINGLE_CHOICE'];
@@ -1179,6 +1341,10 @@ type ContractBase = Omit<
       readonly model: 'AttemptAnswer';
     };
     readonly folders: { readonly namespace: 'public' & NamespaceId; readonly model: 'Folder' };
+    readonly mistake_records: {
+      readonly namespace: 'public' & NamespaceId;
+      readonly model: 'MistakeRecord';
+    };
     readonly question_options: {
       readonly namespace: 'public' & NamespaceId;
       readonly model: 'QuestionOption';
@@ -1364,6 +1530,100 @@ type ContractBase = Omit<
               };
             };
           };
+          readonly MistakeRecord: {
+            readonly fields: {
+              readonly createdAt: {
+                readonly nullable: false;
+                readonly type: {
+                  readonly kind: 'scalar';
+                  readonly codecId: 'pg/timestamptz-date@1';
+                  readonly typeParams: { readonly precision: 3 };
+                };
+              };
+              readonly firstWrongAt: {
+                readonly nullable: false;
+                readonly type: {
+                  readonly kind: 'scalar';
+                  readonly codecId: 'pg/timestamptz-date@1';
+                  readonly typeParams: { readonly precision: 3 };
+                };
+              };
+              readonly id: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/uuid@1' };
+              };
+              readonly lastWrongAt: {
+                readonly nullable: false;
+                readonly type: {
+                  readonly kind: 'scalar';
+                  readonly codecId: 'pg/timestamptz-date@1';
+                  readonly typeParams: { readonly precision: 3 };
+                };
+              };
+              readonly questionId: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/uuid@1' };
+              };
+              readonly resolvedAt: {
+                readonly nullable: true;
+                readonly type: {
+                  readonly kind: 'scalar';
+                  readonly codecId: 'pg/timestamptz-date@1';
+                  readonly typeParams: { readonly precision: 3 };
+                };
+              };
+              readonly resolvedReason: {
+                readonly nullable: true;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
+              };
+              readonly status: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
+              };
+              readonly updatedAt: {
+                readonly nullable: false;
+                readonly type: {
+                  readonly kind: 'scalar';
+                  readonly codecId: 'pg/timestamptz-date@1';
+                  readonly typeParams: { readonly precision: 3 };
+                };
+              };
+              readonly wrongCount: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/int4@1' };
+              };
+            };
+            readonly relations: {
+              readonly question: {
+                readonly to: {
+                  readonly namespace: 'public' & NamespaceId;
+                  readonly model: 'Question';
+                };
+                readonly cardinality: 'N:1';
+                readonly nullable: false;
+                readonly on: {
+                  readonly localFields: readonly ['questionId'];
+                  readonly targetFields: readonly ['id'];
+                };
+              };
+            };
+            readonly storage: {
+              readonly table: 'mistake_records';
+              readonly namespaceId: 'public';
+              readonly fields: {
+                readonly createdAt: { readonly column: 'created_at' };
+                readonly firstWrongAt: { readonly column: 'first_wrong_at' };
+                readonly id: { readonly column: 'id' };
+                readonly lastWrongAt: { readonly column: 'last_wrong_at' };
+                readonly questionId: { readonly column: 'question_id' };
+                readonly resolvedAt: { readonly column: 'resolved_at' };
+                readonly resolvedReason: { readonly column: 'resolved_reason' };
+                readonly status: { readonly column: 'status' };
+                readonly updatedAt: { readonly column: 'updated_at' };
+                readonly wrongCount: { readonly column: 'wrong_count' };
+              };
+            };
+          };
           readonly Question: {
             readonly fields: {
               readonly content: {
@@ -1426,6 +1686,18 @@ type ContractBase = Omit<
                   readonly model: 'AttemptAnswer';
                 };
                 readonly cardinality: '1:N';
+                readonly on: {
+                  readonly localFields: readonly ['id'];
+                  readonly targetFields: readonly ['questionId'];
+                };
+              };
+              readonly mistakeRecord: {
+                readonly to: {
+                  readonly namespace: 'public' & NamespaceId;
+                  readonly model: 'MistakeRecord';
+                };
+                readonly cardinality: '1:1';
+                readonly nullable: true;
                 readonly on: {
                   readonly localFields: readonly ['id'];
                   readonly targetFields: readonly ['questionId'];
@@ -1833,6 +2105,20 @@ type ContractBase = Omit<
               { readonly name: 'MISTAKE_REVIEW'; readonly value: 'MISTAKE_REVIEW' },
             ];
           };
+          readonly MistakeResolveReason: {
+            readonly codecId: 'pg/text@1';
+            readonly members: readonly [
+              { readonly name: 'AUTO_CORRECT'; readonly value: 'AUTO_CORRECT' },
+              { readonly name: 'MANUAL'; readonly value: 'MANUAL' },
+            ];
+          };
+          readonly MistakeStatus: {
+            readonly codecId: 'pg/text@1';
+            readonly members: readonly [
+              { readonly name: 'ACTIVE'; readonly value: 'ACTIVE' },
+              { readonly name: 'RESOLVED'; readonly value: 'RESOLVED' },
+            ];
+          };
           readonly QuestionType: {
             readonly codecId: 'pg/text@1';
             readonly members: readonly [
@@ -1845,6 +2131,14 @@ type ContractBase = Omit<
             { readonly name: 'QUIZ_SET'; readonly value: 'QUIZ_SET' },
             { readonly name: 'CUSTOM_PRACTICE'; readonly value: 'CUSTOM_PRACTICE' },
             { readonly name: 'MISTAKE_REVIEW'; readonly value: 'MISTAKE_REVIEW' },
+          ];
+          readonly MistakeResolveReason: readonly [
+            { readonly name: 'AUTO_CORRECT'; readonly value: 'AUTO_CORRECT' },
+            { readonly name: 'MANUAL'; readonly value: 'MANUAL' },
+          ];
+          readonly MistakeStatus: readonly [
+            { readonly name: 'ACTIVE'; readonly value: 'ACTIVE' },
+            { readonly name: 'RESOLVED'; readonly value: 'RESOLVED' },
           ];
           readonly QuestionType: readonly [
             { readonly name: 'SINGLE_CHOICE'; readonly value: 'SINGLE_CHOICE' },
@@ -1924,6 +2218,43 @@ type ContractBase = Omit<
           };
           readonly ref: {
             readonly entry: 'folders';
+            readonly field: 'updated_at';
+            readonly namespace: 'public';
+          };
+        },
+        {
+          readonly onCreate: {
+            readonly id: 'timestampNow';
+            readonly kind: 'generator';
+            readonly params: { readonly precision: 3 };
+          };
+          readonly ref: {
+            readonly entry: 'mistake_records';
+            readonly field: 'created_at';
+            readonly namespace: 'public';
+          };
+        },
+        {
+          readonly onCreate: { readonly id: 'uuidv7'; readonly kind: 'generator' };
+          readonly ref: {
+            readonly entry: 'mistake_records';
+            readonly field: 'id';
+            readonly namespace: 'public';
+          };
+        },
+        {
+          readonly onCreate: {
+            readonly id: 'timestampNow';
+            readonly kind: 'generator';
+            readonly params: { readonly precision: 3 };
+          };
+          readonly onUpdate: {
+            readonly id: 'timestampNow';
+            readonly kind: 'generator';
+            readonly params: { readonly precision: 3 };
+          };
+          readonly ref: {
+            readonly entry: 'mistake_records';
             readonly field: 'updated_at';
             readonly namespace: 'public';
           };

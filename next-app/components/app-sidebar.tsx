@@ -2,7 +2,8 @@
 
 import Link from 'next/link'
 import { usePathname } from 'next/navigation'
-import { DatabaseBackupIcon, FileUpIcon, ShuffleIcon, SparklesIcon } from 'lucide-react'
+import { BookXIcon, DatabaseBackupIcon, FileUpIcon, ShuffleIcon, SparklesIcon } from 'lucide-react'
+import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Separator } from '@/components/ui/separator'
 import { FolderTreeSidebar } from '@/features/folders/components/folder-tree-sidebar'
@@ -12,13 +13,15 @@ import { TagSidebarSection, type SidebarTagData } from '@/features/tags/public-c
 export interface AppSidebarProps {
   data: SidebarFolderData
   tagData: SidebarTagData
+  activeMistakeCount: number
   onNavigate?: () => void
 }
 
-export function AppSidebar({ data, tagData, onNavigate }: AppSidebarProps) {
+export function AppSidebar({ data, tagData, activeMistakeCount, onNavigate }: AppSidebarProps) {
   const pathname = usePathname()
   const isImportRoute = pathname === '/import'
   const isCustomPracticeRoute = pathname === '/practice/custom'
+  const isMistakesRoute = pathname === '/mistakes' || pathname.startsWith('/mistakes/')
   const isBackupRoute = pathname === '/backup'
 
   return (
@@ -55,6 +58,24 @@ export function AppSidebar({ data, tagData, onNavigate }: AppSidebarProps) {
         >
           <ShuffleIcon data-icon="inline-start" aria-hidden="true" />
           Làm bài tổng hợp
+        </Button>
+
+        <Button
+          variant={isMistakesRoute ? 'secondary' : 'outline'}
+          size="sm"
+          className="w-full justify-between"
+          render={<Link href="/mistakes" onClick={onNavigate} />}
+          nativeButton={false}
+        >
+          <span className="flex items-center gap-2">
+            <BookXIcon className="size-4 shrink-0" aria-hidden="true" />
+            <span>Kho câu sai</span>
+          </span>
+          {activeMistakeCount > 0 ? (
+            <Badge variant="destructive" className="px-1.5 py-0 text-[11px] tabular-nums">
+              {activeMistakeCount}
+            </Badge>
+          ) : null}
         </Button>
 
         <FolderTreeSidebar data={data} onNavigate={onNavigate} />

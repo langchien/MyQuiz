@@ -2,6 +2,7 @@ import Link from 'next/link'
 import {
   AlertCircleIcon,
   ArrowRightIcon,
+  BookXIcon,
   FileTextIcon,
   FileUpIcon,
   FolderIcon,
@@ -31,13 +32,18 @@ import {
 import { HomeCreateFolderButton } from '@/features/folders/components/home-workspace-actions'
 import { getSidebarFolderTree } from '@/features/folders/queries'
 import { computeSubtreeStats } from '@/features/folders/tree'
+import { getActiveMistakeCount } from '@/features/mistakes/queries'
 import { TagBadgeList } from '@/features/tags/public-client'
 import { getSidebarTags } from '@/features/tags/queries'
 
 export const dynamic = 'force-dynamic'
 
 export default async function HomePage() {
-  const [sidebarData, tagData] = await Promise.all([getSidebarFolderTree(), getSidebarTags()])
+  const [sidebarData, tagData, mistakeCount] = await Promise.all([
+    getSidebarFolderTree(),
+    getSidebarTags(),
+    getActiveMistakeCount(),
+  ])
 
   return (
     <div className="flex flex-col gap-6">
@@ -81,7 +87,7 @@ export default async function HomePage() {
         </Alert>
       ) : (
         <>
-          <div className="grid gap-4 sm:grid-cols-3">
+          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
             <Card>
               <CardHeader className="pb-2">
                 <CardDescription>Tổng số thư mục</CardDescription>
@@ -120,6 +126,39 @@ export default async function HomePage() {
                 Phân loại chéo nhiều-nhiều theo chủ đề, cấp độ hoặc mục tiêu ôn thi.
               </CardContent>
             </Card>
+
+            <Link
+              href="/mistakes"
+              className="group focus-visible:ring-ring rounded-2xl outline-none focus-visible:ring-2"
+            >
+              <Card className="group-hover:border-foreground/25 group-hover:bg-accent/30 h-full transition-colors">
+                <CardHeader className="pb-2">
+                  <CardDescription>Kho câu sai</CardDescription>
+                  <CardTitle className="flex items-center gap-2 text-2xl tabular-nums">
+                    <BookXIcon
+                      className={
+                        mistakeCount.activeCount > 0
+                          ? 'text-destructive size-5'
+                          : 'text-muted-foreground size-5'
+                      }
+                      aria-hidden="true"
+                    />
+                    <span>{mistakeCount.activeCount}</span>
+                  </CardTitle>
+                </CardHeader>
+                <CardContent className="text-muted-foreground flex items-center justify-between gap-2 text-xs">
+                  <span>
+                    {mistakeCount.activeCount > 0
+                      ? 'Câu đang chờ ôn lại ngay'
+                      : 'Không có câu nào chờ ôn'}
+                  </span>
+                  <ArrowRightIcon
+                    className="group-hover:text-foreground size-3.5 shrink-0 transition-colors"
+                    aria-hidden="true"
+                  />
+                </CardContent>
+              </Card>
+            </Link>
           </div>
 
           {tagData.ok && tagData.tags.length > 0 ? (

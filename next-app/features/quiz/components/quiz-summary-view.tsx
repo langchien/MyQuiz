@@ -23,9 +23,11 @@ import {
   CardTitle,
 } from '@/components/ui/card'
 import { Spinner } from '@/components/ui/spinner'
+import type { MistakeSyncSummary } from '@/features/mistakes/schemas'
 import {
   DEFAULT_BACK_LABEL,
   type PracticeQuestion,
+  type PracticeSourceType,
   type QuizSessionMode,
   type QuizSessionSummary,
   type QuizSummaryReviewItem,
@@ -35,6 +37,7 @@ import { QuizSummaryReviewList } from './quiz-summary-review-list'
 
 export interface QuizSummaryViewProps {
   title: string
+  sourceType?: PracticeSourceType
   mode: QuizSessionMode
   summary: QuizSessionSummary
   reviewItems: readonly QuizSummaryReviewItem[]
@@ -45,6 +48,7 @@ export interface QuizSummaryViewProps {
   backLabel?: string
   saveStatus: AttemptSaveStatus
   saveError: string | null
+  mistakeSync?: MistakeSyncSummary | null
   onRetrySave: () => void
   onRetryWrong: () => void
   onRetryWrongAndHint: () => void
@@ -64,8 +68,65 @@ function toPercentWidth(count: number, total: number): string {
   return `${Math.max(0, Math.min(100, (count / total) * 100))}%`
 }
 
+function buildMistakeReviewFeedback(sync: MistakeSyncSummary): {
+  title: string
+  description: string
+  tone: 'success' | 'neutral'
+} {
+  const stillWrong = sync.addedCount + sync.incrementedCount + sync.reopenedCount
+  const detailParts: string[] = []
+  if (sync.autoResolvedCount > 0) {
+    detailParts.push(`Đã tự động gỡ ${sync.autoResolvedCount} câu làm đúng không gợi ý`)
+  }
+  if (sync.keptWithHintCount > 0) {
+    detailParts.push(`giữ lại ${sync.keptWithHintCount} câu do có xem gợi ý`)
+  }
+  if (stillWrong > 0) {
+    detailParts.push(`${stillWrong} câu làm sai vẫn ở trong kho để ôn tiếp`)
+  }
+
+  if (sync.autoResolvedCount > 0) {
+    return {
+      title: `Đã gỡ ${sync.autoResolvedCount} câu khỏi Kho câu sai`,
+      description:
+        detailParts.length > 0
+          ? `${detailParts.join(' · ')}.`
+          : 'Các câu bạn tự trả lời đúng không cần gợi ý đã được đánh dấu đã thuộc.',
+      tone: 'success',
+    }
+  }
+
+  return {
+    title: 'Kho câu sai chưa gỡ thêm câu nào',
+    description:
+      detailParts.length > 0
+        ? `${detailParts.join(' · ')}. Hãy làm đúng không dùng gợi ý để hệ thống tự gỡ khỏi kho.`
+        : 'Các câu cần trả lời đúng không xem gợi ý để tự động chuyển sang Đã thuộc.',
+    tone: 'neutral',
+  }
+}
+
+function buildCompactMistakeSyncLine(sync: MistakeSyncSummary): string | null {
+  const addedOrReopened = sync.addedCount + sync.reopenedCount
+  const parts: string[] = []
+  if (addedOrReopened > 0) {
+    parts.push(`thêm ${addedOrReopened} câu vào Kho câu sai`)
+  }
+  if (sync.incrementedCount > 0) {
+    parts.push(`cập nhật ${sync.incrementedCount} câu sai lại`)
+  }
+  if (sync.autoResolvedCount > 0) {
+    parts.push(`tự gỡ ${sync.autoResolvedCount} câu đã thuộc`)
+  }
+  if (sync.keptWithHintCount > 0) {
+    parts.push(`giữ ${sync.keptWithHintCount} câu trong kho do dùng gợi ý`)
+  }
+  return parts.length > 0 ? parts.join(' · ') : null
+}
+
 export function QuizSummaryView({
   title,
+  sourceType = 'QUIZ_SET',
   mode,
   summary,
   reviewItems,
@@ -76,6 +137,7 @@ export function QuizSummaryView({
   backLabel = DEFAULT_BACK_LABEL,
   saveStatus,
   saveError,
+  mistakeSync = null,
   onRetrySave,
   onRetryWrong,
   onRetryWrongAndHint,
@@ -85,6 +147,14 @@ export function QuizSummaryView({
 }: QuizSummaryViewProps) {
   const correctTotal = summary.correctWithoutHintCount + summary.correctWithHintCount
   const modeLabel = getModeBadgeLabel(mode)
+  const mistakeReviewFeedback =
+    sourceType === 'MISTAKE_REVIEW' && saveStatus === 'saved' && mistakeSync
+      ? buildMistakeReviewFeedback(mistakeSync)
+      : null
+  const compactMistakeNote =
+    sourceType !== 'MISTAKE_REVIEW' && saveStatus === 'saved' && mistakeSync
+      ? buildCompactMistakeSyncLine(mistakeSync)
+      : null
 
   return (
     <div className="flex w-full flex-col gap-6">
@@ -186,10 +256,42 @@ export function QuizSummaryView({
           ) : null}
 
           {saveStatus === 'saved' ? (
-            <div className="text-muted-foreground flex items-center justify-center gap-1.5 text-xs">
-              <CheckIcon className="size-3.5" />
-              <span>Đã lưu lịch sử</span>
+            <div className="flex flex-col items-center gap-2">
+              <div className="text-muted-foreground flex items-center justify-center gap-1.5 text-xs">
+                <CheckIcon className="size-3.5" />
+                <span>Đã lưu lịch sử</span>
+              </div>
+
+              {compactMistakeNote ? (
+                <div className="text-muted-foreground flex flex-wrap items-center justify-center gap-1.5 text-center text-xs">
+                  <span>Kho câu sai: {compactMistakeNote}.</span>
+                  <Link
+                    href="/mistakes"
+                    className="text-foreground hover:text-primary underline underline-offset-4"
+                  >
+                    Mở Kho câu sai
+                  </Link>
+                </div>
+              ) : null}
             </div>
+          ) : null}
+
+          {mistakeReviewFeedback ? (
+            <Alert
+              className={
+                mistakeReviewFeedback.tone === 'success'
+                  ? 'border-success/40 bg-success/10'
+                  : 'border-border bg-muted/40'
+              }
+            >
+              {mistakeReviewFeedback.tone === 'success' ? (
+                <CheckCircle2Icon className="text-success" />
+              ) : (
+                <LightbulbIcon className="text-warning" />
+              )}
+              <AlertTitle>{mistakeReviewFeedback.title}</AlertTitle>
+              <AlertDescription>{mistakeReviewFeedback.description}</AlertDescription>
+            </Alert>
           ) : null}
 
           {saveStatus === 'error' ? (

@@ -1,4 +1,5 @@
 import { z } from 'zod'
+import type { MistakeSyncSummary } from '@/features/mistakes/schemas'
 
 export const MAX_ANSWERS_PER_ATTEMPT = 500
 export const SOURCE_TITLE_MAX_LENGTH = 200
@@ -11,11 +12,7 @@ export const isoDatetimeSchema = z
   .string()
   .refine((v) => !Number.isNaN(Date.parse(v)), 'Thời gian ISO không hợp lệ.')
 
-export const attemptSourceTypeSchema = z.enum([
-  'QUIZ_SET',
-  'CUSTOM_PRACTICE',
-  'MISTAKE_REVIEW',
-])
+export const attemptSourceTypeSchema = z.enum(['QUIZ_SET', 'CUSTOM_PRACTICE', 'MISTAKE_REVIEW'])
 
 export type AttemptSourceType = 'QUIZ_SET' | 'CUSTOM_PRACTICE' | 'MISTAKE_REVIEW'
 
@@ -47,11 +44,11 @@ export interface SaveQuizAttemptData {
   correctWithHintCount: number
   wrongCount: number
   deduplicated: boolean
+  mistakeSync: MistakeSyncSummary | null
 }
 
 export type HistoryActionResult<T> =
-  | { ok: true; data: T }
-  | { ok: false; code: HistoryErrorCode; error: string }
+  { ok: true; data: T } | { ok: false; code: HistoryErrorCode; error: string }
 
 export const attemptAnswerInputSchema: z.ZodType<AttemptAnswerInput> = z.object({
   questionId: uuidSchema,

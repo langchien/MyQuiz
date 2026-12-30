@@ -5,6 +5,7 @@ import { ThemeProvider } from '@/components/theme-provider'
 import { Toaster } from '@/components/ui/toast'
 import { TooltipProvider } from '@/components/ui/tooltip'
 import { getSidebarFolderTree } from '@/features/folders/queries'
+import { getActiveMistakeCount } from '@/features/mistakes/queries'
 import { getSidebarTags } from '@/features/tags/queries'
 import './globals.css'
 
@@ -41,7 +42,11 @@ export default async function RootLayout({
 }: Readonly<{
   children: React.ReactNode
 }>) {
-  const [sidebarData, tagData] = await Promise.all([getSidebarFolderTree(), getSidebarTags()])
+  const [sidebarData, tagData, mistakeCount] = await Promise.all([
+    getSidebarFolderTree(),
+    getSidebarTags(),
+    getActiveMistakeCount(),
+  ])
 
   return (
     <html
@@ -58,7 +63,11 @@ export default async function RootLayout({
         >
           <TooltipProvider>
             <Toaster>
-              <AppShell sidebarData={sidebarData} tagData={tagData}>
+              <AppShell
+                sidebarData={sidebarData}
+                tagData={tagData}
+                activeMistakeCount={mistakeCount.activeCount}
+              >
                 {children}
               </AppShell>
             </Toaster>

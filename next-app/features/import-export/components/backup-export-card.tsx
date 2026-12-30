@@ -20,6 +20,7 @@ export function BackupExportCard({ stats, isDownloading, onDownload }: BackupExp
     { label: 'Tag', value: stats.tags },
     { label: 'Phiên lịch sử', value: stats.quizAttempts },
     { label: 'Câu đã trả lời', value: stats.attemptAnswers },
+    { label: 'Kho câu sai', value: stats.mistakeRecords },
   ]
 
   return (
@@ -32,9 +33,10 @@ export function BackupExportCard({ stats, isDownloading, onDownload }: BackupExp
               <span>Sao lưu toàn bộ dữ liệu (Cấp 3)</span>
             </CardTitle>
             <CardDescription>
-              Xuất toàn bộ cây thư mục, bộ đề, câu hỏi (kèm ID cố định), Tag và lịch sử làm bài ra
-              một tệp <code className="bg-muted rounded px-1 py-0.5 font-mono text-xs">.json</code>{' '}
-              duy nhất để lưu trữ định kỳ.
+              Xuất toàn bộ cây thư mục, bộ đề, câu hỏi (kèm ID cố định), Tag, lịch sử làm bài và Kho
+              câu sai ra một tệp{' '}
+              <code className="bg-muted rounded px-1 py-0.5 font-mono text-xs">.json</code> duy nhất
+              để lưu trữ định kỳ.
             </CardDescription>
           </div>
 
@@ -50,7 +52,7 @@ export function BackupExportCard({ stats, isDownloading, onDownload }: BackupExp
       </CardHeader>
 
       <CardContent>
-        <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6">
+        <div className="grid grid-cols-2 gap-3 sm:grid-cols-4 lg:grid-cols-7">
           {items.map((item) => (
             <div
               key={item.label}
