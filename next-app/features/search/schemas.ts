@@ -38,6 +38,7 @@ export interface SearchableFlashcardDeckItem {
   title: string
   folderId: string
   folderPath: string
+  sourceKind?: 'standalone' | 'quiz_set'
 }
 
 export interface SearchableFolderItem {

@@ -18,9 +18,9 @@ import type {
 } from '@prisma/orm-postgres/contract-types';
 
 export type StorageHash =
-  StorageHashBase<'79f52bc7dfa5609f761e5f28fb609ff510b7d64f3828b9ca6eafd889385a9cee'>;
+  StorageHashBase<'47d2ce6b759cfef6972c847bd7286fd47d76f1188df96dc2d6dd4caed068cb4d'>;
 export type ExecutionHash =
-  ExecutionHashBase<'0aeaeb56b63e08557f38296f98c938c891b2d090ffa053cc3dccaaf3c95ac901'>;
+  ExecutionHashBase<'f087aadf9a95a48094b2b5e14c50b633160ad79ac55d4d97a344a67ad3bad931'>;
 export type ProfileHash =
   ProfileHashBase<'920532fde7341fbe4f5288c999ab3fa01252b7c83634ff4234ad3e8c751e2cc7'>;
 
@@ -315,6 +315,12 @@ type FieldTypeOverrides = {
           readonly input: 'SINGLE_CHOICE' | 'MULTIPLE_CHOICE' | 'FILL_BLANK' | 'TRUE_FALSE';
         };
       };
+      readonly QuestionFlashcardProgress: {
+        readonly status: {
+          readonly output: 'NEW' | 'LEARNING' | 'MASTERED';
+          readonly input: 'NEW' | 'LEARNING' | 'MASTERED';
+        };
+      };
       readonly QuizAttempt: {
         readonly sourceType: {
           readonly output: 'QUIZ_SET' | 'CUSTOM_PRACTICE' | 'MISTAKE_REVIEW';
@@ -356,6 +362,12 @@ type ColumnTypeOverrides = {
       readonly status: {
         readonly output: 'ACTIVE' | 'RESOLVED';
         readonly input: 'ACTIVE' | 'RESOLVED';
+      };
+    };
+    readonly question_flashcard_progresses: {
+      readonly status: {
+        readonly output: 'NEW' | 'LEARNING' | 'MASTERED';
+        readonly input: 'NEW' | 'LEARNING' | 'MASTERED';
       };
     };
     readonly questions: {
@@ -492,10 +504,27 @@ export namespace Models {
     type: FieldOutputTypes['public']['Question']['type'];
     updatedAt: FieldOutputTypes['public']['Question']['updatedAt'];
     attemptAnswers: public_AttemptAnswer[];
+    flashcardProgress: public_QuestionFlashcardProgress | null;
     mistakeRecord: public_MistakeRecord | null;
     options: public_QuestionOption[];
     quizSet: public_QuizSet;
-    readonly [RelationKeys]?: 'attemptAnswers' | 'mistakeRecord' | 'options' | 'quizSet';
+    readonly [RelationKeys]?:
+      'attemptAnswers' | 'flashcardProgress' | 'mistakeRecord' | 'options' | 'quizSet';
+  };
+  export type public_QuestionFlashcardProgress = {
+    createdAt: FieldOutputTypes['public']['QuestionFlashcardProgress']['createdAt'];
+    dueAt: FieldOutputTypes['public']['QuestionFlashcardProgress']['dueAt'];
+    id: FieldOutputTypes['public']['QuestionFlashcardProgress']['id'];
+    intervalDays: FieldOutputTypes['public']['QuestionFlashcardProgress']['intervalDays'];
+    lapseCount: FieldOutputTypes['public']['QuestionFlashcardProgress']['lapseCount'];
+    lastReviewedAt: FieldOutputTypes['public']['QuestionFlashcardProgress']['lastReviewedAt'];
+    questionId: FieldOutputTypes['public']['QuestionFlashcardProgress']['questionId'];
+    reviewCount: FieldOutputTypes['public']['QuestionFlashcardProgress']['reviewCount'];
+    status: FieldOutputTypes['public']['QuestionFlashcardProgress']['status'];
+    streak: FieldOutputTypes['public']['QuestionFlashcardProgress']['streak'];
+    updatedAt: FieldOutputTypes['public']['QuestionFlashcardProgress']['updatedAt'];
+    question: public_Question;
+    readonly [RelationKeys]?: 'question';
   };
   export type public_QuestionOption = {
     explanation: FieldOutputTypes['public']['QuestionOption']['explanation'];
@@ -525,6 +554,7 @@ export namespace Models {
   export type public_QuizSet = {
     createdAt: FieldOutputTypes['public']['QuizSet']['createdAt'];
     description: FieldOutputTypes['public']['QuizSet']['description'];
+    flashcardEnabled: FieldOutputTypes['public']['QuizSet']['flashcardEnabled'];
     folderId: FieldOutputTypes['public']['QuizSet']['folderId'];
     id: FieldOutputTypes['public']['QuizSet']['id'];
     title: FieldOutputTypes['public']['QuizSet']['title'];
@@ -565,6 +595,7 @@ export declare const models: {
     Folder: Models.public_Folder;
     MistakeRecord: Models.public_MistakeRecord;
     Question: Models.public_Question;
+    QuestionFlashcardProgress: Models.public_QuestionFlashcardProgress;
     QuestionOption: Models.public_QuestionOption;
     QuizAttempt: Models.public_QuizAttempt;
     QuizSet: Models.public_QuizSet;
@@ -1258,6 +1289,132 @@ type ContractBase = Omit<
                 },
               ];
             };
+            readonly question_flashcard_progresses: {
+              columns: {
+                readonly created_at: {
+                  readonly dataType: 'pg/timestamptz';
+                  readonly codecId: 'pg/timestamptz-date@1';
+                  readonly nullable: false;
+                  readonly default: { readonly kind: 'function'; readonly expression: 'now()' };
+                  readonly typeParams: { readonly precision: 3 };
+                  readonly many: false;
+                };
+                readonly due_at: {
+                  readonly dataType: 'pg/timestamptz';
+                  readonly codecId: 'pg/timestamptz-date@1';
+                  readonly nullable: true;
+                  readonly typeParams: { readonly precision: 3 };
+                  readonly many: false;
+                };
+                readonly id: {
+                  readonly dataType: 'pg/uuid';
+                  readonly codecId: 'pg/uuid@1';
+                  readonly nullable: false;
+                  readonly many: false;
+                };
+                readonly interval_days: {
+                  readonly dataType: 'pg/int4';
+                  readonly codecId: 'pg/int4@1';
+                  readonly nullable: false;
+                  readonly default: {
+                    readonly kind: 'literal';
+                    readonly value: DefaultLiteralValue<'pg/int4@1', 0>;
+                  };
+                  readonly many: false;
+                };
+                readonly lapse_count: {
+                  readonly dataType: 'pg/int4';
+                  readonly codecId: 'pg/int4@1';
+                  readonly nullable: false;
+                  readonly default: {
+                    readonly kind: 'literal';
+                    readonly value: DefaultLiteralValue<'pg/int4@1', 0>;
+                  };
+                  readonly many: false;
+                };
+                readonly last_reviewed_at: {
+                  readonly dataType: 'pg/timestamptz';
+                  readonly codecId: 'pg/timestamptz-date@1';
+                  readonly nullable: true;
+                  readonly typeParams: { readonly precision: 3 };
+                  readonly many: false;
+                };
+                readonly question_id: {
+                  readonly dataType: 'pg/uuid';
+                  readonly codecId: 'pg/uuid@1';
+                  readonly nullable: false;
+                  readonly many: false;
+                };
+                readonly review_count: {
+                  readonly dataType: 'pg/int4';
+                  readonly codecId: 'pg/int4@1';
+                  readonly nullable: false;
+                  readonly default: {
+                    readonly kind: 'literal';
+                    readonly value: DefaultLiteralValue<'pg/int4@1', 0>;
+                  };
+                  readonly many: false;
+                };
+                readonly status: {
+                  readonly dataType: 'pg/text';
+                  readonly codecId: 'pg/text@1';
+                  readonly nullable: false;
+                  readonly default: {
+                    readonly kind: 'literal';
+                    readonly value: DefaultLiteralValue<'pg/text@1', 'NEW'>;
+                  };
+                  readonly many: false;
+                };
+                readonly streak: {
+                  readonly dataType: 'pg/int4';
+                  readonly codecId: 'pg/int4@1';
+                  readonly nullable: false;
+                  readonly default: {
+                    readonly kind: 'literal';
+                    readonly value: DefaultLiteralValue<'pg/int4@1', 0>;
+                  };
+                  readonly many: false;
+                };
+                readonly updated_at: {
+                  readonly dataType: 'pg/timestamptz';
+                  readonly codecId: 'pg/timestamptz-date@1';
+                  readonly nullable: false;
+                  readonly default: { readonly kind: 'function'; readonly expression: 'now()' };
+                  readonly typeParams: { readonly precision: 3 };
+                  readonly many: false;
+                };
+              };
+              primaryKey: { readonly columns: readonly ['id'] };
+              uniques: readonly [{ readonly columns: readonly ['question_id'] }];
+              indexes: readonly [
+                {
+                  readonly name: 'question_flashcard_progresses_due_at_idx_266b4393';
+                  readonly prefix: 'question_flashcard_progresses_due_at_idx';
+                  readonly columns: readonly ['due_at'];
+                  readonly unique: false;
+                },
+                {
+                  readonly name: 'question_flashcard_progresses_status_due_at_idx_4934f71d';
+                  readonly prefix: 'question_flashcard_progresses_status_due_at_idx';
+                  readonly columns: readonly ['status', 'due_at'];
+                  readonly unique: false;
+                },
+              ];
+              foreignKeys: readonly [
+                {
+                  readonly source: {
+                    readonly namespaceId: 'public' & NamespaceId;
+                    readonly tableName: 'question_flashcard_progresses';
+                    readonly columns: readonly ['question_id'];
+                  };
+                  readonly target: {
+                    readonly namespaceId: 'public' & NamespaceId;
+                    readonly tableName: 'questions';
+                    readonly columns: readonly ['id'];
+                  };
+                },
+              ];
+            };
             readonly question_options: {
               columns: {
                 readonly explanation: {
@@ -1653,6 +1810,16 @@ type ContractBase = Omit<
                   readonly nullable: true;
                   readonly many: false;
                 };
+                readonly flashcard_enabled: {
+                  readonly dataType: 'pg/bool';
+                  readonly codecId: 'pg/bool@1';
+                  readonly nullable: false;
+                  readonly default: {
+                    readonly kind: 'literal';
+                    readonly value: DefaultLiteralValue<'pg/bool@1', false>;
+                  };
+                  readonly many: false;
+                };
                 readonly folder_id: {
                   readonly dataType: 'pg/uuid';
                   readonly codecId: 'pg/uuid@1';
@@ -1683,6 +1850,12 @@ type ContractBase = Omit<
               primaryKey: { readonly columns: readonly ['id'] };
               uniques: readonly [];
               indexes: readonly [
+                {
+                  readonly name: 'quiz_sets_flashcard_enabled_idx_7595440d';
+                  readonly prefix: 'quiz_sets_flashcard_enabled_idx';
+                  readonly columns: readonly ['flashcard_enabled'];
+                  readonly unique: false;
+                },
                 {
                   readonly name: 'quiz_sets_folder_id_idx_61252c35';
                   readonly prefix: 'quiz_sets_folder_id_idx';
@@ -1825,6 +1998,10 @@ type ContractBase = Omit<
     readonly mistake_records: {
       readonly namespace: 'public' & NamespaceId;
       readonly model: 'MistakeRecord';
+    };
+    readonly question_flashcard_progresses: {
+      readonly namespace: 'public' & NamespaceId;
+      readonly model: 'QuestionFlashcardProgress';
     };
     readonly question_options: {
       readonly namespace: 'public' & NamespaceId;
@@ -2512,6 +2689,18 @@ type ContractBase = Omit<
                   readonly targetFields: readonly ['questionId'];
                 };
               };
+              readonly flashcardProgress: {
+                readonly to: {
+                  readonly namespace: 'public' & NamespaceId;
+                  readonly model: 'QuestionFlashcardProgress';
+                };
+                readonly cardinality: '1:1';
+                readonly nullable: true;
+                readonly on: {
+                  readonly localFields: readonly ['id'];
+                  readonly targetFields: readonly ['questionId'];
+                };
+              };
               readonly mistakeRecord: {
                 readonly to: {
                   readonly namespace: 'public' & NamespaceId;
@@ -2563,6 +2752,101 @@ type ContractBase = Omit<
                 readonly position: { readonly column: 'position' };
                 readonly quizSetId: { readonly column: 'quiz_set_id' };
                 readonly type: { readonly column: 'type' };
+                readonly updatedAt: { readonly column: 'updated_at' };
+              };
+            };
+          };
+          readonly QuestionFlashcardProgress: {
+            readonly fields: {
+              readonly createdAt: {
+                readonly nullable: false;
+                readonly type: {
+                  readonly kind: 'scalar';
+                  readonly codecId: 'pg/timestamptz-date@1';
+                  readonly typeParams: { readonly precision: 3 };
+                };
+              };
+              readonly dueAt: {
+                readonly nullable: true;
+                readonly type: {
+                  readonly kind: 'scalar';
+                  readonly codecId: 'pg/timestamptz-date@1';
+                  readonly typeParams: { readonly precision: 3 };
+                };
+              };
+              readonly id: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/uuid@1' };
+              };
+              readonly intervalDays: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/int4@1' };
+              };
+              readonly lapseCount: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/int4@1' };
+              };
+              readonly lastReviewedAt: {
+                readonly nullable: true;
+                readonly type: {
+                  readonly kind: 'scalar';
+                  readonly codecId: 'pg/timestamptz-date@1';
+                  readonly typeParams: { readonly precision: 3 };
+                };
+              };
+              readonly questionId: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/uuid@1' };
+              };
+              readonly reviewCount: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/int4@1' };
+              };
+              readonly status: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
+              };
+              readonly streak: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/int4@1' };
+              };
+              readonly updatedAt: {
+                readonly nullable: false;
+                readonly type: {
+                  readonly kind: 'scalar';
+                  readonly codecId: 'pg/timestamptz-date@1';
+                  readonly typeParams: { readonly precision: 3 };
+                };
+              };
+            };
+            readonly relations: {
+              readonly question: {
+                readonly to: {
+                  readonly namespace: 'public' & NamespaceId;
+                  readonly model: 'Question';
+                };
+                readonly cardinality: 'N:1';
+                readonly nullable: false;
+                readonly on: {
+                  readonly localFields: readonly ['questionId'];
+                  readonly targetFields: readonly ['id'];
+                };
+              };
+            };
+            readonly storage: {
+              readonly table: 'question_flashcard_progresses';
+              readonly namespaceId: 'public';
+              readonly fields: {
+                readonly createdAt: { readonly column: 'created_at' };
+                readonly dueAt: { readonly column: 'due_at' };
+                readonly id: { readonly column: 'id' };
+                readonly intervalDays: { readonly column: 'interval_days' };
+                readonly lapseCount: { readonly column: 'lapse_count' };
+                readonly lastReviewedAt: { readonly column: 'last_reviewed_at' };
+                readonly questionId: { readonly column: 'question_id' };
+                readonly reviewCount: { readonly column: 'review_count' };
+                readonly status: { readonly column: 'status' };
+                readonly streak: { readonly column: 'streak' };
                 readonly updatedAt: { readonly column: 'updated_at' };
               };
             };
@@ -2728,6 +3012,10 @@ type ContractBase = Omit<
                 readonly nullable: true;
                 readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
               };
+              readonly flashcardEnabled: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/bool@1' };
+              };
               readonly folderId: {
                 readonly nullable: false;
                 readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/uuid@1' };
@@ -2802,6 +3090,7 @@ type ContractBase = Omit<
               readonly fields: {
                 readonly createdAt: { readonly column: 'created_at' };
                 readonly description: { readonly column: 'description' };
+                readonly flashcardEnabled: { readonly column: 'flashcard_enabled' };
                 readonly folderId: { readonly column: 'folder_id' };
                 readonly id: { readonly column: 'id' };
                 readonly title: { readonly column: 'title' };
@@ -3220,6 +3509,38 @@ type ContractBase = Omit<
           };
         },
         {
+          readonly onCreate: {
+            readonly id: 'timestampNow';
+            readonly kind: 'generator';
+            readonly params: { readonly precision: 3 };
+          };
+          readonly ref: {
+            readonly entry: 'question_flashcard_progresses';
+            readonly field: 'created_at';
+            readonly namespace: 'public';
+          };
+        },
+        {
+          readonly onCreate: { readonly id: 'uuidv7'; readonly kind: 'generator' };
+          readonly ref: {
+            readonly entry: 'question_flashcard_progresses';
+            readonly field: 'id';
+            readonly namespace: 'public';
+          };
+        },
+        {
+          readonly onCreate: {
+            readonly id: 'timestampNow';
+            readonly kind: 'generator';
+            readonly params: { readonly precision: 3 };
+          };
+          readonly ref: {
+            readonly entry: 'question_flashcard_progresses';
+            readonly field: 'updated_at';
+            readonly namespace: 'public';
+          };
+        },
+        {
           readonly onCreate: { readonly id: 'uuidv7'; readonly kind: 'generator' };
           readonly ref: {
             readonly entry: 'question_options';
@@ -3318,11 +3639,6 @@ type ContractBase = Omit<
         },
         {
           readonly onCreate: {
-            readonly id: 'timestampNow';
-            readonly kind: 'generator';
-            readonly params: { readonly precision: 3 };
-          };
-          readonly onUpdate: {
             readonly id: 'timestampNow';
             readonly kind: 'generator';
             readonly params: { readonly precision: 3 };

@@ -126,7 +126,7 @@ export function collectSubtreeFlashcardDeckIds(node: FolderTreeNode): string[] {
   return ids
 }
 
-const RESERVED_FLASHCARD_SEGMENTS = new Set(['folders', 'tags', 'study', 'import'])
+const RESERVED_FLASHCARD_SEGMENTS = new Set(['folders', 'tags', 'study', 'import', 'quiz'])
 
 export function parseFolderRouteTarget(pathname: string): {
   activeFolderId: string | null
@@ -148,6 +148,14 @@ export function parseFolderRouteTarget(pathname: string): {
   const setMatch = pathname.match(/^\/sets\/([^/]+)/)
   if (setMatch?.[1]) {
     return { activeFolderId: null, activeQuizSetId: setMatch[1], activeFlashcardDeckId: null }
+  }
+  const quizDeckMatch = pathname.match(/^\/flashcards\/quiz\/([^/]+)/)
+  if (quizDeckMatch?.[1]) {
+    return {
+      activeFolderId: null,
+      activeQuizSetId: null,
+      activeFlashcardDeckId: quizDeckMatch[1],
+    }
   }
   const deckMatch = pathname.match(/^\/flashcards\/([^/]+)/)
   if (deckMatch?.[1] && !RESERVED_FLASHCARD_SEGMENTS.has(deckMatch[1])) {

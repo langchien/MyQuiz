@@ -260,16 +260,27 @@ export function findFolderNodeInTree(
   return null
 }
 
+function countStandaloneDecks(decks: readonly SidebarFlashcardDeckItem[]): number {
+  let count = 0
+  for (const deck of decks) {
+    if (deck.sourceKind !== 'quiz_set') {
+      count += 1
+    }
+  }
+  return count
+}
+
 export function computeSubtreeStats(node: FolderTreeNode): FolderSubtreeStats {
   let subfolderCount = 0
   let quizSetCount = node.quizSets.length
-  let flashcardDeckCount = node.flashcardDecks.length
+  const directStandaloneDecks = countStandaloneDecks(node.flashcardDecks)
+  let flashcardDeckCount = directStandaloneDecks
 
   const walk = (current: FolderTreeNode) => {
     for (const child of current.children) {
       subfolderCount += 1
       quizSetCount += child.quizSets.length
-      flashcardDeckCount += child.flashcardDecks.length
+      flashcardDeckCount += countStandaloneDecks(child.flashcardDecks)
       walk(child)
     }
   }
@@ -282,7 +293,7 @@ export function computeSubtreeStats(node: FolderTreeNode): FolderSubtreeStats {
     directSubfolderCount: node.children.length,
     directQuizSetCount: node.quizSets.length,
     flashcardDeckCount,
-    directFlashcardDeckCount: node.flashcardDecks.length,
+    directFlashcardDeckCount: directStandaloneDecks,
   }
 }
 

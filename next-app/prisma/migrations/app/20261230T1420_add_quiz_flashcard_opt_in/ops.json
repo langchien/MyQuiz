@@ -1,0 +1,368 @@
+[
+  {
+    "id": "table.question_flashcard_progresses",
+    "label": "Create table \"question_flashcard_progresses\"",
+    "summary": "Creates table \"question_flashcard_progresses\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "table",
+        "name": "question_flashcard_progresses"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure table \"question_flashcard_progresses\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"question_flashcard_progresses\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "table \"question_flashcard_progresses\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "create table \"question_flashcard_progresses\"",
+        "sql": "CREATE TABLE \"public\".\"question_flashcard_progresses\" (\n  \"created_at\" timestamptz(3) DEFAULT (now()) NOT NULL,\n  \"due_at\" timestamptz(3),\n  \"id\" uuid NOT NULL,\n  \"interval_days\" int4 DEFAULT 0 NOT NULL,\n  \"lapse_count\" int4 DEFAULT 0 NOT NULL,\n  \"last_reviewed_at\" timestamptz(3),\n  \"question_id\" uuid NOT NULL,\n  \"review_count\" int4 DEFAULT 0 NOT NULL,\n  \"status\" text DEFAULT 'NEW' NOT NULL,\n  \"streak\" int4 DEFAULT 0 NOT NULL,\n  \"updated_at\" timestamptz(3) DEFAULT (now()) NOT NULL,\n  PRIMARY KEY (\"id\"),\n  CONSTRAINT \"question_flashcard_progresses_counters_non_negative_b3b3520a\" CHECK (interval_days >= 0 AND streak >= 0 AND review_count >= 0 AND lapse_count >= 0),\n  CONSTRAINT \"question_flashcard_progresses_status_check_70cd59dd\" CHECK (\"status\" IN ('NEW', 'LEARNING', 'MASTERED'))\n)",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify table \"question_flashcard_progresses\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" WHERE (\"c\".\"oid\" = to_regclass($1) AND (\"c\".\"relkind\" = $2 OR \"c\".\"relkind\" = $3))) AS \"result\"",
+        "params": [
+          "\"public\".\"question_flashcard_progresses\"",
+          "r",
+          "p"
+        ],
+        "expectation": {
+          "expects": "present",
+          "object": "table \"question_flashcard_progresses\""
+        }
+      }
+    ]
+  },
+  {
+    "id": "column.public.quiz_sets.flashcard_enabled",
+    "label": "Add column \"flashcard_enabled\" to \"quiz_sets\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "column",
+        "name": "flashcard_enabled",
+        "table": "quiz_sets"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure column \"flashcard_enabled\" is missing",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "quiz_sets",
+          "flashcard_enabled"
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "column \"flashcard_enabled\" on \"quiz_sets\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "add column \"flashcard_enabled\"",
+        "sql": "ALTER TABLE \"public\".\"quiz_sets\" ADD COLUMN \"flashcard_enabled\" bool DEFAULT false NOT NULL"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify column \"flashcard_enabled\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "quiz_sets",
+          "flashcard_enabled"
+        ],
+        "expectation": {
+          "expects": "present",
+          "object": "column \"flashcard_enabled\" on \"quiz_sets\""
+        }
+      },
+      {
+        "description": "verify column \"flashcard_enabled\" has type \"boolean\"",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_attribute\" AS \"a\" INNER JOIN \"pg_class\" AS \"c\" ON \"c\".\"oid\" = \"a\".\"attrelid\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"relnamespace\" WHERE (\"n\".\"nspname\" = $1 AND \"c\".\"relname\" = $2 AND \"a\".\"attname\" = $3 AND (format_type(\"a\".\"atttypid\", \"a\".\"atttypmod\")) = $4 AND NOT (\"a\".\"attisdropped\"))) AS \"result\"",
+        "params": [
+          "public",
+          "quiz_sets",
+          "flashcard_enabled",
+          "boolean"
+        ]
+      },
+      {
+        "description": "verify column \"flashcard_enabled\" is NOT NULL",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3 AND \"is_nullable\" = $4)) AS \"result\"",
+        "params": [
+          "public",
+          "quiz_sets",
+          "flashcard_enabled",
+          "NO"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "unique.question_flashcard_progresses.question_flashcard_progresses_question_id_key",
+    "label": "Add unique constraint on \"question_flashcard_progresses\" (question_id)",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "unique",
+        "name": "question_flashcard_progresses_question_id_key",
+        "table": "question_flashcard_progresses"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure constraint \"question_flashcard_progresses_question_id_key\" does not exist",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "question_flashcard_progresses_question_id_key",
+          "public",
+          "\"public\".\"question_flashcard_progresses\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "constraint \"question_flashcard_progresses_question_id_key\" on \"question_flashcard_progresses\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "add unique constraint \"question_flashcard_progresses_question_id_key\"",
+        "sql": "ALTER TABLE \"public\".\"question_flashcard_progresses\" ADD CONSTRAINT \"question_flashcard_progresses_question_id_key\" UNIQUE (\"question_id\")"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify unique constraint \"question_flashcard_progresses_question_id_key\" exists on (question_id)",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3) AND \"c\".\"contype\" = $4 AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"c\".\"conkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"c\".\"conrelid\" AND key_attribute.attnum = key_column.attnum) = ($5)::jsonb)) AS \"result\"",
+        "params": [
+          "question_flashcard_progresses_question_id_key",
+          "public",
+          "\"public\".\"question_flashcard_progresses\"",
+          "u",
+          "[\"question_id\"]"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "index.question_flashcard_progresses.question_flashcard_progresses_due_at_idx_266b4393",
+    "label": "Create index \"question_flashcard_progresses_due_at_idx_266b4393\" on \"question_flashcard_progresses\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "index",
+        "name": "question_flashcard_progresses_due_at_idx_266b4393",
+        "table": "question_flashcard_progresses"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure index \"question_flashcard_progresses_due_at_idx_266b4393\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"question_flashcard_progresses_due_at_idx_266b4393\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "index \"question_flashcard_progresses_due_at_idx_266b4393\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "create index \"question_flashcard_progresses_due_at_idx_266b4393\"",
+        "sql": "CREATE INDEX \"question_flashcard_progresses_due_at_idx_266b4393\" ON \"public\".\"question_flashcard_progresses\" (\"due_at\")",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify index \"question_flashcard_progresses_due_at_idx_266b4393\" exists on \"question_flashcard_progresses\" with the planned definition",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" INNER JOIN \"pg_index\" AS \"i\" ON \"i\".\"indexrelid\" = \"c\".\"oid\" INNER JOIN \"pg_am\" AS \"m\" ON \"m\".\"oid\" = \"c\".\"relam\" WHERE (\"c\".\"oid\" = to_regclass($1) AND (\"c\".\"relkind\" = $2 OR \"c\".\"relkind\" = $3) AND \"i\".\"indrelid\" = to_regclass($4) AND NOT (\"i\".\"indisunique\") AND \"m\".\"amname\" = $5 AND ((\"i\".\"indexprs\" IS NULL AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"i\".\"indkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"i\".\"indrelid\" AND key_attribute.attnum = key_column.attnum) = ($6)::jsonb) AND (SELECT coalesce(jsonb_agg(key_option.option ORDER BY key_option.position), '[]'::jsonb) FROM unnest(\"i\".\"indoption\"::int2[]) WITH ORDINALITY AS key_option(option, position)) = ($7)::jsonb) AND \"i\".\"indpred\" IS NULL)) AS \"result\"",
+        "params": [
+          "\"public\".\"question_flashcard_progresses_due_at_idx_266b4393\"",
+          "i",
+          "I",
+          "\"public\".\"question_flashcard_progresses\"",
+          "btree",
+          "[\"due_at\"]",
+          "[0]"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "index.question_flashcard_progresses.question_flashcard_progresses_status_due_at_idx_4934f71d",
+    "label": "Create index \"question_flashcard_progresses_status_due_at_idx_4934f71d\" on \"question_flashcard_progresses\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "index",
+        "name": "question_flashcard_progresses_status_due_at_idx_4934f71d",
+        "table": "question_flashcard_progresses"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure index \"question_flashcard_progresses_status_due_at_idx_4934f71d\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"question_flashcard_progresses_status_due_at_idx_4934f71d\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "index \"question_flashcard_progresses_status_due_at_idx_4934f71d\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "create index \"question_flashcard_progresses_status_due_at_idx_4934f71d\"",
+        "sql": "CREATE INDEX \"question_flashcard_progresses_status_due_at_idx_4934f71d\" ON \"public\".\"question_flashcard_progresses\" (\"status\", \"due_at\")",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify index \"question_flashcard_progresses_status_due_at_idx_4934f71d\" exists on \"question_flashcard_progresses\" with the planned definition",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" INNER JOIN \"pg_index\" AS \"i\" ON \"i\".\"indexrelid\" = \"c\".\"oid\" INNER JOIN \"pg_am\" AS \"m\" ON \"m\".\"oid\" = \"c\".\"relam\" WHERE (\"c\".\"oid\" = to_regclass($1) AND (\"c\".\"relkind\" = $2 OR \"c\".\"relkind\" = $3) AND \"i\".\"indrelid\" = to_regclass($4) AND NOT (\"i\".\"indisunique\") AND \"m\".\"amname\" = $5 AND ((\"i\".\"indexprs\" IS NULL AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"i\".\"indkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"i\".\"indrelid\" AND key_attribute.attnum = key_column.attnum) = ($6)::jsonb) AND (SELECT coalesce(jsonb_agg(key_option.option ORDER BY key_option.position), '[]'::jsonb) FROM unnest(\"i\".\"indoption\"::int2[]) WITH ORDINALITY AS key_option(option, position)) = ($7)::jsonb) AND \"i\".\"indpred\" IS NULL)) AS \"result\"",
+        "params": [
+          "\"public\".\"question_flashcard_progresses_status_due_at_idx_4934f71d\"",
+          "i",
+          "I",
+          "\"public\".\"question_flashcard_progresses\"",
+          "btree",
+          "[\"status\",\"due_at\"]",
+          "[0,0]"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "index.quiz_sets.quiz_sets_flashcard_enabled_idx_7595440d",
+    "label": "Create index \"quiz_sets_flashcard_enabled_idx_7595440d\" on \"quiz_sets\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "index",
+        "name": "quiz_sets_flashcard_enabled_idx_7595440d",
+        "table": "quiz_sets"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure index \"quiz_sets_flashcard_enabled_idx_7595440d\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"quiz_sets_flashcard_enabled_idx_7595440d\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "index \"quiz_sets_flashcard_enabled_idx_7595440d\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "create index \"quiz_sets_flashcard_enabled_idx_7595440d\"",
+        "sql": "CREATE INDEX \"quiz_sets_flashcard_enabled_idx_7595440d\" ON \"public\".\"quiz_sets\" (\"flashcard_enabled\")",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify index \"quiz_sets_flashcard_enabled_idx_7595440d\" exists on \"quiz_sets\" with the planned definition",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" INNER JOIN \"pg_index\" AS \"i\" ON \"i\".\"indexrelid\" = \"c\".\"oid\" INNER JOIN \"pg_am\" AS \"m\" ON \"m\".\"oid\" = \"c\".\"relam\" WHERE (\"c\".\"oid\" = to_regclass($1) AND (\"c\".\"relkind\" = $2 OR \"c\".\"relkind\" = $3) AND \"i\".\"indrelid\" = to_regclass($4) AND NOT (\"i\".\"indisunique\") AND \"m\".\"amname\" = $5 AND ((\"i\".\"indexprs\" IS NULL AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"i\".\"indkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"i\".\"indrelid\" AND key_attribute.attnum = key_column.attnum) = ($6)::jsonb) AND (SELECT coalesce(jsonb_agg(key_option.option ORDER BY key_option.position), '[]'::jsonb) FROM unnest(\"i\".\"indoption\"::int2[]) WITH ORDINALITY AS key_option(option, position)) = ($7)::jsonb) AND \"i\".\"indpred\" IS NULL)) AS \"result\"",
+        "params": [
+          "\"public\".\"quiz_sets_flashcard_enabled_idx_7595440d\"",
+          "i",
+          "I",
+          "\"public\".\"quiz_sets\"",
+          "btree",
+          "[\"flashcard_enabled\"]",
+          "[0]"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "foreignKey.question_flashcard_progresses.question_flashcard_progresses_question_id_fkey",
+    "label": "Add foreign key \"question_flashcard_progresses_question_id_fkey\" on \"question_flashcard_progresses\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "foreignKey",
+        "name": "question_flashcard_progresses_question_id_fkey",
+        "table": "question_flashcard_progresses"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure FK \"question_flashcard_progresses_question_id_fkey\" does not exist",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "question_flashcard_progresses_question_id_fkey",
+          "public",
+          "\"public\".\"question_flashcard_progresses\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "FK \"question_flashcard_progresses_question_id_fkey\" on \"question_flashcard_progresses\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "add FK \"question_flashcard_progresses_question_id_fkey\"",
+        "sql": "ALTER TABLE \"public\".\"question_flashcard_progresses\"\nADD CONSTRAINT \"question_flashcard_progresses_question_id_fkey\"\nFOREIGN KEY (\"question_id\")\nREFERENCES \"public\".\"questions\" (\"id\")\nON DELETE CASCADE"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify FK \"question_flashcard_progresses_question_id_fkey\" exists with the planned columns, referenced table and actions",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3) AND \"c\".\"contype\" = $4 AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"c\".\"conkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"c\".\"conrelid\" AND key_attribute.attnum = key_column.attnum) = ($5)::jsonb AND \"c\".\"confrelid\" = to_regclass($6) AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"c\".\"confkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"c\".\"confrelid\" AND key_attribute.attnum = key_column.attnum) = ($7)::jsonb AND \"c\".\"confdeltype\" = $8 AND \"c\".\"confupdtype\" = $9)) AS \"result\"",
+        "params": [
+          "question_flashcard_progresses_question_id_fkey",
+          "public",
+          "\"public\".\"question_flashcard_progresses\"",
+          "f",
+          "[\"question_id\"]",
+          "\"public\".\"questions\"",
+          "[\"id\"]",
+          "c",
+          "a"
+        ]
+      }
+    ]
+  }
+]

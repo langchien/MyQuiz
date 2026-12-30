@@ -10,6 +10,11 @@ import type { TagSummary } from '@/features/tags/schemas'
 import { db, type PrismaDb } from '@/lib/prisma'
 import { compareTags } from '@/lib/tag-utils'
 import {
+  fetchOptInQuizDeckAggregate,
+  fetchOptInQuizDueCount,
+  fetchOptInQuizDueStudyCards,
+} from './quiz-queries'
+import {
   isValidFlashcardUuid,
   type DueFlashcardCountResult,
   type FlashcardDeckDetailData,
@@ -81,13 +86,14 @@ export async function fetchDueFlashcardCount(
   now: Date = new Date(),
 ): Promise<DueFlashcardCountResult> {
   try {
-    const [cards, progresses] = await Promise.all([
+    const [cards, progresses, optInQuizDueCount] = await Promise.all([
       dbClient.orm.public.Flashcard.select('id').all(),
       dbClient.orm.public.FlashcardProgress.select('flashcardId', 'status', 'dueAt').all(),
+      fetchOptInQuizDueCount(dbClient, now),
     ])
 
     const progressMap = new Map(progresses.map((p) => [p.flashcardId, p]))
-    let dueCount = 0
+    let dueCount = optInQuizDueCount
     for (const card of cards) {
       if (isCardDue(progressMap.get(card.id), now)) {
         dueCount += 1
@@ -111,7 +117,7 @@ export async function fetchFlashcardOverviewData(
   now: Date = new Date(),
 ): Promise<FlashcardOverviewData> {
   try {
-    const [decks, cards, progresses] = await Promise.all([
+    const [decks, cards, progresses, optInQuiz] = await Promise.all([
       dbClient.orm.public.FlashcardDeck.select('id', 'folderId', 'title', 'description', 'updatedAt')
         .include('flashcardDeckTags', (dt) =>
           dt.select('tagId').include('tag', (t) => t.select('id', 'name', 'normalizedName')),
@@ -129,6 +135,7 @@ export async function fetchFlashcardOverviewData(
         'dueAt',
         'lastReviewedAt',
       ).all(),
+      fetchOptInQuizDeckAggregate(dbClient, flatFolders, { now }),
     ])
 
     const progressByCardId = new Map(progresses.map((p) => [p.flashcardId, p]))
@@ -139,11 +146,11 @@ export async function fetchFlashcardOverviewData(
       else cardIdsByDeckId.set(card.deckId, [card.id])
     }
 
-    let totalDue = 0
-    let totalMastered = 0
-    const dueByFolderId = new Map<string, number>()
-    const deckCountByFolderId = new Map<string, number>()
-    const deckSummaries: FlashcardDeckSummary[] = []
+    let totalDue = optInQuiz.totalDue
+    let totalMastered = optInQuiz.totalMastered
+    const dueByFolderId = new Map<string, number>(optInQuiz.dueByFolderId)
+    const deckCountByFolderId = new Map<string, number>(optInQuiz.deckCountByFolderId)
+    const deckSummaries: FlashcardDeckSummary[] = [...optInQuiz.summaries]
 
     for (const deck of decks) {
       const deckCardIds = cardIdsByDeckId.get(deck.id) ?? []
@@ -172,6 +179,8 @@ export async function fetchFlashcardOverviewData(
 
       deckSummaries.push({
         id: deck.id,
+        sourceKind: 'standalone',
+        href: `/flashcards/${deck.id}`,
         folderId: deck.folderId,
         folderPath,
         title: deck.title,
@@ -208,8 +217,8 @@ export async function fetchFlashcardOverviewData(
 
     return {
       ok: true,
-      totalDecks: decks.length,
-      totalCards: cards.length,
+      totalDecks: decks.length + optInQuiz.summaries.length,
+      totalCards: cards.length + optInQuiz.totalCards,
       dueCards: totalDue,
       masteredCards: totalMastered,
       rootFolders,
@@ -274,16 +283,22 @@ export const getFlashcardFolderDetail = cache(
     const folderNode = findFolderNodeInTree(sidebarData.tree, folder.id)
     const subtreeIds = getSubtreeFolderIds(sidebarData.flatFolders, folder.id)
 
-    const subtreeDecks =
+    const subtreeIdSet = new Set(subtreeIds)
+    const [subtreeDecks, optInQuiz] = await Promise.all([
       subtreeIds.length > 0
-        ? await db.orm.public.FlashcardDeck.where((d) => d.folderId.in(subtreeIds))
+        ? db.orm.public.FlashcardDeck.where((d) => d.folderId.in(subtreeIds))
             .select('id', 'folderId', 'title', 'description', 'updatedAt')
             .include('flashcardDeckTags', (dt) =>
               dt.select('tagId').include('tag', (t) => t.select('id', 'name', 'normalizedName')),
             )
             .orderBy([(d) => d.updatedAt.desc(), (d) => d.id.desc()])
             .all()
-        : []
+        : Promise.resolve([]),
+      fetchOptInQuizDeckAggregate(db, sidebarData.flatFolders, {
+        folderIdsFilter: subtreeIdSet,
+        now,
+      }),
+    ])
 
     const deckIds = subtreeDecks.map((d) => d.id)
     const cards =
@@ -318,10 +333,12 @@ export const getFlashcardFolderDetail = cache(
       else cardIdsByDeckId.set(c.deckId, [c.id])
     }
 
-    const dueByFolderId = new Map<string, number>()
-    const deckCountByFolderId = new Map<string, number>()
-    let subtreeDueCount = 0
-    const directDecks: FlashcardDeckSummary[] = []
+    const dueByFolderId = new Map<string, number>(optInQuiz.dueByFolderId)
+    const deckCountByFolderId = new Map<string, number>(optInQuiz.deckCountByFolderId)
+    let subtreeDueCount = optInQuiz.totalDue
+    const directDecks: FlashcardDeckSummary[] = optInQuiz.summaries.filter(
+      (d) => d.folderId === folder.id,
+    )
 
     for (const deck of subtreeDecks) {
       const stats = summarizeDeckCards(cardIdsByDeckId.get(deck.id) ?? [], progressByCardId, now)
@@ -344,6 +361,8 @@ export const getFlashcardFolderDetail = cache(
 
         directDecks.push({
           id: deck.id,
+          sourceKind: 'standalone',
+          href: `/flashcards/${deck.id}`,
           folderId: deck.folderId,
           title: deck.title,
           description: deck.description,
@@ -355,6 +374,8 @@ export const getFlashcardFolderDetail = cache(
         })
       }
     }
+
+    directDecks.sort((a, b) => b.updatedAt.localeCompare(a.updatedAt) || b.id.localeCompare(a.id))
 
     const children: FlashcardFolderChildSummary[] = (folderNode?.children ?? []).map((child) => {
       const childSubtreeIds = getSubtreeFolderIds(sidebarData.flatFolders, child.id)
@@ -390,8 +411,8 @@ export const getFlashcardFolderDetail = cache(
       children,
       decks: directDecks,
       subtreeDueCount,
-      subtreeDeckCount: subtreeDecks.length,
-      subtreeCardCount: cards.length,
+      subtreeDeckCount: subtreeDecks.length + optInQuiz.summaries.length,
+      subtreeCardCount: cards.length + optInQuiz.totalCards,
     }
   },
 )
@@ -421,6 +442,11 @@ export const getFlashcardTagDetail = cache(
     if (!tag) {
       return null
     }
+
+    const optInQuiz = await fetchOptInQuizDeckAggregate(db, sidebarData.flatFolders, {
+      tagIdFilter: tag.id,
+      now,
+    })
 
     const matchedDecks = tag.flashcardDeckTags
       .map((link) => link.deck)
@@ -459,8 +485,8 @@ export const getFlashcardTagDetail = cache(
       else cardIdsByDeckId.set(c.deckId, [c.id])
     }
 
-    let totalDue = 0
-    const decks: FlashcardDeckSummary[] = matchedDecks.map((deck) => {
+    let totalDue = optInQuiz.totalDue
+    const standaloneDecks: FlashcardDeckSummary[] = matchedDecks.map((deck) => {
       const stats = summarizeDeckCards(cardIdsByDeckId.get(deck.id) ?? [], progressByCardId, now)
       totalDue += stats.dueCards
 
@@ -482,6 +508,8 @@ export const getFlashcardTagDetail = cache(
 
       return {
         id: deck.id,
+        sourceKind: 'standalone',
+        href: `/flashcards/${deck.id}`,
         folderId: deck.folderId,
         folderPath,
         title: deck.title,
@@ -494,6 +522,7 @@ export const getFlashcardTagDetail = cache(
       }
     })
 
+    const decks: FlashcardDeckSummary[] = [...standaloneDecks, ...optInQuiz.summaries]
     decks.sort((a, b) => b.updatedAt.localeCompare(a.updatedAt) || b.id.localeCompare(a.id))
 
     return {
@@ -652,6 +681,7 @@ export async function getFlashcardDeckStudyData(
 
   const allStudyCards: FlashcardStudyCard[] = detail.cards.map((card) => ({
     id: card.id,
+    cardKind: 'standalone',
     deckId: detail.deck.id,
     deckTitle: detail.deck.title,
     front: card.front,
@@ -669,6 +699,7 @@ export async function getFlashcardDeckStudyData(
   return {
     sourceKind: 'deck',
     deckId: detail.deck.id,
+    freeStudyHref: `/flashcards/${detail.deck.id}/study?mode=free`,
     title: detail.deck.title,
     subtitle: detail.folder.name,
     backHref: `/flashcards/${detail.deck.id}`,
@@ -698,10 +729,14 @@ export async function getAggregateDueStudyData(params: {
   let backLabel = 'Quay về Flashcard'
   let targetDeckRows: Array<{ id: string; title: string; folderId: string }> = []
 
+  let folderIdsFilter: ReadonlySet<string> | null = null
+  let tagIdFilter: string | null = null
+
   if (folderId) {
     const folder = sidebarData.flatFolders.find((f) => f.id === folderId)
     if (!folder) return null
     const subtreeIds = getSubtreeFolderIds(sidebarData.flatFolders, folderId)
+    folderIdsFilter = new Set(subtreeIds)
     sourceKind = 'folder_due'
     title = `Ôn thẻ đến hạn — ${folder.name}`
     subtitle = 'Gồm toàn bộ thư mục con'
@@ -721,6 +756,7 @@ export async function getAggregateDueStudyData(params: {
       )
       .first({ id: tagId })
     if (!tag) return null
+    tagIdFilter = tag.id
     sourceKind = 'tag_due'
     title = `Ôn thẻ đến hạn — #${tag.name}`
     subtitle = 'Tất cả bộ thẻ mang Tag này'
@@ -735,7 +771,30 @@ export async function getAggregateDueStudyData(params: {
       .all()
   }
 
-  if (targetDeckRows.length === 0) {
+  const [standaloneCards, optInQuizDue] = await Promise.all([
+    targetDeckRows.length > 0
+      ? db.orm.public.Flashcard.where((c) => c.deckId.in(targetDeckRows.map((d) => d.id)))
+          .select('id', 'deckId', 'front', 'back', 'hint', 'frontImageUrl', 'backImageUrl', 'position')
+          .include('progress', (p) =>
+            p.select(
+              'flashcardId',
+              'status',
+              'intervalDays',
+              'streak',
+              'reviewCount',
+              'lapseCount',
+              'dueAt',
+              'lastReviewedAt',
+            ),
+          )
+          .orderBy([(c) => c.deckId.asc(), (c) => c.position.asc(), (c) => c.id.asc()])
+          .all()
+      : Promise.resolve([]),
+    fetchOptInQuizDueStudyCards(db, { folderIdsFilter, tagIdFilter, now }),
+  ])
+
+  const totalCards = standaloneCards.length + optInQuizDue.totalCards
+  if (totalCards === 0) {
     return {
       sourceKind,
       deckId: null,
@@ -752,33 +811,15 @@ export async function getAggregateDueStudyData(params: {
   }
 
   const deckTitleMap = new Map(targetDeckRows.map((d) => [d.id, d.title]))
-  const deckIds = targetDeckRows.map((d) => d.id)
-
-  const cards = await db.orm.public.Flashcard.where((c) => c.deckId.in(deckIds))
-    .select('id', 'deckId', 'front', 'back', 'hint', 'frontImageUrl', 'backImageUrl', 'position')
-    .include('progress', (p) =>
-      p.select(
-        'flashcardId',
-        'status',
-        'intervalDays',
-        'streak',
-        'reviewCount',
-        'lapseCount',
-        'dueAt',
-        'lastReviewedAt',
-      ),
-    )
-    .orderBy([(c) => c.deckId.asc(), (c) => c.position.asc(), (c) => c.id.asc()])
-    .all()
-
-  let earliestFutureDue: Date | null = null
+  let earliestFutureDue: Date | null = optInQuizDue.earliestFutureDue
   const dueStudyCards: FlashcardStudyCard[] = []
 
-  for (const card of cards) {
+  for (const card of standaloneCards) {
     const view = toProgressView(card.progress, now)
     if (view.isDue) {
       dueStudyCards.push({
         id: card.id,
+        cardKind: 'standalone',
         deckId: card.deckId,
         deckTitle: deckTitleMap.get(card.deckId) ?? 'Bộ thẻ Flashcard',
         front: card.front,
@@ -796,6 +837,8 @@ export async function getAggregateDueStudyData(params: {
     }
   }
 
+  dueStudyCards.push(...optInQuizDue.dueStudyCards)
+
   return {
     sourceKind,
     deckId: null,
@@ -804,7 +847,7 @@ export async function getAggregateDueStudyData(params: {
     backHref,
     backLabel,
     mode: 'due',
-    totalDeckCards: cards.length,
+    totalDeckCards: totalCards,
     dueCardsCount: dueStudyCards.length,
     nextDueAt: earliestFutureDue ? earliestFutureDue.toISOString() : null,
     cards: dueStudyCards,

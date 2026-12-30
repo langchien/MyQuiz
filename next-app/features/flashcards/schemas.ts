@@ -37,6 +37,13 @@ export const FLASHCARD_STUDY_MODES = ['due', 'free'] as const
 export type FlashcardStudyMode = (typeof FLASHCARD_STUDY_MODES)[number]
 export const flashcardStudyModeSchema = z.enum(FLASHCARD_STUDY_MODES)
 
+export const FLASHCARD_CARD_KINDS = ['standalone', 'quiz_question'] as const
+export type FlashcardCardKind = (typeof FLASHCARD_CARD_KINDS)[number]
+export const flashcardCardKindSchema = z.enum(FLASHCARD_CARD_KINDS)
+
+export const FLASHCARD_DECK_SOURCE_KINDS = ['standalone', 'quiz_set'] as const
+export type FlashcardDeckSourceKind = (typeof FLASHCARD_DECK_SOURCE_KINDS)[number]
+
 export function isValidFlashcardUuid(value: string): boolean {
   return isValidFolderUuid(value)
 }
@@ -148,12 +155,22 @@ export const reorderFlashcardsSchema = z.object({
 
 export const recordFlashcardReviewSchema = z.object({
   cardId: uuidSchema,
+  cardKind: flashcardCardKindSchema.default('standalone'),
   rating: flashcardRatingSchema,
   hadAgainInSession: z.boolean().default(false),
 })
 
 export const resetDeckProgressSchema = z.object({
   deckId: uuidSchema,
+})
+
+export const setQuizSetFlashcardEnabledSchema = z.object({
+  quizSetId: uuidSchema,
+  enabled: z.boolean(),
+})
+
+export const resetQuizSetFlashcardProgressSchema = z.object({
+  quizSetId: uuidSchema,
 })
 
 export const importFlashcardDeckInputSchema = z.object({
@@ -176,12 +193,17 @@ export type DeleteFlashcardInput = z.input<typeof deleteFlashcardSchema>
 export type ReorderFlashcardsInput = z.input<typeof reorderFlashcardsSchema>
 export type RecordFlashcardReviewInput = z.input<typeof recordFlashcardReviewSchema>
 export type ResetDeckProgressInput = z.input<typeof resetDeckProgressSchema>
+export type SetQuizSetFlashcardEnabledInput = z.input<typeof setQuizSetFlashcardEnabledSchema>
+export type ResetQuizSetFlashcardProgressInput = z.input<
+  typeof resetQuizSetFlashcardProgressSchema
+>
 export type ImportFlashcardDeckInput = z.input<typeof importFlashcardDeckInputSchema>
 
 export type FlashcardErrorCode =
   | 'VALIDATION_ERROR'
   | 'FOLDER_NOT_FOUND'
   | 'DECK_NOT_FOUND'
+  | 'QUIZ_SET_NOT_FOUND'
   | 'DECK_EMPTY'
   | 'CARD_NOT_FOUND'
   | 'CARD_LIMIT_EXCEEDED'
@@ -235,6 +257,8 @@ export interface FlashcardDeckStats {
 
 export interface FlashcardDeckSummary {
   id: string
+  sourceKind: FlashcardDeckSourceKind
+  href: string
   folderId: string
   folderPath?: string
   title: string
@@ -328,6 +352,7 @@ export interface FlashcardOverviewData {
 
 export interface FlashcardStudyCard {
   id: string
+  cardKind?: FlashcardCardKind
   deckId: string
   deckTitle: string
   front: string
@@ -335,6 +360,9 @@ export interface FlashcardStudyCard {
   hint: string | null
   frontImageUrl: string | null
   backImageUrl: string | null
+  choiceOptions?: string[]
+  shuffleChoiceOptions?: boolean
+  editHref?: string
   position: number
   progress: FlashcardProgressView
 }
@@ -342,6 +370,7 @@ export interface FlashcardStudyCard {
 export interface FlashcardStudySessionData {
   sourceKind: 'deck' | 'all_due' | 'folder_due' | 'tag_due'
   deckId: string | null
+  freeStudyHref?: string | null
   title: string
   subtitle: string | null
   backHref: string
@@ -351,6 +380,58 @@ export interface FlashcardStudySessionData {
   dueCardsCount: number
   nextDueAt: string | null
   cards: FlashcardStudyCard[]
+}
+
+export interface QuizSetFlashcardSummaryForQuizPage {
+  flashcardEnabled: boolean
+  eligibleCardCount: number
+  dueCount: number
+}
+
+export interface QuizFlashcardItemData {
+  id: string
+  quizSetId: string
+  questionType: string
+  front: string
+  back: string
+  hint: string | null
+  frontImageUrl: string | null
+  backImageUrl: string | null
+  choiceCount: number
+  position: number
+  progress: FlashcardProgressView
+}
+
+export interface QuizFlashcardDetailData {
+  quizSet: {
+    id: string
+    folderId: string
+    title: string
+    description: string | null
+    flashcardEnabled: boolean
+    createdAt: string
+    updatedAt: string
+  }
+  folder: {
+    id: string
+    name: string
+  }
+  ancestors: FolderBreadcrumbItem[]
+  tags: TagSummary[]
+  stats: FlashcardDeckStats
+  cards: QuizFlashcardItemData[]
+  skippedInvalidQuestionCount: number
+}
+
+export interface SetQuizSetFlashcardEnabledResult {
+  quizSetId: string
+  flashcardEnabled: boolean
+  title: string
+}
+
+export interface ResetQuizSetFlashcardProgressResult {
+  quizSetId: string
+  resetCount: number
 }
 
 export interface FlashcardDeckMutationData {

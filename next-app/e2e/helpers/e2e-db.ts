@@ -3,6 +3,7 @@ import type { PrismaDb } from '../../lib/prisma'
 
 export async function resetE2eDatabase(db: PrismaDb): Promise<void> {
   await db.transaction(async (tx) => {
+    await tx.orm.public.QuestionFlashcardProgress.where(all()).deleteAll()
     await tx.orm.public.FlashcardProgress.where(all()).deleteAll()
     await tx.orm.public.Flashcard.where(all()).deleteAll()
     await tx.orm.public.FlashcardDeckTag.where(all()).deleteAll()

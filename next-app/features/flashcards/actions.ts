@@ -14,7 +14,9 @@ import {
   recordFlashcardReviewSchema,
   reorderFlashcardsSchema,
   resetDeckProgressSchema,
+  resetQuizSetFlashcardProgressSchema,
   setFlashcardDeckTagsSchema,
+  setQuizSetFlashcardEnabledSchema,
   updateFlashcardDeckMetadataSchema,
   updateFlashcardSchema,
   type CreateFlashcardDeckInput,
@@ -32,7 +34,11 @@ import {
   type ReorderFlashcardsInput,
   type ResetDeckProgressInput,
   type ResetDeckProgressResult,
+  type ResetQuizSetFlashcardProgressInput,
+  type ResetQuizSetFlashcardProgressResult,
   type SetFlashcardDeckTagsInput,
+  type SetQuizSetFlashcardEnabledInput,
+  type SetQuizSetFlashcardEnabledResult,
   type UpdateFlashcardDeckMetadataInput,
   type UpdateFlashcardInput,
 } from './schemas'
@@ -47,7 +53,9 @@ import {
   recordFlashcardReview,
   reorderFlashcards,
   resetDeckProgress,
+  resetQuizSetFlashcardProgress,
   setFlashcardDeckTags,
+  setQuizSetFlashcardEnabled,
   updateFlashcard,
   updateFlashcardDeckMetadata,
 } from './service'
@@ -178,6 +186,22 @@ export async function resetDeckProgressAction(
 ): Promise<FlashcardActionResult<ResetDeckProgressResult>> {
   return runFlashcardAction(resetDeckProgressSchema, input, (validated) =>
     resetDeckProgress(db, validated),
+  )
+}
+
+export async function setQuizSetFlashcardEnabledAction(
+  input: SetQuizSetFlashcardEnabledInput,
+): Promise<FlashcardActionResult<SetQuizSetFlashcardEnabledResult>> {
+  return runFlashcardAction(setQuizSetFlashcardEnabledSchema, input, (validated) =>
+    setQuizSetFlashcardEnabled(db, validated),
+  )
+}
+
+export async function resetQuizSetFlashcardProgressAction(
+  input: ResetQuizSetFlashcardProgressInput,
+): Promise<FlashcardActionResult<ResetQuizSetFlashcardProgressResult>> {
+  return runFlashcardAction(resetQuizSetFlashcardProgressSchema, input, (validated) =>
+    resetQuizSetFlashcardProgress(db, validated),
   )
 }
 

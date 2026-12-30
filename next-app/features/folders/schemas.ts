@@ -92,6 +92,7 @@ export interface SidebarFlashcardDeckItem {
   folderId: string
   title: string
   updatedAt: string
+  sourceKind?: 'standalone' | 'quiz_set'
 }
 
 export interface FolderTreeNode {

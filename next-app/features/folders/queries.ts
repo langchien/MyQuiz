@@ -25,7 +25,7 @@ export const getSidebarFolderTree = cache(async (): Promise<SidebarFolderData> =
       db.orm.public.Folder.select('id', 'name', 'parentId', 'position')
         .orderBy([(f) => f.position.asc(), (f) => f.name.asc(), (f) => f.id.asc()])
         .all(),
-      db.orm.public.QuizSet.select('id', 'folderId', 'title', 'updatedAt')
+      db.orm.public.QuizSet.select('id', 'folderId', 'title', 'flashcardEnabled', 'updatedAt')
         .orderBy([(s) => s.title.asc(), (s) => s.id.asc()])
         .all(),
       db.orm.public.FlashcardDeck.select('id', 'folderId', 'title', 'updatedAt')
@@ -47,12 +47,24 @@ export const getSidebarFolderTree = cache(async (): Promise<SidebarFolderData> =
       updatedAt: s.updatedAt.toISOString(),
     }))
 
-    const flashcardDecks: SidebarFlashcardDeckItem[] = deckRows.map((d) => ({
-      id: d.id,
-      folderId: d.folderId,
-      title: d.title,
-      updatedAt: d.updatedAt.toISOString(),
-    }))
+    const flashcardDecks: SidebarFlashcardDeckItem[] = [
+      ...deckRows.map((d) => ({
+        id: d.id,
+        folderId: d.folderId,
+        title: d.title,
+        updatedAt: d.updatedAt.toISOString(),
+        sourceKind: 'standalone' as const,
+      })),
+      ...quizSetRows
+        .filter((s) => s.flashcardEnabled)
+        .map((s) => ({
+          id: s.id,
+          folderId: s.folderId,
+          title: s.title,
+          updatedAt: s.updatedAt.toISOString(),
+          sourceKind: 'quiz_set' as const,
+        })),
+    ]
 
     const tree = buildFolderTree(flatFolders, quizSets, flashcardDecks)
 

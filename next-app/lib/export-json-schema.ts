@@ -38,8 +38,8 @@ import {
 } from './quiz-json-schema'
 import { normalizeTagNameForCompare, validateTagName } from './tag-utils'
 
-export const EXPORT_SCHEMA_VERSION = 5 as const
-export const SUPPORTED_EXPORT_SCHEMA_VERSIONS = [1, 2, 3, 4, 5] as const
+export const EXPORT_SCHEMA_VERSION = 6 as const
+export const SUPPORTED_EXPORT_SCHEMA_VERSIONS = [1, 2, 3, 4, 5, 6] as const
 export type SupportedExportSchemaVersion = (typeof SUPPORTED_EXPORT_SCHEMA_VERSIONS)[number]
 
 export const EXPORT_TYPES = [
@@ -156,6 +156,7 @@ export interface FlashcardDeckExportPayload {
 export interface ExportBranchQuizSetPayload {
   title: string
   description: string | null
+  flashcardEnabled?: boolean
   tags: string[]
   questions: ExportQuestionPayload[]
 }
@@ -182,10 +183,14 @@ export interface FolderBranchExportPayload {
   rootFolder: ExportFolderNodePayload
 }
 
+export interface NormalizedBranchQuizSetImport extends NormalizedQuizImport {
+  flashcardEnabled: boolean
+}
+
 export interface NormalizedFolderBranchNode {
   name: string
   position: number
-  quizSets: NormalizedQuizImport[]
+  quizSets: NormalizedBranchQuizSetImport[]
   flashcardDecks: NormalizedFlashcardDeckImport[]
   children: NormalizedFolderBranchNode[]
 }
@@ -297,6 +302,7 @@ export const backupQuizSetRowSchema = z.object({
     .max(QUIZ_DESCRIPTION_MAX_LENGTH, `Mô tả bộ đề tối đa ${QUIZ_DESCRIPTION_MAX_LENGTH} ký tự.`)
     .transform((v) => (v.length > 0 ? v : null))
     .nullable(),
+  flashcardEnabled: z.boolean().default(false),
   createdAt: isoDateStringSchema,
   updatedAt: isoDateStringSchema,
 })
@@ -537,6 +543,20 @@ export const backupFlashcardProgressRowSchema = z.object({
   updatedAt: isoDateStringSchema,
 })
 
+export const backupQuestionFlashcardProgressRowSchema = z.object({
+  id: uuidStringSchema,
+  questionId: uuidStringSchema,
+  status: flashcardStatusRowSchema,
+  intervalDays: z.number().int().min(0, 'intervalDays phải >= 0.'),
+  streak: z.number().int().min(0, 'streak phải >= 0.'),
+  reviewCount: z.number().int().min(0, 'reviewCount phải >= 0.'),
+  lapseCount: z.number().int().min(0, 'lapseCount phải >= 0.'),
+  dueAt: isoDateStringSchema.nullable(),
+  lastReviewedAt: isoDateStringSchema.nullable(),
+  createdAt: isoDateStringSchema,
+  updatedAt: isoDateStringSchema,
+})
+
 export const backupAssetEntrySchema = z.object({
   mimeType: z.enum(ALLOWED_IMAGE_MIME_TYPES),
   base64: z
@@ -581,6 +601,9 @@ export type FullBackupFlashcardDeckRow = z.infer<typeof backupFlashcardDeckRowSc
 export type FullBackupFlashcardDeckTagRow = z.infer<typeof backupFlashcardDeckTagRowSchema>
 export type FullBackupFlashcardRow = z.infer<typeof backupFlashcardRowSchema>
 export type FullBackupFlashcardProgressRow = z.infer<typeof backupFlashcardProgressRowSchema>
+export type FullBackupQuestionFlashcardProgressRow = z.infer<
+  typeof backupQuestionFlashcardProgressRowSchema
+>
 
 export interface FullBackupData {
   folders: FullBackupFolderRow[]
@@ -596,6 +619,7 @@ export interface FullBackupData {
   flashcardDeckTags: FullBackupFlashcardDeckTagRow[]
   flashcards: FullBackupFlashcardRow[]
   flashcardProgresses: FullBackupFlashcardProgressRow[]
+  questionFlashcardProgresses: FullBackupQuestionFlashcardProgressRow[]
 }
 
 export interface FullBackupStats {
@@ -612,6 +636,7 @@ export interface FullBackupStats {
   flashcardDeckTags: number
   flashcards: number
   flashcardProgresses: number
+  questionFlashcardProgresses: number
 }
 
 export interface FullBackupExportPayload {
@@ -968,7 +993,7 @@ export function validateFolderBranchJson(rawInput: string): FolderBranchValidati
     }
 
     // Validate quizSets
-    const normalizedQuizSets: NormalizedQuizImport[] = []
+    const normalizedQuizSets: NormalizedBranchQuizSetImport[] = []
     const rawQuizSets = rawNode.quizSets ?? []
     if (!Array.isArray(rawQuizSets)) {
       pushError({
@@ -1070,7 +1095,11 @@ export function validateFolderBranchJson(rawInput: string): FolderBranchValidati
             }
           }
 
-          normalizedQuizSets.push(quizRes.data)
+          const flashcardEnabled =
+            isPlainObject(rawQuizSet) && typeof rawQuizSet.flashcardEnabled === 'boolean'
+              ? rawQuizSet.flashcardEnabled
+              : false
+          normalizedQuizSets.push({ ...quizRes.data, flashcardEnabled })
         }
       }
     }
@@ -1262,6 +1291,7 @@ function computeBackupStats(data: FullBackupData): FullBackupStats {
     flashcardDeckTags: data.flashcardDeckTags.length,
     flashcards: data.flashcards.length,
     flashcardProgresses: data.flashcardProgresses.length,
+    questionFlashcardProgresses: data.questionFlashcardProgresses.length,
   }
 }
 
@@ -1459,6 +1489,10 @@ export function validateFullBackupJson(rawInput: string): FullBackupValidationRe
     parsed.schemaVersion <= 4 && rawData['flashcardProgresses'] === undefined
       ? []
       : parseTable('flashcardProgresses', backupFlashcardProgressRowSchema)
+  const questionFlashcardProgresses =
+    parsed.schemaVersion <= 5 && rawData['questionFlashcardProgresses'] === undefined
+      ? []
+      : parseTable('questionFlashcardProgresses', backupQuestionFlashcardProgressRowSchema)
 
   const normalizedData: FullBackupData = {
     folders,
@@ -1474,6 +1508,7 @@ export function validateFullBackupJson(rawInput: string): FullBackupValidationRe
     flashcardDeckTags,
     flashcards,
     flashcardProgresses,
+    questionFlashcardProgresses,
   }
   const stats = computeBackupStats(normalizedData)
 
@@ -1924,6 +1959,38 @@ export function validateFullBackupJson(rawInput: string): FullBackupValidationRe
         code: 'BROKEN_FK',
         path: `data.flashcardProgresses[${i}].flashcardId`,
         message: `Bản ghi tiến độ Flashcard id=${prog.id} trỏ tới flashcardId=${prog.flashcardId} không tồn tại.`,
+      })
+    }
+  }
+
+  // Question Flashcard SRS progress integrity (v6+)
+  const qProgressIds = new Set<string>()
+  const qProgressQuestionIds = new Set<string>()
+  for (let i = 0; i < questionFlashcardProgresses.length; i += 1) {
+    const prog = questionFlashcardProgresses[i]!
+    if (qProgressIds.has(prog.id)) {
+      addError({
+        code: 'DUPLICATE_ID',
+        path: `data.questionFlashcardProgresses[${i}].id`,
+        message: `Trùng mã tiến độ SRS câu hỏi (id=${prog.id}).`,
+      })
+    } else {
+      qProgressIds.add(prog.id)
+    }
+    if (qProgressQuestionIds.has(prog.questionId)) {
+      addError({
+        code: 'DUPLICATE_QUESTION_FLASHCARD_PROGRESS',
+        path: `data.questionFlashcardProgresses[${i}].questionId`,
+        message: `Trùng questionId=${prog.questionId} trong bảng tiến độ SRS câu hỏi.`,
+      })
+    } else {
+      qProgressQuestionIds.add(prog.questionId)
+    }
+    if (!questionMap.has(prog.questionId)) {
+      addError({
+        code: 'BROKEN_FK',
+        path: `data.questionFlashcardProgresses[${i}].questionId`,
+        message: `Bản ghi tiến độ SRS câu hỏi id=${prog.id} trỏ tới questionId=${prog.questionId} không tồn tại.`,
       })
     }
   }

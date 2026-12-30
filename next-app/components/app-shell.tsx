@@ -25,6 +25,7 @@ function isPracticeFocusRoute(pathname: string | null): boolean {
     /^\/practice\/custom\/session(?:\/|$)/.test(pathname) ||
     /^\/mistakes\/practice(?:\/|$)/.test(pathname) ||
     /^\/flashcards\/study(?:\/|$)/.test(pathname) ||
+    /^\/flashcards\/quiz\/[^/]+\/study(?:\/|$)/.test(pathname) ||
     /^\/flashcards\/[^/]+\/study(?:\/|$)/.test(pathname)
   )
 }

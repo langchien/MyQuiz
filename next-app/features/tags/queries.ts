@@ -15,10 +15,23 @@ import {
 
 export async function fetchSidebarTags(dbClient: PrismaDb): Promise<SidebarTagData> {
   try {
-    const rows = await dbClient.orm.public.Tag.select('id', 'name', 'normalizedName')
-      .include('quizSetTags', (qt) => qt.count())
-      .include('flashcardDeckTags', (dt) => dt.count())
-      .all()
+    const [rows, enabledQuizSets] = await Promise.all([
+      dbClient.orm.public.Tag.select('id', 'name', 'normalizedName')
+        .include('quizSetTags', (qt) => qt.count())
+        .include('flashcardDeckTags', (dt) => dt.count())
+        .all(),
+      dbClient.orm.public.QuizSet.where({ flashcardEnabled: true })
+        .select('id')
+        .include('quizSetTags', (qt) => qt.select('tagId'))
+        .all(),
+    ])
+
+    const optInQuizCountByTagId = new Map<string, number>()
+    for (const set of enabledQuizSets) {
+      for (const link of set.quizSetTags) {
+        optInQuizCountByTagId.set(link.tagId, (optInQuizCountByTagId.get(link.tagId) ?? 0) + 1)
+      }
+    }
 
     const tags: SidebarTagItem[] = rows
       .map((row) => ({
@@ -26,7 +39,7 @@ export async function fetchSidebarTags(dbClient: PrismaDb): Promise<SidebarTagDa
         name: row.name,
         normalizedName: row.normalizedName,
         quizSetCount: row.quizSetTags,
-        flashcardDeckCount: row.flashcardDeckTags,
+        flashcardDeckCount: row.flashcardDeckTags + (optInQuizCountByTagId.get(row.id) ?? 0),
       }))
       .sort(compareTags)
 

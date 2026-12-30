@@ -32,6 +32,10 @@
       "model": "MistakeRecord",
       "namespace": "public"
     },
+    "question_flashcard_progresses": {
+      "model": "QuestionFlashcardProgress",
+      "namespace": "public"
+    },
     "question_options": {
       "model": "QuestionOption",
       "namespace": "public"
@@ -1190,6 +1194,22 @@
                   "namespace": "public"
                 }
               },
+              "flashcardProgress": {
+                "cardinality": "1:1",
+                "nullable": true,
+                "on": {
+                  "localFields": [
+                    "id"
+                  ],
+                  "targetFields": [
+                    "questionId"
+                  ]
+                },
+                "to": {
+                  "model": "QuestionFlashcardProgress",
+                  "namespace": "public"
+                }
+              },
               "mistakeRecord": {
                 "cardinality": "1:1",
                 "nullable": true,
@@ -1279,6 +1299,162 @@
               },
               "namespaceId": "public",
               "table": "questions"
+            }
+          },
+          "QuestionFlashcardProgress": {
+            "fields": {
+              "createdAt": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/timestamptz-date@1",
+                  "kind": "scalar",
+                  "typeParams": {
+                    "precision": 3
+                  }
+                }
+              },
+              "dueAt": {
+                "nullable": true,
+                "type": {
+                  "codecId": "pg/timestamptz-date@1",
+                  "kind": "scalar",
+                  "typeParams": {
+                    "precision": 3
+                  }
+                }
+              },
+              "id": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/uuid@1",
+                  "kind": "scalar"
+                }
+              },
+              "intervalDays": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/int4@1",
+                  "kind": "scalar"
+                }
+              },
+              "lapseCount": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/int4@1",
+                  "kind": "scalar"
+                }
+              },
+              "lastReviewedAt": {
+                "nullable": true,
+                "type": {
+                  "codecId": "pg/timestamptz-date@1",
+                  "kind": "scalar",
+                  "typeParams": {
+                    "precision": 3
+                  }
+                }
+              },
+              "questionId": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/uuid@1",
+                  "kind": "scalar"
+                }
+              },
+              "reviewCount": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/int4@1",
+                  "kind": "scalar"
+                }
+              },
+              "status": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/text@1",
+                  "kind": "scalar"
+                },
+                "valueSet": {
+                  "entityKind": "enum",
+                  "entityName": "FlashcardStatus",
+                  "namespaceId": "public",
+                  "plane": "domain"
+                }
+              },
+              "streak": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/int4@1",
+                  "kind": "scalar"
+                }
+              },
+              "updatedAt": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/timestamptz-date@1",
+                  "kind": "scalar",
+                  "typeParams": {
+                    "precision": 3
+                  }
+                }
+              }
+            },
+            "relations": {
+              "question": {
+                "cardinality": "N:1",
+                "nullable": false,
+                "on": {
+                  "localFields": [
+                    "questionId"
+                  ],
+                  "targetFields": [
+                    "id"
+                  ]
+                },
+                "to": {
+                  "model": "Question",
+                  "namespace": "public"
+                }
+              }
+            },
+            "storage": {
+              "fields": {
+                "createdAt": {
+                  "column": "created_at"
+                },
+                "dueAt": {
+                  "column": "due_at"
+                },
+                "id": {
+                  "column": "id"
+                },
+                "intervalDays": {
+                  "column": "interval_days"
+                },
+                "lapseCount": {
+                  "column": "lapse_count"
+                },
+                "lastReviewedAt": {
+                  "column": "last_reviewed_at"
+                },
+                "questionId": {
+                  "column": "question_id"
+                },
+                "reviewCount": {
+                  "column": "review_count"
+                },
+                "status": {
+                  "column": "status"
+                },
+                "streak": {
+                  "column": "streak"
+                },
+                "updatedAt": {
+                  "column": "updated_at"
+                }
+              },
+              "namespaceId": "public",
+              "table": "question_flashcard_progresses"
             }
           },
           "QuestionOption": {
@@ -1543,6 +1719,13 @@
                   "kind": "scalar"
                 }
               },
+              "flashcardEnabled": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/bool@1",
+                  "kind": "scalar"
+                }
+              },
               "folderId": {
                 "nullable": false,
                 "type": {
@@ -1645,6 +1828,9 @@
                 },
                 "description": {
                   "column": "description"
+                },
+                "flashcardEnabled": {
+                  "column": "flashcard_enabled"
                 },
                 "folderId": {
                   "column": "folder_id"
@@ -2752,6 +2938,178 @@
                 }
               ]
             },
+            "question_flashcard_progresses": {
+              "checks": [
+                {
+                  "expression": "interval_days >= 0 AND streak >= 0 AND review_count >= 0 AND lapse_count >= 0",
+                  "name": "question_flashcard_progresses_counters_non_negative_b3b3520a",
+                  "prefix": "question_flashcard_progresses_counters_non_negative"
+                },
+                {
+                  "expression": "\"status\" IN ('NEW', 'LEARNING', 'MASTERED')",
+                  "name": "question_flashcard_progresses_status_check_70cd59dd",
+                  "prefix": "question_flashcard_progresses_status_check"
+                }
+              ],
+              "columns": {
+                "created_at": {
+                  "codecId": "pg/timestamptz-date@1",
+                  "dataType": "pg/timestamptz",
+                  "default": {
+                    "expression": "now()",
+                    "kind": "function"
+                  },
+                  "nullable": false,
+                  "typeParams": {
+                    "precision": 3
+                  }
+                },
+                "due_at": {
+                  "codecId": "pg/timestamptz-date@1",
+                  "dataType": "pg/timestamptz",
+                  "nullable": true,
+                  "typeParams": {
+                    "precision": 3
+                  }
+                },
+                "id": {
+                  "codecId": "pg/uuid@1",
+                  "dataType": "pg/uuid",
+                  "nullable": false
+                },
+                "interval_days": {
+                  "codecId": "pg/int4@1",
+                  "dataType": "pg/int4",
+                  "default": {
+                    "kind": "literal",
+                    "value": 0
+                  },
+                  "nullable": false
+                },
+                "lapse_count": {
+                  "codecId": "pg/int4@1",
+                  "dataType": "pg/int4",
+                  "default": {
+                    "kind": "literal",
+                    "value": 0
+                  },
+                  "nullable": false
+                },
+                "last_reviewed_at": {
+                  "codecId": "pg/timestamptz-date@1",
+                  "dataType": "pg/timestamptz",
+                  "nullable": true,
+                  "typeParams": {
+                    "precision": 3
+                  }
+                },
+                "question_id": {
+                  "codecId": "pg/uuid@1",
+                  "dataType": "pg/uuid",
+                  "nullable": false
+                },
+                "review_count": {
+                  "codecId": "pg/int4@1",
+                  "dataType": "pg/int4",
+                  "default": {
+                    "kind": "literal",
+                    "value": 0
+                  },
+                  "nullable": false
+                },
+                "status": {
+                  "codecId": "pg/text@1",
+                  "dataType": "pg/text",
+                  "default": {
+                    "kind": "literal",
+                    "value": "NEW"
+                  },
+                  "nullable": false,
+                  "valueSet": {
+                    "entityKind": "valueSet",
+                    "entityName": "FlashcardStatus",
+                    "namespaceId": "public",
+                    "plane": "storage"
+                  }
+                },
+                "streak": {
+                  "codecId": "pg/int4@1",
+                  "dataType": "pg/int4",
+                  "default": {
+                    "kind": "literal",
+                    "value": 0
+                  },
+                  "nullable": false
+                },
+                "updated_at": {
+                  "codecId": "pg/timestamptz-date@1",
+                  "dataType": "pg/timestamptz",
+                  "default": {
+                    "expression": "now()",
+                    "kind": "function"
+                  },
+                  "nullable": false,
+                  "typeParams": {
+                    "precision": 3
+                  }
+                }
+              },
+              "foreignKeys": [
+                {
+                  "index": {
+                    "unique": [
+                      "question_id"
+                    ]
+                  },
+                  "onDelete": "cascade",
+                  "source": {
+                    "columns": [
+                      "question_id"
+                    ],
+                    "namespaceId": "public",
+                    "tableName": "question_flashcard_progresses"
+                  },
+                  "target": {
+                    "columns": [
+                      "id"
+                    ],
+                    "namespaceId": "public",
+                    "tableName": "questions"
+                  }
+                }
+              ],
+              "indexes": [
+                {
+                  "columns": [
+                    "due_at"
+                  ],
+                  "name": "question_flashcard_progresses_due_at_idx_266b4393",
+                  "prefix": "question_flashcard_progresses_due_at_idx",
+                  "unique": false
+                },
+                {
+                  "columns": [
+                    "status",
+                    "due_at"
+                  ],
+                  "name": "question_flashcard_progresses_status_due_at_idx_4934f71d",
+                  "prefix": "question_flashcard_progresses_status_due_at_idx",
+                  "unique": false
+                }
+              ],
+              "primaryKey": {
+                "columns": [
+                  "id"
+                ]
+              },
+              "uniques": [
+                {
+                  "columns": [
+                    "question_id"
+                  ]
+                }
+              ]
+            },
             "question_options": {
               "columns": {
                 "explanation": {
@@ -3254,6 +3612,15 @@
                   "dataType": "pg/text",
                   "nullable": true
                 },
+                "flashcard_enabled": {
+                  "codecId": "pg/bool@1",
+                  "dataType": "pg/bool",
+                  "default": {
+                    "kind": "literal",
+                    "value": false
+                  },
+                  "nullable": false
+                },
                 "folder_id": {
                   "codecId": "pg/uuid@1",
                   "dataType": "pg/uuid",
@@ -3305,6 +3672,14 @@
                 }
               ],
               "indexes": [
+                {
+                  "columns": [
+                    "flashcard_enabled"
+                  ],
+                  "name": "quiz_sets_flashcard_enabled_idx_7595440d",
+                  "prefix": "quiz_sets_flashcard_enabled_idx",
+                  "unique": false
+                },
                 {
                   "columns": [
                     "folder_id"
@@ -3446,10 +3821,10 @@
         "kind": "postgres-schema"
       }
     },
-    "storageHash": "79f52bc7dfa5609f761e5f28fb609ff510b7d64f3828b9ca6eafd889385a9cee"
+    "storageHash": "47d2ce6b759cfef6972c847bd7286fd47d76f1188df96dc2d6dd4caed068cb4d"
   },
   "execution": {
-    "executionHash": "0aeaeb56b63e08557f38296f98c938c891b2d090ffa053cc3dccaaf3c95ac901",
+    "executionHash": "f087aadf9a95a48094b2b5e14c50b633160ad79ac55d4d97a344a67ad3bad931",
     "mutations": {
       "defaults": [
         {
@@ -3688,6 +4063,45 @@
         },
         {
           "onCreate": {
+            "id": "timestampNow",
+            "kind": "generator",
+            "params": {
+              "precision": 3
+            }
+          },
+          "ref": {
+            "entry": "question_flashcard_progresses",
+            "field": "created_at",
+            "namespace": "public"
+          }
+        },
+        {
+          "onCreate": {
+            "id": "uuidv7",
+            "kind": "generator"
+          },
+          "ref": {
+            "entry": "question_flashcard_progresses",
+            "field": "id",
+            "namespace": "public"
+          }
+        },
+        {
+          "onCreate": {
+            "id": "timestampNow",
+            "kind": "generator",
+            "params": {
+              "precision": 3
+            }
+          },
+          "ref": {
+            "entry": "question_flashcard_progresses",
+            "field": "updated_at",
+            "namespace": "public"
+          }
+        },
+        {
+          "onCreate": {
             "id": "uuidv7",
             "kind": "generator"
           },
@@ -3809,13 +4223,6 @@
         },
         {
           "onCreate": {
-            "id": "timestampNow",
-            "kind": "generator",
-            "params": {
-              "precision": 3
-            }
-          },
-          "onUpdate": {
             "id": "timestampNow",
             "kind": "generator",
             "params": {

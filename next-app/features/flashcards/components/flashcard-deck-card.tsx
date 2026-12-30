@@ -22,13 +22,17 @@ export interface FlashcardDeckCardProps {
 export function FlashcardDeckCard({ deck, showFolderPath = false }: FlashcardDeckCardProps) {
   const masteredPercent =
     deck.cardCount > 0 ? Math.round((deck.masteredCount / deck.cardCount) * 100) : 0
+  const detailHref = deck.href
+  const studyBaseHref = `${detailHref}/study`
+  const editHref =
+    deck.sourceKind === 'quiz_set' ? `/sets/${deck.id}/edit` : `/flashcards/${deck.id}/edit`
 
   return (
     <Card className="flex h-full flex-col justify-between transition-colors hover:border-foreground/25">
       <CardHeader className="pb-3">
         <div className="flex items-start justify-between gap-2">
           <Link
-            href={`/flashcards/${deck.id}`}
+            href={detailHref}
             className="focus-visible:ring-ring min-w-0 flex-1 rounded-md outline-none focus-visible:ring-2"
           >
             <CardTitle className="flex items-center gap-2 text-base">
@@ -66,7 +70,12 @@ export function FlashcardDeckCard({ deck, showFolderPath = false }: FlashcardDec
           </div>
         ) : null}
 
-        <div className="text-muted-foreground flex flex-wrap items-center gap-x-3 gap-y-1 text-xs tabular-nums">
+        <div className="text-muted-foreground flex flex-wrap items-center gap-x-2.5 gap-y-1 text-xs tabular-nums">
+          {deck.sourceKind === 'quiz_set' ? (
+            <Badge variant="outline" className="px-2 py-0 text-[11px] font-normal">
+              Từ Trắc nghiệm
+            </Badge>
+          ) : null}
           <span>{deck.cardCount} thẻ</span>
           <span>·</span>
           <span>
@@ -97,11 +106,7 @@ export function FlashcardDeckCard({ deck, showFolderPath = false }: FlashcardDec
               variant={deck.dueCount > 0 ? 'default' : 'outline'}
               render={
                 <Link
-                  href={
-                    deck.dueCount > 0
-                      ? `/flashcards/${deck.id}/study?mode=due`
-                      : `/flashcards/${deck.id}/study?mode=free`
-                  }
+                  href={deck.dueCount > 0 ? `${studyBaseHref}?mode=due` : `${studyBaseHref}?mode=free`}
                 />
               }
               nativeButton={false}
@@ -110,14 +115,9 @@ export function FlashcardDeckCard({ deck, showFolderPath = false }: FlashcardDec
               {deck.dueCount > 0 ? `Ôn ngay (${deck.dueCount})` : 'Ôn tự do'}
             </Button>
           ) : (
-            <Button
-              size="sm"
-              variant="outline"
-              render={<Link href={`/flashcards/${deck.id}/edit`} />}
-              nativeButton={false}
-            >
+            <Button size="sm" variant="outline" render={<Link href={editHref} />} nativeButton={false}>
               <PencilIcon data-icon="inline-start" aria-hidden="true" />
-              Thêm thẻ
+              {deck.sourceKind === 'quiz_set' ? 'Thêm câu hỏi' : 'Thêm thẻ'}
             </Button>
           )}
         </div>
@@ -125,7 +125,7 @@ export function FlashcardDeckCard({ deck, showFolderPath = false }: FlashcardDec
         <Button
           size="sm"
           variant="ghost"
-          render={<Link href={`/flashcards/${deck.id}`} />}
+          render={<Link href={detailHref} />}
           nativeButton={false}
         >
           Chi tiết

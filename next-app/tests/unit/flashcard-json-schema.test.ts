@@ -171,7 +171,7 @@ describe('flashcard JSON schema & v5 export/backup compatibility', () => {
 
   it('validates Level 3 full_backup v5 with Flashcard tables and keeps v4 backward compatibility', () => {
     const v5Backup = {
-      schemaVersion: EXPORT_SCHEMA_VERSION,
+      schemaVersion: 5,
       exportType: 'full_backup',
       exportedAt: ISO,
       app: 'GeminiQuiz',
@@ -295,5 +295,106 @@ describe('flashcard JSON schema & v5 export/backup compatibility', () => {
     const v4Res = validateFullBackupJson(JSON.stringify(v4Backup))
     assert.equal(v4Res.valid, true)
     assert.equal(v4Res.data?.data.flashcardDecks.length, 0)
+    assert.equal(v4Res.data?.data.questionFlashcardProgresses.length, 0)
+
+    // Level 3 v6 backup with QuizSet.flashcardEnabled + questionFlashcardProgresses
+    const qSetId = '0195c000-0000-7000-8000-000000000051'
+    const qId = '0195c000-0000-7000-8000-000000000052'
+    const optId = '0195c000-0000-7000-8000-000000000053'
+    const qProgId = '0195c000-0000-7000-8000-000000000054'
+    const v6Backup = {
+      schemaVersion: EXPORT_SCHEMA_VERSION,
+      exportType: 'full_backup',
+      exportedAt: ISO,
+      app: 'GeminiQuiz',
+      data: {
+        folders: v5Backup.data.folders,
+        tags: [],
+        quizSets: [
+          {
+            id: qSetId,
+            folderId: UUID.folder1,
+            title: 'Quiz bật Flashcard',
+            description: null,
+            flashcardEnabled: true,
+            createdAt: ISO,
+            updatedAt: ISO,
+          },
+        ],
+        quizSetTags: [],
+        questions: [
+          {
+            id: qId,
+            quizSetId: qSetId,
+            type: 'SINGLE_CHOICE',
+            content: 'Câu hỏi mẫu',
+            hint: null,
+            explanation: null,
+            imageUrl: null,
+            explanationImageUrl: null,
+            caseSensitive: false,
+            position: 0,
+            createdAt: ISO,
+            updatedAt: ISO,
+          },
+        ],
+        questionOptions: [
+          { id: optId, questionId: qId, text: 'A', isCorrect: true, explanation: null, position: 0 },
+          {
+            id: '0195c000-0000-7000-8000-000000000055',
+            questionId: qId,
+            text: 'B',
+            isCorrect: false,
+            explanation: null,
+            position: 1,
+          },
+        ],
+        quizAttempts: [],
+        attemptAnswers: [],
+        mistakeRecords: [],
+        flashcardDecks: [],
+        flashcardDeckTags: [],
+        flashcards: [],
+        flashcardProgresses: [],
+        questionFlashcardProgresses: [
+          {
+            id: qProgId,
+            questionId: qId,
+            status: 'LEARNING',
+            intervalDays: 3,
+            streak: 2,
+            reviewCount: 2,
+            lapseCount: 0,
+            dueAt: '2027-01-02T00:00:00.000Z',
+            lastReviewedAt: ISO,
+            createdAt: ISO,
+            updatedAt: ISO,
+          },
+        ],
+      },
+    }
+    const v6Res = validateFullBackupJson(JSON.stringify(v6Backup))
+    assert.equal(v6Res.valid, true)
+    assert.equal(v6Res.data?.data.quizSets[0]?.flashcardEnabled, true)
+    assert.equal(v6Res.stats?.questionFlashcardProgresses, 1)
+
+    // Broken FK in questionFlashcardProgresses must fail
+    v6Backup.data.questionFlashcardProgresses[0]!.questionId = UUID.missing
+    const v6Broken = validateFullBackupJson(JSON.stringify(v6Backup))
+    assert.equal(v6Broken.valid, false)
+    assert.ok(v6Broken.errors.some((e) => e.code === 'BROKEN_FK'))
+
+    // Legacy v5 backup (missing flashcardEnabled & questionFlashcardProgresses) validates cleanly
+    const legacyV5 = {
+      ...v5Backup,
+      schemaVersion: 5,
+      data: {
+        ...v5Backup.data,
+        flashcardProgresses: [],
+      },
+    }
+    const legacyV5Res = validateFullBackupJson(JSON.stringify(legacyV5))
+    assert.equal(legacyV5Res.valid, true)
+    assert.equal(legacyV5Res.data?.data.questionFlashcardProgresses.length, 0)
   })
 })

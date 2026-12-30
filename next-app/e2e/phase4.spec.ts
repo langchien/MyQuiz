@@ -270,4 +270,104 @@ test.describe('E2E Giai đoạn 4 (M13 & M14): 4 dạng bài & Phân khu Flashca
     expect(restoredDecks).toHaveLength(1)
     expect(restoredProgresses).toHaveLength(2)
   })
+
+  test('Hybrid Opt-in: Bật Flashcard trên QuizSet, ẩn đáp án + nút Xem các phương án (C), giữ SRS khi tắt & bật lại', async ({
+    page,
+  }) => {
+    // 1. Tạo thư mục và Import bộ đề M13 đủ 4 dạng bài
+    await page.goto('/')
+    await page.locator('main').getByRole('button', { name: 'Tạo thư mục mới' }).click()
+    const folderDialog = page.getByRole('dialog', { name: 'Tạo thư mục mới' })
+    await folderDialog.getByLabel('Tên thư mục').fill('Kho Hybrid E2E')
+    await folderDialog.getByRole('button', { name: 'Tạo thư mục' }).click()
+    await expect(page).toHaveURL(/\/folders\/[0-9a-f-]+$/i)
+
+    await page.getByRole('button', { name: 'Import vào thư mục này' }).click()
+    await page.getByLabel('Nội dung JSON bộ đề').fill(JSON.stringify(MULTI_TYPE_QUIZ_JSON, null, 2))
+    await page.getByRole('button', { name: 'Kiểm tra & Xem trước' }).click()
+    await page.getByRole('button', { name: 'Lưu bộ đề vào thư mục' }).first().click()
+    await expect(page).toHaveURL(/\/sets\/[0-9a-f-]+$/i)
+    const setUrl = page.url()
+
+    // 2. Mặc định chưa bật Flashcard -> chuyển sang /flashcards phải thấy 0 bộ thẻ
+    await page.goto('/flashcards')
+    await expect(page.locator('main').getByText('E2E Phase4 — Đủ 4 dạng bài M13')).toBeHidden()
+    await expect(page.locator('aside').getByText('E2E Phase4 — Đủ 4 dạng bài M13')).toBeHidden()
+
+    // 3. Quay lại /sets/[id] và bật công tắc "Học dạng Flashcard (SRS)"
+    await page.goto(setUrl)
+    const flashcardSwitch = page.getByRole('switch', { name: 'Học dạng Flashcard (SRS)' })
+    await expect(flashcardSwitch).toHaveAttribute('aria-checked', 'false')
+    await flashcardSwitch.click()
+    await expect(flashcardSwitch).toHaveAttribute('aria-checked', 'true')
+    await expect(page.getByRole('button', { name: 'Học Flashcard (4)' })).toBeVisible()
+
+    // Kiểm tra bộ đề đã xuất hiện cả trong main (/flashcards) lẫn Sidebar chế độ Flashcard
+    await page.goto('/flashcards')
+    await expect(page.locator('main').getByText('E2E Phase4 — Đủ 4 dạng bài M13')).toBeVisible()
+    await expect(page.locator('main').getByText('Từ Trắc nghiệm')).toBeVisible()
+    await expect(page.locator('aside').getByText('E2E Phase4 — Đủ 4 dạng bài M13')).toBeVisible()
+
+    // 4. Vào học Flashcard trực tiếp từ trang bộ thẻ -> kiểm tra mặt trước ẩn phương án + nút Xem các phương án (C)
+    await page.goto(setUrl)
+    await page.getByRole('button', { name: 'Học Flashcard (4)' }).click()
+    await expect(page).toHaveURL(/\/flashcards\/quiz\/[0-9a-f-]+\/study\?mode=due/i)
+
+    // Thẻ 1 (SINGLE_CHOICE): các phương án phải ẨN mặc định
+    await expect(page.getByText('P4-Q1 (1 đáp án):')).toBeVisible()
+    await expect(page.getByText('P4-Q1-OK: 201 Created')).toBeHidden()
+    await expect(page.getByText('P4-Q1-NO: 204 No Content')).toBeHidden()
+
+    // Bấm phím C để mở các phương án (chỉ hiển thị trung tính, chưa lộ đáp án)
+    await page.keyboard.press('c')
+    await expect(page.getByText('Các phương án lựa chọn')).toBeVisible()
+    await expect(page.getByText('P4-Q1-OK: 201 Created')).toBeVisible()
+    await expect(page.getByText('P4-Q1-NO: 204 No Content')).toBeVisible()
+
+    // Lật thẻ (Space) -> thấy Đáp án đúng -> đánh giá 3 (Đã nhớ)
+    await page.keyboard.press('Space')
+    await expect(page.getByText('Đáp án đúng:')).toBeVisible()
+    await page.keyboard.press('3')
+
+    // Thẻ 2 (MULTIPLE_CHOICE): ẩn mặc định -> lật -> đánh giá 3
+    await expect(page.getByText('P4-Q2 (Nhiều đáp án):')).toBeVisible()
+    await expect(page.getByText('P4-Q2-A: GET')).toBeHidden()
+    await page.keyboard.press('Space')
+    await expect(page.getByText('Các đáp án đúng:')).toBeVisible()
+    await page.keyboard.press('3')
+
+    // Thẻ 3 (TRUE_FALSE): có nút Xem các phương án (C) -> lật -> đánh giá 3
+    await expect(page.getByText('P4-Q3 (Đúng/Sai):')).toBeVisible()
+    await expect(page.getByRole('button', { name: 'Xem các phương án (C)' })).toBeVisible()
+    await page.keyboard.press('Space')
+    await page.keyboard.press('3')
+
+    // Thẻ 4 (FILL_BLANK): KHÔNG hiện nút Xem các phương án (C) để tránh lộ đáp án
+    await expect(page.getByText('P4-Q4 (Điền từ):')).toBeVisible()
+    await expect(page.getByRole('button', { name: 'Xem các phương án (C)' })).toBeHidden()
+    await page.keyboard.press('Space')
+    await expect(page.getByText('Đáp án: Location')).toBeVisible()
+    await page.keyboard.press('3')
+
+    await expect(page.getByText('Hoàn thành phiên học Flashcard!')).toBeVisible()
+
+    // 5. Quay về trang chi tiết Flashcard của QuizSet -> số thẻ đến hạn còn 0
+    await page.locator('main').getByRole('button', { name: 'Quay về bộ thẻ' }).click()
+    await expect(page).toHaveURL(/\/flashcards\/quiz\/[0-9a-f-]+$/i)
+    await expect(page.getByRole('button', { name: 'Ôn thẻ đến hạn (0)' })).toBeDisabled()
+
+    // 6. Tắt công tắc trên /sets/[id] -> ẩn khỏi /flashcards nhưng bật lại vẫn giữ 0 thẻ đến hạn (đã học xong)
+    await page.goto(setUrl)
+    const switchAgain = page.getByRole('switch', { name: 'Học dạng Flashcard (SRS)' })
+    await switchAgain.click()
+    await expect(switchAgain).toHaveAttribute('aria-checked', 'false')
+
+    await page.goto('/flashcards')
+    await expect(page.locator('main').getByText('E2E Phase4 — Đủ 4 dạng bài M13')).toBeHidden()
+    await expect(page.locator('aside').getByText('E2E Phase4 — Đủ 4 dạng bài M13')).toBeHidden()
+
+    await page.goto(setUrl)
+    await page.getByRole('switch', { name: 'Học dạng Flashcard (SRS)' }).click()
+    await expect(page.getByText('Đã xong hôm nay')).toBeVisible()
+  })
 })

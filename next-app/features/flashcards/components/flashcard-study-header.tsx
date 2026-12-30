@@ -151,9 +151,10 @@ export function FlashcardStudyHeader({
                     <div className="flex flex-col gap-0.5 text-[11px] opacity-90">
                       <span>Space / Enter: Lật thẻ</span>
                       <span>H: Mở / ẩn gợi ý (khi có)</span>
+                      <span>C: Xem / ẩn các phương án (khi có)</span>
                       <span>1: Chưa nhớ (lặp lại cuối phiên)</span>
                       <span>2: Mơ hồ · 3: Đã nhớ</span>
-                      <span>E: Sửa nhanh thẻ hiện tại</span>
+                      <span>E: Sửa nhanh thẻ độc lập</span>
                     </div>
                   </div>
                 </TooltipContent>

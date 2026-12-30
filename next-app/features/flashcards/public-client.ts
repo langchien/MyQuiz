@@ -22,3 +22,8 @@ export {
   FlashcardImportPreviewStep,
   type FlashcardImportPreviewStepProps,
 } from './components/flashcard-import-preview-step'
+export {
+  QuizSetFlashcardBar,
+  type QuizSetFlashcardBarProps,
+} from './components/quiz-set-flashcard-bar'
+export { setQuizSetFlashcardEnabledAction } from './actions'

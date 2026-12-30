@@ -87,6 +87,14 @@ export function filterQuickSearchItem(
   return scoreSearchMatch(search, primary, rest)
 }
 
+function countVisibleFlashcardDecksInSubtree(node: FolderTreeNode): number {
+  let count = node.flashcardDecks?.length ?? 0
+  for (const child of node.children) {
+    count += countVisibleFlashcardDecksInSubtree(child)
+  }
+  return count
+}
+
 export function buildSearchableItems(
   sidebarData: Pick<SidebarFolderData, 'ok' | 'tree'>,
   tagData: Pick<SidebarTagData, 'ok' | 'tags'>,
@@ -102,7 +110,7 @@ export function buildSearchableItems(
         name: node.name,
         pathLabel,
         totalQuizSetCount: stats.quizSetCount,
-        totalFlashcardDeckCount: stats.flashcardDeckCount,
+        totalFlashcardDeckCount: countVisibleFlashcardDecksInSubtree(node),
       })
       for (const quizSet of node.quizSets) {
         items.quizSets.push({
@@ -118,6 +126,7 @@ export function buildSearchableItems(
           title: deck.title,
           folderId: node.id,
           folderPath: pathLabel,
+          ...(deck.sourceKind ? { sourceKind: deck.sourceKind } : {}),
         })
       }
       walk(node.children, pathLabel)

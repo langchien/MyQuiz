@@ -28,7 +28,9 @@ import {
   recordFlashcardReviewSchema,
   reorderFlashcardsSchema,
   resetDeckProgressSchema,
+  resetQuizSetFlashcardProgressSchema,
   setFlashcardDeckTagsSchema,
+  setQuizSetFlashcardEnabledSchema,
   updateFlashcardDeckMetadataSchema,
   updateFlashcardSchema,
   type CreateFlashcardDeckInput,
@@ -46,7 +48,11 @@ import {
   type ReorderFlashcardsInput,
   type ResetDeckProgressInput,
   type ResetDeckProgressResult,
+  type ResetQuizSetFlashcardProgressInput,
+  type ResetQuizSetFlashcardProgressResult,
   type SetFlashcardDeckTagsInput,
+  type SetQuizSetFlashcardEnabledInput,
+  type SetQuizSetFlashcardEnabledResult,
   type UpdateFlashcardDeckMetadataInput,
   type UpdateFlashcardInput,
 } from './schemas'
@@ -607,10 +613,70 @@ export async function recordFlashcardReview(
     )
   }
 
-  const { cardId, rating, hadAgainInSession } = parsed.data
+  const { cardId, cardKind, rating, hadAgainInSession } = parsed.data
   const now = options.now ?? new Date()
 
   return dbClient.transaction(async (tx) => {
+    if (cardKind === 'quiz_question') {
+      const question = await tx.orm.public.Question.select('id')
+        .include('flashcardProgress', (p) =>
+          p.select(
+            'id',
+            'status',
+            'intervalDays',
+            'streak',
+            'reviewCount',
+            'lapseCount',
+            'dueAt',
+            'lastReviewedAt',
+          ),
+        )
+        .first({ id: cardId })
+
+      if (!question) {
+        throw new FlashcardServiceError(
+          'CARD_NOT_FOUND',
+          'Câu hỏi tương ứng không tồn tại hoặc đã bị xóa.',
+        )
+      }
+
+      const nextState = computeNextSrsState(question.flashcardProgress, rating, {
+        now,
+        hadAgainInSession,
+      })
+
+      if (question.flashcardProgress) {
+        await tx.orm.public.QuestionFlashcardProgress.where({
+          id: question.flashcardProgress.id,
+        }).updateFirst({
+          status: nextState.status,
+          intervalDays: nextState.intervalDays,
+          streak: nextState.streak,
+          reviewCount: nextState.reviewCount,
+          lapseCount: nextState.lapseCount,
+          dueAt: nextState.dueAt,
+          lastReviewedAt: nextState.lastReviewedAt,
+          updatedAt: now,
+        })
+      } else {
+        await tx.orm.public.QuestionFlashcardProgress.create({
+          questionId: cardId,
+          status: nextState.status,
+          intervalDays: nextState.intervalDays,
+          streak: nextState.streak,
+          reviewCount: nextState.reviewCount,
+          lapseCount: nextState.lapseCount,
+          dueAt: nextState.dueAt,
+          lastReviewedAt: nextState.lastReviewedAt,
+        })
+      }
+
+      return {
+        cardId,
+        progress: toProgressView(nextState, now),
+      }
+    }
+
     const card = await tx.orm.public.Flashcard.select('id')
       .include('progress', (p) =>
         p.select(
@@ -702,6 +768,81 @@ export async function resetDeckProgress(
     }
 
     return { deckId, resetCount }
+  })
+}
+
+export async function setQuizSetFlashcardEnabled(
+  dbClient: PrismaDb,
+  rawInput: SetQuizSetFlashcardEnabledInput,
+): Promise<SetQuizSetFlashcardEnabledResult> {
+  const parsed = setQuizSetFlashcardEnabledSchema.safeParse(rawInput)
+  if (!parsed.success) {
+    throw new FlashcardServiceError(
+      'VALIDATION_ERROR',
+      parsed.error.issues[0]?.message ?? 'Dữ liệu bật/tắt Flashcard cho bộ đề không hợp lệ.',
+    )
+  }
+
+  const { quizSetId, enabled } = parsed.data
+  const existing = await dbClient.orm.public.QuizSet.select('id', 'title').first({ id: quizSetId })
+  if (!existing) {
+    throw new FlashcardServiceError(
+      'QUIZ_SET_NOT_FOUND',
+      'Bộ đề trắc nghiệm không tồn tại hoặc đã bị xóa.',
+    )
+  }
+
+  // Keep existing QuestionFlashcardProgress rows intact when disabling so re-enabling resumes SRS.
+  await dbClient.orm.public.QuizSet.where({ id: quizSetId }).updateFirst({
+    flashcardEnabled: enabled,
+  })
+
+  return {
+    quizSetId: existing.id,
+    flashcardEnabled: enabled,
+    title: existing.title,
+  }
+}
+
+export async function resetQuizSetFlashcardProgress(
+  dbClient: PrismaDb,
+  rawInput: ResetQuizSetFlashcardProgressInput,
+): Promise<ResetQuizSetFlashcardProgressResult> {
+  const parsed = resetQuizSetFlashcardProgressSchema.safeParse(rawInput)
+  if (!parsed.success) {
+    throw new FlashcardServiceError(
+      'VALIDATION_ERROR',
+      parsed.error.issues[0]?.message ?? 'Mã bộ đề cần đặt lại tiến độ SRS không hợp lệ.',
+    )
+  }
+
+  const { quizSetId } = parsed.data
+
+  return dbClient.transaction(async (tx) => {
+    const quizSet = await tx.orm.public.QuizSet.select('id').first({ id: quizSetId })
+    if (!quizSet) {
+      throw new FlashcardServiceError(
+        'QUIZ_SET_NOT_FOUND',
+        'Bộ đề trắc nghiệm không tồn tại hoặc đã bị xóa.',
+      )
+    }
+
+    const questions = await tx.orm.public.Question.where({ quizSetId }).select('id').all()
+    if (questions.length === 0) {
+      return { quizSetId, resetCount: 0 }
+    }
+
+    let resetCount = 0
+    for (const idChunk of chunkArray(
+      questions.map((q) => q.id),
+      IN_QUERY_CHUNK_SIZE,
+    )) {
+      resetCount += await tx.orm.public.QuestionFlashcardProgress.where((p) =>
+        p.questionId.in(idChunk),
+      ).deleteAndCount()
+    }
+
+    return { quizSetId, resetCount }
   })
 }
 

@@ -1,6 +1,7 @@
 'use client'
 
-import { LightbulbIcon, PencilIcon, RotateCwIcon } from 'lucide-react'
+import Link from 'next/link'
+import { LightbulbIcon, ListIcon, PencilIcon, RotateCwIcon } from 'lucide-react'
 import { MarkdownContent } from '@/components/markdown-content'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
@@ -14,9 +15,11 @@ export interface FlashcardFlipCardProps {
   showDeckTitle?: boolean
   isFlipped: boolean
   hintVisible: boolean
+  choicesVisible: boolean
   isRequeued: boolean
   onFlip: () => void
   onToggleHint: () => void
+  onToggleChoices: () => void
   onQuickEdit: () => void
 }
 
@@ -26,17 +29,24 @@ const STATUS_BADGE: Record<FlashcardStudyCard['progress']['status'], string> = {
   MASTERED: 'Đã thuộc',
 }
 
+const CHOICE_LABELS = ['A', 'B', 'C', 'D', 'E', 'F', 'G', 'H'] as const
+
 export function FlashcardFlipCard({
   card,
   showDeckTitle = false,
   isFlipped,
   hintVisible,
+  choicesVisible,
   isRequeued,
   onFlip,
   onToggleHint,
+  onToggleChoices,
   onQuickEdit,
 }: FlashcardFlipCardProps) {
   const hasHint = Boolean(card.hint && card.hint.trim().length > 0)
+  const choiceOptions = card.choiceOptions ?? []
+  const hasChoices = choiceOptions.length > 0
+  const isQuizCard = card.cardKind === 'quiz_question'
 
   return (
     <Card className="border-border bg-card shadow-xs transition-all duration-200">
@@ -53,6 +63,11 @@ export function FlashcardFlipCard({
               Ôn lại trong phiên
             </Badge>
           ) : null}
+          {isQuizCard ? (
+            <Badge variant="outline" className="text-xs font-normal">
+              Từ Trắc nghiệm
+            </Badge>
+          ) : null}
           {showDeckTitle ? (
             <Badge variant="outline" className="max-w-52 truncate text-xs font-normal">
               {card.deckTitle}
@@ -60,16 +75,29 @@ export function FlashcardFlipCard({
           ) : null}
         </div>
 
-        <Button
-          type="button"
-          variant="ghost"
-          size="xs"
-          onClick={onQuickEdit}
-          aria-label="Sửa nhanh thẻ này"
-        >
-          <PencilIcon data-icon="inline-start" aria-hidden="true" />
-          Sửa nhanh
-        </Button>
+        {isQuizCard && card.editHref ? (
+          <Button
+            variant="ghost"
+            size="xs"
+            render={<Link href={card.editHref} />}
+            nativeButton={false}
+            aria-label="Sửa câu hỏi bên Trắc nghiệm"
+          >
+            <PencilIcon data-icon="inline-start" aria-hidden="true" />
+            Sửa bên Trắc nghiệm
+          </Button>
+        ) : (
+          <Button
+            type="button"
+            variant="ghost"
+            size="xs"
+            onClick={onQuickEdit}
+            aria-label="Sửa nhanh thẻ này"
+          >
+            <PencilIcon data-icon="inline-start" aria-hidden="true" />
+            Sửa nhanh
+          </Button>
+        )}
       </CardHeader>
 
       <CardContent className="flex min-h-64 flex-col justify-center gap-5 py-6">
@@ -86,6 +114,30 @@ export function FlashcardFlipCard({
                   alt="Hình ảnh mặt trước thẻ Flashcard"
                   size="compact"
                 />
+              </div>
+            ) : null}
+
+            {hasChoices && choicesVisible ? (
+              <div className="border-border bg-muted/30 flex w-full max-w-xl flex-col gap-2 rounded-xl border p-3.5 text-left">
+                <div className="text-muted-foreground flex items-center gap-1.5 text-xs font-semibold uppercase">
+                  <ListIcon className="size-3.5" aria-hidden="true" />
+                  <span>Các phương án lựa chọn</span>
+                </div>
+                <ul className="flex flex-col gap-1.5">
+                  {choiceOptions.map((choiceText, idx) => (
+                    <li
+                      key={`${idx}-${choiceText.slice(0, 24)}`}
+                      className="border-border bg-card flex items-start gap-2.5 rounded-lg border px-3 py-2 text-sm"
+                    >
+                      <Badge variant="outline" className="mt-0.5 shrink-0 font-mono text-[11px]">
+                        {CHOICE_LABELS[idx] ?? String(idx + 1)}
+                      </Badge>
+                      <div className="min-w-0 flex-1">
+                        <MarkdownContent content={choiceText} compact />
+                      </div>
+                    </li>
+                  ))}
+                </ul>
               </div>
             ) : null}
 
@@ -127,11 +179,17 @@ export function FlashcardFlipCard({
       </CardContent>
 
       <CardFooter className="border-border flex flex-wrap items-center justify-between gap-2 border-t pt-4">
-        <div>
+        <div className="flex flex-wrap items-center gap-2">
           {!isFlipped && hasHint ? (
             <Button type="button" variant="outline" size="sm" onClick={onToggleHint}>
               <LightbulbIcon data-icon="inline-start" aria-hidden="true" />
               {hintVisible ? 'Ẩn gợi ý (H)' : 'Xem gợi ý (H)'}
+            </Button>
+          ) : null}
+          {!isFlipped && hasChoices ? (
+            <Button type="button" variant="outline" size="sm" onClick={onToggleChoices}>
+              <ListIcon data-icon="inline-start" aria-hidden="true" />
+              {choicesVisible ? 'Ẩn các phương án (C)' : 'Xem các phương án (C)'}
             </Button>
           ) : null}
         </div>

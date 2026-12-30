@@ -214,6 +214,7 @@ export async function exportFolderBranch(
       folderId: string
       title: string
       description: string | null
+      flashcardEnabled: boolean
     }> = []
     const flashcardDecks: Array<{
       id: string
@@ -224,7 +225,7 @@ export async function exportFolderBranch(
     for (const folderChunk of chunkIds(subtreeIds, IN_QUERY_CHUNK_SIZE)) {
       const [quizRows, deckRows] = await Promise.all([
         tx.orm.public.QuizSet.where((s) => s.folderId.in(folderChunk))
-          .select('id', 'folderId', 'title', 'description')
+          .select('id', 'folderId', 'title', 'description', 'flashcardEnabled')
           .orderBy([(s) => s.title.asc(), (s) => s.id.asc()])
           .all(),
         tx.orm.public.FlashcardDeck.where((d) => d.folderId.in(folderChunk))
@@ -422,6 +423,7 @@ export async function exportFolderBranch(
       const exportSet: ExportBranchQuizSetPayload = {
         title: set.title,
         description: set.description,
+        ...(set.flashcardEnabled ? { flashcardEnabled: true } : {}),
         tags: setTags,
         questions: questionsByQuizSetId.get(set.id) ?? [],
       }
@@ -502,6 +504,7 @@ export async function exportFullBackup(
       flashcardDeckTags,
       flashcards,
       flashcardProgresses,
+      questionFlashcardProgresses,
     ] = await Promise.all([
       tx.orm.public.Folder.select('id', 'name', 'parentId', 'position', 'createdAt', 'updatedAt')
         .orderBy([(f) => f.position.asc(), (f) => f.id.asc()])
@@ -514,6 +517,7 @@ export async function exportFullBackup(
         'folderId',
         'title',
         'description',
+        'flashcardEnabled',
         'createdAt',
         'updatedAt',
       )
@@ -630,6 +634,21 @@ export async function exportFullBackup(
       )
         .orderBy([(p) => p.createdAt.asc(), (p) => p.id.asc()])
         .all(),
+      tx.orm.public.QuestionFlashcardProgress.select(
+        'id',
+        'questionId',
+        'status',
+        'intervalDays',
+        'streak',
+        'reviewCount',
+        'lapseCount',
+        'dueAt',
+        'lastReviewedAt',
+        'createdAt',
+        'updatedAt',
+      )
+        .orderBy([(p) => p.createdAt.asc(), (p) => p.id.asc()])
+        .all(),
     ])
 
     return {
@@ -653,6 +672,7 @@ export async function exportFullBackup(
         folderId: s.folderId,
         title: s.title,
         description: s.description,
+        flashcardEnabled: s.flashcardEnabled,
         createdAt: s.createdAt.toISOString(),
         updatedAt: s.updatedAt.toISOString(),
       })),
@@ -755,6 +775,19 @@ export async function exportFullBackup(
         createdAt: p.createdAt.toISOString(),
         updatedAt: p.updatedAt.toISOString(),
       })),
+      questionFlashcardProgresses: questionFlashcardProgresses.map((p) => ({
+        id: p.id,
+        questionId: p.questionId,
+        status: p.status,
+        intervalDays: p.intervalDays,
+        streak: p.streak,
+        reviewCount: p.reviewCount,
+        lapseCount: p.lapseCount,
+        dueAt: p.dueAt ? p.dueAt.toISOString() : null,
+        lastReviewedAt: p.lastReviewedAt ? p.lastReviewedAt.toISOString() : null,
+        createdAt: p.createdAt.toISOString(),
+        updatedAt: p.updatedAt.toISOString(),
+      })),
     }
   })
 
@@ -820,6 +853,7 @@ export async function exportFullBackup(
       flashcardDeckTags: data.flashcardDeckTags.length,
       flashcards: data.flashcards.length,
       flashcardProgresses: data.flashcardProgresses.length,
+      questionFlashcardProgresses: data.questionFlashcardProgresses.length,
     },
     data,
     ...(embeddedAssets ? { assets: embeddedAssets } : {}),
@@ -858,6 +892,7 @@ export async function getBackupOverviewStats(
       flashcardDecks,
       flashcards,
       flashcardProgresses,
+      questionFlashcardProgresses,
       localImages,
     ] = await Promise.all([
       dbClient.orm.public.Folder.aggregate((a) => ({ count: a.count() })),
@@ -870,6 +905,7 @@ export async function getBackupOverviewStats(
       dbClient.orm.public.FlashcardDeck.aggregate((a) => ({ count: a.count() })),
       dbClient.orm.public.Flashcard.aggregate((a) => ({ count: a.count() })),
       dbClient.orm.public.FlashcardProgress.aggregate((a) => ({ count: a.count() })),
+      dbClient.orm.public.QuestionFlashcardProgress.aggregate((a) => ({ count: a.count() })),
       getLocalUploadStorageStats(dbClient, { uploadDir: options.uploadDir }),
     ])
 
@@ -885,6 +921,7 @@ export async function getBackupOverviewStats(
       flashcardDecks: flashcardDecks.count,
       flashcards: flashcards.count,
       flashcardProgresses: flashcardProgresses.count,
+      questionFlashcardProgresses: questionFlashcardProgresses.count,
       localImages,
     }
   } catch (error) {
@@ -900,6 +937,7 @@ export async function getBackupOverviewStats(
       flashcardDecks: 0,
       flashcards: 0,
       flashcardProgresses: 0,
+      questionFlashcardProgresses: 0,
       localImages: EMPTY_LOCAL_IMAGES_STATS,
       error:
         error instanceof Error ? error.message : 'Không thể đọc thống kê dữ liệu từ PostgreSQL.',

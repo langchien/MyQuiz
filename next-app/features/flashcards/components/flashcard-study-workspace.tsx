@@ -70,11 +70,16 @@ export function FlashcardStudyWorkspace({ session }: FlashcardStudyWorkspaceProp
     setState((prev) => ({ ...prev, hintVisible: !prev.hintVisible }))
   }, [])
 
+  const handleToggleChoices = React.useCallback(() => {
+    setState((prev) => ({ ...prev, choicesVisible: !prev.choicesVisible }))
+  }, [])
+
   const handleRate = React.useCallback(
     async (rating: FlashcardRating) => {
       if (!currentCard || !state.isFlipped || isSavingRating) return
 
       const cardId = currentCard.id
+      const cardKind = currentCard.cardKind ?? 'standalone'
       const hadAgain = state.hadAgainIds.includes(cardId)
 
       if (!updateSrsEnabled) {
@@ -86,6 +91,7 @@ export function FlashcardStudyWorkspace({ session }: FlashcardStudyWorkspaceProp
       try {
         const result = await recordFlashcardReviewAction({
           cardId,
+          cardKind,
           rating,
           hadAgainInSession: hadAgain,
         })
@@ -112,7 +118,7 @@ export function FlashcardStudyWorkspace({ session }: FlashcardStudyWorkspaceProp
   )
 
   const handleOpenQuickEdit = React.useCallback(() => {
-    if (currentCard) {
+    if (currentCard && currentCard.cardKind !== 'quiz_question') {
       setQuickEditCard(currentCard)
     }
   }, [currentCard])
@@ -121,8 +127,11 @@ export function FlashcardStudyWorkspace({ session }: FlashcardStudyWorkspaceProp
     enabled: !isFinished && !isEmptySession && !isSavingRating && quickEditCard === null,
     isFlipped: state.isFlipped,
     hasHint: Boolean(currentCard?.hint && currentCard.hint.trim().length > 0),
+    hasChoices: Boolean(currentCard?.choiceOptions && currentCard.choiceOptions.length > 0),
+    canQuickEdit: Boolean(currentCard && currentCard.cardKind !== 'quiz_question'),
     onFlip: handleFlip,
     onToggleHint: handleToggleHint,
+    onToggleChoices: handleToggleChoices,
     onRate: (rating) => {
       void handleRate(rating)
     },
@@ -209,9 +218,13 @@ export function FlashcardStudyWorkspace({ session }: FlashcardStudyWorkspaceProp
                 <ArrowLeftIcon data-icon="inline-start" aria-hidden="true" />
                 {session.backLabel}
               </Button>
-              {session.deckId && session.totalDeckCards > 0 ? (
+              {(session.freeStudyHref || session.deckId) && session.totalDeckCards > 0 ? (
                 <Button
-                  render={<Link href={`/flashcards/${session.deckId}/study?mode=free`} />}
+                  render={
+                    <Link
+                      href={session.freeStudyHref ?? `/flashcards/${session.deckId}/study?mode=free`}
+                    />
+                  }
                   nativeButton={false}
                 >
                   <PlayIcon data-icon="inline-start" aria-hidden="true" />
@@ -264,9 +277,11 @@ export function FlashcardStudyWorkspace({ session }: FlashcardStudyWorkspaceProp
               showDeckTitle={session.sourceKind !== 'deck'}
               isFlipped={state.isFlipped}
               hintVisible={state.hintVisible}
+              choicesVisible={state.choicesVisible}
               isRequeued={currentHadAgain}
               onFlip={handleFlip}
               onToggleHint={handleToggleHint}
+              onToggleChoices={handleToggleChoices}
               onQuickEdit={handleOpenQuickEdit}
             />
 

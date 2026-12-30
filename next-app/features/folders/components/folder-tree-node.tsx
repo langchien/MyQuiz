@@ -15,6 +15,7 @@ import {
   PencilIcon,
   PlayIcon,
   PlusIcon,
+  PowerOffIcon,
   Trash2Icon,
 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
@@ -50,6 +51,8 @@ export interface FolderTreeNodeCallbacks {
   onExportFlashcardDeck?: (deck: SidebarFlashcardDeckItem) => void
   onMoveFlashcardDeck?: (deck: SidebarFlashcardDeckItem) => void
   onDeleteFlashcardDeck?: (deck: SidebarFlashcardDeckItem) => void
+  onOpenQuizSetFromFlashcard?: (deck: SidebarFlashcardDeckItem) => void
+  onDisableQuizFlashcard?: (deck: SidebarFlashcardDeckItem) => void
   onNavigate?: () => void
 }
 
@@ -279,11 +282,13 @@ export function FolderTreeNodeItem({
                 )
               })
             : node.flashcardDecks.map((deck) => {
+                const isQuizDeck = deck.sourceKind === 'quiz_set'
                 const isActiveDeck = activeFlashcardDeckId === deck.id
                 const deckIndentPx = Math.min(depth + 1, MAX_INDENT_DEPTH) * INDENT_STEP_PX + 24
+                const deckHref = isQuizDeck ? `/flashcards/quiz/${deck.id}` : `/flashcards/${deck.id}`
 
                 return (
-                  <li key={deck.id}>
+                  <li key={`${deck.sourceKind ?? 'standalone'}:${deck.id}`}>
                     <div
                       className={cn(
                         'group/set flex items-center gap-0.5 rounded-xl pr-1 transition-colors',
@@ -294,9 +299,9 @@ export function FolderTreeNodeItem({
                       style={{ paddingLeft: `${deckIndentPx}px` }}
                     >
                       <Link
-                        href={`/flashcards/${deck.id}`}
+                        href={deckHref}
                         onClick={callbacks.onNavigate}
-                        title={deck.title}
+                        title={isQuizDeck ? `${deck.title} (Từ Trắc nghiệm)` : deck.title}
                         className="focus-visible:ring-sidebar-ring flex min-w-0 flex-1 items-center gap-2 rounded-lg py-1.5 pr-1 text-sm outline-none focus-visible:ring-2"
                       >
                         <LayersIcon
@@ -320,7 +325,7 @@ export function FolderTreeNodeItem({
                         >
                           <MoreHorizontalIcon aria-hidden="true" />
                         </DropdownMenuTrigger>
-                        <DropdownMenuContent align="end" sideOffset={4} className="min-w-44">
+                        <DropdownMenuContent align="end" sideOffset={4} className="min-w-48">
                           <DropdownMenuGroup>
                             <DropdownMenuItem
                               onClick={() => callbacks.onStudyFlashcardDeck?.(deck)}
@@ -328,30 +333,54 @@ export function FolderTreeNodeItem({
                               <PlayIcon aria-hidden="true" />
                               Học ngay
                             </DropdownMenuItem>
-                            <DropdownMenuItem onClick={() => callbacks.onEditFlashcardDeck?.(deck)}>
-                              <PencilIcon aria-hidden="true" />
-                              Chỉnh sửa bộ thẻ
-                            </DropdownMenuItem>
-                            <DropdownMenuItem
-                              onClick={() => callbacks.onExportFlashcardDeck?.(deck)}
-                            >
-                              <DownloadIcon aria-hidden="true" />
-                              Xuất JSON (.json)
-                            </DropdownMenuItem>
-                            <DropdownMenuItem onClick={() => callbacks.onMoveFlashcardDeck?.(deck)}>
-                              <FolderInputIcon aria-hidden="true" />
-                              Di chuyển sang thư mục khác...
-                            </DropdownMenuItem>
+                            {isQuizDeck ? (
+                              <DropdownMenuItem
+                                onClick={() => callbacks.onOpenQuizSetFromFlashcard?.(deck)}
+                              >
+                                <FileTextIcon aria-hidden="true" />
+                                Mở bộ đề Trắc nghiệm
+                              </DropdownMenuItem>
+                            ) : (
+                              <>
+                                <DropdownMenuItem
+                                  onClick={() => callbacks.onEditFlashcardDeck?.(deck)}
+                                >
+                                  <PencilIcon aria-hidden="true" />
+                                  Chỉnh sửa bộ thẻ
+                                </DropdownMenuItem>
+                                <DropdownMenuItem
+                                  onClick={() => callbacks.onExportFlashcardDeck?.(deck)}
+                                >
+                                  <DownloadIcon aria-hidden="true" />
+                                  Xuất JSON (.json)
+                                </DropdownMenuItem>
+                                <DropdownMenuItem
+                                  onClick={() => callbacks.onMoveFlashcardDeck?.(deck)}
+                                >
+                                  <FolderInputIcon aria-hidden="true" />
+                                  Di chuyển sang thư mục khác...
+                                </DropdownMenuItem>
+                              </>
+                            )}
                           </DropdownMenuGroup>
                           <DropdownMenuSeparator />
                           <DropdownMenuGroup>
-                            <DropdownMenuItem
-                              variant="destructive"
-                              onClick={() => callbacks.onDeleteFlashcardDeck?.(deck)}
-                            >
-                              <Trash2Icon aria-hidden="true" />
-                              Xóa bộ thẻ
-                            </DropdownMenuItem>
+                            {isQuizDeck ? (
+                              <DropdownMenuItem
+                                onClick={() => callbacks.onDisableQuizFlashcard?.(deck)}
+                              >
+                                <PowerOffIcon aria-hidden="true" />
+                                Tắt Flashcard cho bộ đề này
+                              </DropdownMenuItem>
+                            ) : (
+                              <DropdownMenuItem
+                                variant="destructive"
+                                onClick={() => callbacks.onDeleteFlashcardDeck?.(deck)}
+                              >
+                                <Trash2Icon aria-hidden="true" />
+                                Xóa bộ thẻ
+                              </DropdownMenuItem>
+                            )}
                           </DropdownMenuGroup>
                         </DropdownMenuContent>
                       </DropdownMenu>

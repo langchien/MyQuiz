@@ -82,8 +82,9 @@ export function BackupPreviewPanel({
       },
       {
         label: 'Tiến độ SRS Flashcard',
-        backup: validation.stats.flashcardProgresses,
-        current: currentStats.flashcardProgresses,
+        backup:
+          validation.stats.flashcardProgresses + validation.stats.questionFlashcardProgresses,
+        current: currentStats.flashcardProgresses + currentStats.questionFlashcardProgresses,
       },
     ]
   }, [currentStats, validation.stats])
@@ -260,7 +261,11 @@ export function BackupPreviewPanel({
               <strong>{restoreResult.restored.mistakeRecords}</strong> bản ghi Kho câu sai và{' '}
               <strong>{restoreResult.restored.flashcardDecks}</strong> bộ thẻ Flashcard (
               <strong>{restoreResult.restored.flashcards}</strong> thẻ,{' '}
-              <strong>{restoreResult.restored.flashcardProgresses}</strong> tiến độ SRS).
+              <strong>
+                {restoreResult.restored.flashcardProgresses +
+                  restoreResult.restored.questionFlashcardProgresses}
+              </strong>{' '}
+              tiến độ SRS).
             </p>
             {restoreResult.assets.restored > 0 || restoreResult.assets.skippedExisting > 0 ? (
               <p>

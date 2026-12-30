@@ -135,13 +135,24 @@ export function QuickSearchPalette({ open, onOpenChange, items }: QuickSearchPal
             <CommandGroup heading="Bộ thẻ Flashcard">
               {items.flashcardDecks.map((deck) => (
                 <CommandItem
-                  key={deck.id}
-                  value={`deck:${deck.id}`}
+                  key={`${deck.sourceKind ?? 'standalone'}:${deck.id}`}
+                  value={`deck:${deck.sourceKind ?? 'standalone'}:${deck.id}`}
                   keywords={[deck.title, deck.folderPath, 'flashcard']}
-                  onSelect={() => go(`/flashcards/${deck.id}`)}
+                  onSelect={() =>
+                    go(
+                      deck.sourceKind === 'quiz_set'
+                        ? `/flashcards/quiz/${deck.id}`
+                        : `/flashcards/${deck.id}`,
+                    )
+                  }
                 >
                   <LayersIcon aria-hidden="true" />
                   <span className="min-w-0 flex-1 truncate">{deck.title}</span>
+                  {deck.sourceKind === 'quiz_set' ? (
+                    <Badge variant="outline" className="shrink-0 text-[10px] font-normal">
+                      Từ Trắc nghiệm
+                    </Badge>
+                  ) : null}
                   <CommandShortcut className="max-w-44 shrink-0 truncate tracking-normal">
                     {deck.folderPath}
                   </CommandShortcut>

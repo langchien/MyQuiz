@@ -23,6 +23,8 @@ import {
   EmptyTitle,
 } from '@/components/ui/empty'
 import { Separator } from '@/components/ui/separator'
+import { QuizSetFlashcardBar } from '@/features/flashcards/public-client'
+import { getQuizSetFlashcardSummary } from '@/features/flashcards/quiz-queries'
 import { QuizSetDetailActions } from '@/features/folders/components/quiz-set-detail-actions'
 import { getQuizSetDetail, getSidebarFolderTree } from '@/features/folders/queries'
 import { QuizSetTagBar } from '@/features/tags/public-client'
@@ -38,10 +40,11 @@ const dateTimeFormatter = new Intl.DateTimeFormat('vi-VN', {
 
 export default async function QuizSetDetailPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params
-  const [detail, sidebarData, tagData] = await Promise.all([
+  const [detail, sidebarData, tagData, flashcardSummary] = await Promise.all([
     getQuizSetDetail(id),
     getSidebarFolderTree(),
     getSidebarTags(),
+    getQuizSetFlashcardSummary(id),
   ])
 
   if (!detail) {
@@ -118,6 +121,15 @@ export default async function QuizSetDetailPage({ params }: { params: Promise<{ 
           />
         </div>
       </div>
+
+      {flashcardSummary ? (
+        <QuizSetFlashcardBar
+          quizSetId={detail.quizSet.id}
+          initialEnabled={flashcardSummary.flashcardEnabled}
+          eligibleCardCount={flashcardSummary.eligibleCardCount}
+          dueCount={flashcardSummary.dueCount}
+        />
+      ) : null}
 
       <Separator />
 

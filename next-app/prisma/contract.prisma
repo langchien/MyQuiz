@@ -57,12 +57,13 @@ model Folder {
 }
 
 model QuizSet {
-  id          Uuid               @id @onCreate(uuid(7))
-  folderId    Uuid               @map("folder_id")
-  title       String
-  description String?
-  createdAt   temporal.CreatedAt @default(now()) @map("created_at")
-  updatedAt   temporal.UpdatedAt @default(now()) @map("updated_at")
+  id               Uuid               @id @onCreate(uuid(7))
+  folderId         Uuid               @map("folder_id")
+  title            String
+  description      String?
+  flashcardEnabled Boolean            @default(false) @map("flashcard_enabled")
+  createdAt        temporal.CreatedAt @default(now()) @map("created_at")
+  updatedAt        temporal.CreatedAt @default(now()) @map("updated_at")
 
   folder      Folder        @relation(fields: [folderId], references: [id], onDelete: Restrict)
   questions   Question[]
@@ -70,6 +71,7 @@ model QuizSet {
   quizSetTags QuizSetTag[]
 
   @@index([folderId, sort(updatedAt, Desc)])
+  @@index([flashcardEnabled])
   @@map("quiz_sets")
 }
 
@@ -114,10 +116,11 @@ model Question {
   createdAt           temporal.CreatedAt @default(now()) @map("created_at")
   updatedAt           temporal.UpdatedAt @default(now()) @map("updated_at")
 
-  quizSet        QuizSet          @relation(fields: [quizSetId], references: [id], onDelete: Cascade)
-  options        QuestionOption[]
-  attemptAnswers AttemptAnswer[]
-  mistakeRecord  MistakeRecord?
+  quizSet           QuizSet                    @relation(fields: [quizSetId], references: [id], onDelete: Cascade)
+  options           QuestionOption[]
+  attemptAnswers    AttemptAnswer[]
+  mistakeRecord     MistakeRecord?
+  flashcardProgress QuestionFlashcardProgress?
 
   @@index([quizSetId, position])
   @@map("questions")
@@ -264,4 +267,25 @@ model FlashcardProgress {
   @@index([status, dueAt])
   @@index([dueAt])
   @@map("flashcard_progresses")
+}
+
+model QuestionFlashcardProgress {
+  id             Uuid               @id @onCreate(uuid(7))
+  questionId     Uuid               @unique @map("question_id")
+  status         FlashcardStatus    @default(NEW)
+  intervalDays   Int                @default(0) @map("interval_days")
+  streak         Int                @default(0)
+  reviewCount    Int                @default(0) @map("review_count")
+  lapseCount     Int                @default(0) @map("lapse_count")
+  dueAt          DateTime?          @map("due_at")
+  lastReviewedAt DateTime?          @map("last_reviewed_at")
+  createdAt      temporal.CreatedAt @default(now()) @map("created_at")
+  updatedAt      temporal.CreatedAt @default(now()) @map("updated_at")
+
+  question Question @relation(fields: [questionId], references: [id], onDelete: Cascade)
+
+  @@check(expression: sql`interval_days >= 0 AND streak >= 0 AND review_count >= 0 AND lapse_count >= 0`, name: "question_flashcard_progresses_counters_non_negative")
+  @@index([status, dueAt])
+  @@index([dueAt])
+  @@map("question_flashcard_progresses")
 }

@@ -50,6 +50,7 @@ function makeValidFullBackup(): FullBackupExportPayload {
       flashcardDeckTags: 0,
       flashcards: 0,
       flashcardProgresses: 0,
+      questionFlashcardProgresses: 0,
     },
     data: {
       folders: [
@@ -85,6 +86,7 @@ function makeValidFullBackup(): FullBackupExportPayload {
           folderId: UUID.folderChild,
           title: 'Kanji cơ bản',
           description: 'Ôn tập N4',
+          flashcardEnabled: false,
           createdAt: ISO,
           updatedAt: ISO,
         },
@@ -168,6 +170,7 @@ function makeValidFullBackup(): FullBackupExportPayload {
       flashcardDeckTags: [],
       flashcards: [],
       flashcardProgresses: [],
+      questionFlashcardProgresses: [],
     },
   }
 }

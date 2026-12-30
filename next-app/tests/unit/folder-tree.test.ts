@@ -131,9 +131,18 @@ describe('buildFolderTree & tree queries', () => {
     )
     assert.deepEqual(getFolderAncestors(SAMPLE_FOLDERS, '01950000-0000-7000-8000-999999999999'), [])
 
-    const tree = buildFolderTree(SAMPLE_FOLDERS, SAMPLE_SETS)
+    const tree = buildFolderTree(SAMPLE_FOLDERS, SAMPLE_SETS, [
+      {
+        id: '01950000-0000-7000-8000-000000000201',
+        folderId: ID_KANJI,
+        title: 'Quiz opt-in',
+        updatedAt: '2026-12-30T10:00:00.000Z',
+        sourceKind: 'quiz_set',
+      },
+    ])
     const jpNode = findFolderNodeInTree(tree, ID_JP)!
     const stats = computeSubtreeStats(jpNode)
+    // Opt-in QuizSet in flashcardDecks must NOT be double-counted as a standalone FlashcardDeck
     assert.deepEqual(stats, {
       subfolderCount: 4,
       quizSetCount: 2,

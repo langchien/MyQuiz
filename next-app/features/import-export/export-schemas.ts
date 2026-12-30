@@ -63,6 +63,7 @@ export interface BackupOverviewStats {
   flashcardDecks: number
   flashcards: number
   flashcardProgresses: number
+  questionFlashcardProgresses: number
   localImages: LocalUploadStorageStats
   error?: string
 }
@@ -122,6 +123,7 @@ export interface RestoreFullBackupResult {
     flashcardDeckTags: number
     flashcards: number
     flashcardProgresses: number
+    questionFlashcardProgresses: number
   }
   skipped: {
     folders: number
@@ -135,6 +137,7 @@ export interface RestoreFullBackupResult {
     flashcardDecks: number
     flashcards: number
     flashcardProgresses: number
+    questionFlashcardProgresses: number
   }
   assets: {
     restored: number

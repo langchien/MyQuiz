@@ -6,7 +6,13 @@ import { after, before, beforeEach, describe, it } from 'node:test'
 import {
   fetchDueFlashcardCount,
   fetchFlashcardDeckDetail,
+  fetchFlashcardOverviewData,
 } from '../../features/flashcards/queries'
+import {
+  fetchQuizFlashcardDetail,
+  fetchQuizFlashcardStudyData,
+  fetchQuizSetFlashcardSummary,
+} from '../../features/flashcards/quiz-queries'
 import {
   createFlashcard,
   createFlashcardDeck,
@@ -18,14 +24,21 @@ import {
   recordFlashcardReview,
   reorderFlashcards,
   resetDeckProgress,
+  resetQuizSetFlashcardProgress,
   setFlashcardDeckTags,
+  setQuizSetFlashcardEnabled,
   updateFlashcard,
 } from '../../features/flashcards/service'
+import { updateQuestion } from '../../features/editor/service'
 import { createFolder, deleteFolder } from '../../features/folders/service'
+import { buildFolderTree } from '../../features/folders/tree'
+import { saveQuizAttempt } from '../../features/history/service'
 import { exportFolderBranch, exportFullBackup } from '../../features/import-export/export-service'
 import { importFolderBranch, restoreFullBackup } from '../../features/import-export/restore-service'
 import { importQuizSet } from '../../features/import-export/service'
+import { fetchSidebarTags } from '../../features/tags/queries'
 import { deleteTag } from '../../features/tags/service'
+import { EXPORT_SCHEMA_VERSION } from '../../lib/export-json-schema'
 import {
   cleanupUnreferencedUploads,
   deleteUploadedImageIfUnreferenced,
@@ -299,7 +312,7 @@ describe('Flashcards Integration (M14)', () => {
       includeAssets: true,
       uploadDir: tmpUploadDir,
     })
-    assert.equal(backup.payload.schemaVersion, 5)
+    assert.equal(backup.payload.schemaVersion, EXPORT_SCHEMA_VERSION)
     assert.equal(backup.payload.stats.flashcardDecks, 4)
     assert.equal(backup.payload.stats.flashcards, 8)
     assert.equal(backup.payload.stats.flashcardProgresses, 1)
@@ -334,5 +347,186 @@ describe('Flashcards Integration (M14)', () => {
     assert.equal(mergedAgain.restored.flashcardDecks, 0)
     assert.equal(mergedAgain.skipped.flashcardDecks, 4)
     assert.equal(mergedAgain.skipped.flashcardProgresses, 1)
+  })
+
+  it('supports Hybrid QuizSet opt-in Flashcard (shared content, independent SRS, disable preserves SRS, backup v6 round-trip)', async () => {
+    const folder = await createFolder(testDb, { name: 'Kho Hybrid', parentId: null })
+    const importedQuiz = await importQuizSet(testDb, {
+      folderId: folder.id,
+      newTagNames: ['hybrid-tag'],
+      rawJson: JSON.stringify({
+        title: 'Đề Hybrid 4 dạng bài',
+        description: 'Kiểm thử bật/tắt Flashcard trên QuizSet',
+        tags: ['hybrid-tag'],
+        questions: [
+          {
+            type: 'SINGLE_CHOICE',
+            question: 'Q1: Mã 201 có nghĩa là gì?',
+            hint: 'Liên quan đến tạo mới',
+            options: [
+              { text: 'Created', isCorrect: true, explanation: 'Đã tạo mới.' },
+              { text: 'Accepted', isCorrect: false, explanation: 'Chưa xong.' },
+            ],
+          },
+          {
+            type: 'FILL_BLANK',
+            question: 'Q2: Header trả URI mới là ____.',
+            acceptedAnswers: ['Location'],
+            caseSensitive: false,
+            explanation: 'Dùng với 201.',
+          },
+        ],
+      }),
+    })
+
+    const quizSetId = importedQuiz.quizSetId
+    const t0 = new Date('2026-12-30T10:00:00.000Z')
+
+    // By default flashcardEnabled = false -> NOT counted in Flashcard due count or tags
+    const beforeSummary = await fetchQuizSetFlashcardSummary(testDb, quizSetId, t0)
+    assert.equal(beforeSummary?.flashcardEnabled, false)
+    assert.equal(beforeSummary?.eligibleCardCount, 2)
+    assert.equal((await fetchDueFlashcardCount(testDb, t0)).dueCount, 0)
+    const tagsBefore = await fetchSidebarTags(testDb)
+    assert.equal(tagsBefore.tags[0]?.flashcardDeckCount, 0)
+
+    // Enable Flashcard opt-in on this QuizSet
+    const enabled = await setQuizSetFlashcardEnabled(testDb, { quizSetId, enabled: true })
+    assert.equal(enabled.flashcardEnabled, true)
+
+    assert.equal((await fetchDueFlashcardCount(testDb, t0)).dueCount, 2)
+    const tagsAfter = await fetchSidebarTags(testDb)
+    assert.equal(tagsAfter.tags[0]?.flashcardDeckCount, 1)
+
+    const flatFolders = [{ id: folder.id, name: folder.name, parentId: null, position: 0 }]
+    const overview = await fetchFlashcardOverviewData(
+      testDb,
+      buildFolderTree(flatFolders, [], []),
+      flatFolders,
+      t0,
+    )
+    assert.equal(overview.totalDecks, 1)
+    assert.equal(overview.totalCards, 2)
+    assert.equal(overview.dueCards, 2)
+    assert.equal(overview.recentDueDecks[0]?.sourceKind, 'quiz_set')
+    assert.equal(overview.recentDueDecks[0]?.href, `/flashcards/quiz/${quizSetId}`)
+
+    // Study projection hides choices on front, exposes choiceOptions for SINGLE_CHOICE and [] for FILL_BLANK
+    const studyData = await fetchQuizFlashcardStudyData(testDb, quizSetId, 'due', t0)
+    assert.equal(studyData?.flashcardEnabled, true)
+    assert.equal(studyData?.session.cards.length, 2)
+    const q1Card = studyData!.session.cards[0]!
+    const q2Card = studyData!.session.cards[1]!
+    assert.equal(q1Card.cardKind, 'quiz_question')
+    assert.equal(q1Card.front.includes('Created'), false)
+    assert.equal(q1Card.choiceOptions?.length, 2)
+    assert.deepEqual(q2Card.choiceOptions, [])
+
+    // Record SRS review on Q1 -> stored in QuestionFlashcardProgress, independent of QuizAttempt & MistakeRecord
+    const reviewRes = await recordFlashcardReview(
+      testDb,
+      { cardId: q1Card.id, cardKind: 'quiz_question', rating: 'GOOD', hadAgainInSession: false },
+      { now: t0 },
+    )
+    assert.equal(reviewRes.progress.intervalDays, 1)
+    assert.equal(reviewRes.progress.isDue, false)
+    assert.equal((await fetchDueFlashcardCount(testDb, t0)).dueCount, 1)
+    assert.equal((await testDb.orm.public.QuizAttempt.select('id').all()).length, 0)
+    assert.equal((await testDb.orm.public.MistakeRecord.select('id').all()).length, 0)
+
+    // Save a wrong QuizAttempt on Q1 -> MistakeRecord becomes ACTIVE, SRS progress stays UNCHANGED (independent!)
+    const q1Opts = await testDb.orm.public.QuestionOption.where({ questionId: q1Card.id })
+      .select('id', 'isCorrect')
+      .all()
+    const wrongOpt = q1Opts.find((o) => !o.isCorrect)!
+    await saveQuizAttempt(testDb, {
+      attemptId: crypto.randomUUID(),
+      quizSetId,
+      sourceType: 'QUIZ_SET',
+      sourceTitle: 'Đề Hybrid 4 dạng bài',
+      completedAtIso: t0.toISOString(),
+      answers: [
+        {
+          questionId: q1Card.id,
+          selectedOptionIds: [wrongOpt.id],
+          isCorrect: false,
+          usedHint: false,
+          answeredAtIso: t0.toISOString(),
+        },
+      ],
+    })
+
+    // Edit Q1 via Quiz Editor -> Flashcard detail updates content immediately while keeping SRS progress!
+    const q1FullOpts = await testDb.orm.public.QuestionOption.where({ questionId: q1Card.id })
+      .select('id', 'text', 'isCorrect', 'explanation')
+      .all()
+    await updateQuestion(testDb, {
+      questionId: q1Card.id,
+      type: 'SINGLE_CHOICE',
+      content: 'Q1 (Đã sửa): Mã HTTP 201 nghĩa là gì?',
+      hint: 'Tạo mới tài nguyên',
+      explanation: 'Giải thích mới.',
+      imageUrl: null,
+      explanationImageUrl: null,
+      caseSensitive: false,
+      options: q1FullOpts.map((o) => ({
+        id: o.id,
+        text: o.text,
+        isCorrect: o.isCorrect,
+        explanation: o.explanation,
+      })),
+    })
+
+    const detailAfterEdit = await fetchQuizFlashcardDetail(testDb, quizSetId, flatFolders, t0)
+    assert.equal(detailAfterEdit?.cards[0]?.front, 'Q1 (Đã sửa): Mã HTTP 201 nghĩa là gì?')
+    assert.equal(detailAfterEdit?.cards[0]?.progress.intervalDays, 1)
+    assert.equal(detailAfterEdit?.cards[0]?.progress.isDue, false)
+
+    // Disable Flashcard -> hidden from due count & tags, but SRS progress is PRESERVED on re-enable!
+    await setQuizSetFlashcardEnabled(testDb, { quizSetId, enabled: false })
+    assert.equal((await fetchDueFlashcardCount(testDb, t0)).dueCount, 0)
+    assert.equal((await fetchSidebarTags(testDb)).tags[0]?.flashcardDeckCount, 0)
+
+    await setQuizSetFlashcardEnabled(testDb, { quizSetId, enabled: true })
+    assert.equal((await fetchDueFlashcardCount(testDb, t0)).dueCount, 1)
+    const detailAfterReenable = await fetchQuizFlashcardDetail(testDb, quizSetId, flatFolders, t0)
+    assert.equal(detailAfterReenable?.cards[0]?.progress.intervalDays, 1)
+
+    // Level 2 Folder Branch preserves flashcardEnabled=true
+    const branch = await exportFolderBranch(testDb, folder.id)
+    assert.equal(branch.payload.rootFolder.quizSets[0]?.flashcardEnabled, true)
+
+    // Level 3 Backup v6 round-trips flashcardEnabled & questionFlashcardProgresses (replace & merge)
+    const backup = await exportFullBackup(testDb, { includeAssets: false })
+    assert.equal(backup.payload.schemaVersion, EXPORT_SCHEMA_VERSION)
+    assert.equal(backup.payload.stats.questionFlashcardProgresses, 1)
+    const backupRaw = JSON.stringify(backup.payload)
+
+    await resetTestDatabase(testDb)
+    const replaced = await restoreFullBackup(testDb, {
+      kind: 'full_backup',
+      rawJson: backupRaw,
+      mode: 'replace',
+      confirmReplace: true,
+    })
+    assert.equal(replaced.restored.questionFlashcardProgresses, 1)
+    const restoredDetail = await fetchQuizFlashcardDetail(testDb, quizSetId, flatFolders, t0)
+    assert.equal(restoredDetail?.quizSet.flashcardEnabled, true)
+    assert.equal(restoredDetail?.cards[0]?.progress.intervalDays, 1)
+
+    const merged = await restoreFullBackup(testDb, {
+      kind: 'full_backup',
+      rawJson: backupRaw,
+      mode: 'merge',
+    })
+    assert.equal(merged.restored.questionFlashcardProgresses, 0)
+    assert.equal(merged.skipped.questionFlashcardProgresses, 1)
+
+    // Reset SRS clears ONLY QuestionFlashcardProgress while preserving MistakeRecord & QuizAttempt
+    const resetRes = await resetQuizSetFlashcardProgress(testDb, { quizSetId })
+    assert.equal(resetRes.resetCount, 1)
+    assert.equal((await fetchDueFlashcardCount(testDb, t0)).dueCount, 2)
+    assert.equal((await testDb.orm.public.QuizAttempt.select('id').all()).length, 1)
+    assert.equal((await testDb.orm.public.MistakeRecord.select('id').all()).length, 1)
   })
 })

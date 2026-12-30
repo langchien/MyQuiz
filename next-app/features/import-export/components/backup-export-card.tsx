@@ -36,7 +36,10 @@ export function BackupExportCard({
     { label: 'Kho câu sai', value: stats.mistakeRecords },
     { label: 'Bộ thẻ Flashcard', value: stats.flashcardDecks },
     { label: 'Thẻ Flashcard', value: stats.flashcards },
-    { label: 'Tiến độ SRS', value: stats.flashcardProgresses },
+    {
+      label: 'Tiến độ SRS',
+      value: stats.flashcardProgresses + stats.questionFlashcardProgresses,
+    },
   ]
 
   const hasLocalImages = stats.localImages.referencedFiles > 0

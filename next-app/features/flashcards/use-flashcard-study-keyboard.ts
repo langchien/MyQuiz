@@ -14,8 +14,11 @@ export interface UseFlashcardStudyKeyboardParams {
   enabled: boolean
   isFlipped: boolean
   hasHint: boolean
+  hasChoices: boolean
+  canQuickEdit: boolean
   onFlip: () => void
   onToggleHint: () => void
+  onToggleChoices: () => void
   onRate: (rating: FlashcardRating) => void
   onQuickEdit: () => void
 }
@@ -24,8 +27,11 @@ export function useFlashcardStudyKeyboard({
   enabled,
   isFlipped,
   hasHint,
+  hasChoices,
+  canQuickEdit,
   onFlip,
   onToggleHint,
+  onToggleChoices,
   onRate,
   onQuickEdit,
 }: UseFlashcardStudyKeyboardParams) {
@@ -58,7 +64,13 @@ export function useFlashcardStudyKeyboard({
         return
       }
 
-      if (key.toLowerCase() === 'e') {
+      if (key.toLowerCase() === 'c' && hasChoices && !isFlipped) {
+        event.preventDefault()
+        onToggleChoices()
+        return
+      }
+
+      if (key.toLowerCase() === 'e' && canQuickEdit) {
         event.preventDefault()
         onQuickEdit()
         return
@@ -80,5 +92,16 @@ export function useFlashcardStudyKeyboard({
 
     window.addEventListener('keydown', handleKeyDown)
     return () => window.removeEventListener('keydown', handleKeyDown)
-  }, [enabled, hasHint, isFlipped, onFlip, onQuickEdit, onRate, onToggleHint])
+  }, [
+    canQuickEdit,
+    enabled,
+    hasChoices,
+    hasHint,
+    isFlipped,
+    onFlip,
+    onQuickEdit,
+    onRate,
+    onToggleChoices,
+    onToggleHint,
+  ])
 }

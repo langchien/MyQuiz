@@ -296,6 +296,7 @@ export async function importFolderBranch(
           folderId: createdFolder.id,
           title: quizSet.title,
           description: quizSet.description,
+          flashcardEnabled: quizSet.flashcardEnabled,
         })
         quizSetCount += 1
 
@@ -645,7 +646,8 @@ export async function restoreFullBackup(
         if (c.backImageUrl) previousImageUrls.push(c.backImageUrl)
       }
 
-      // 1. Clear all 13 tables in reverse FK order
+      // 1. Clear all 14 tables in reverse FK order
+      await tx.orm.public.QuestionFlashcardProgress.where(all()).deleteAll()
       await tx.orm.public.FlashcardProgress.where(all()).deleteAll()
       await tx.orm.public.Flashcard.where(all()).deleteAll()
       await tx.orm.public.FlashcardDeckTag.where(all()).deleteAll()
@@ -697,6 +699,7 @@ export async function restoreFullBackup(
           folderId: s.folderId,
           title: s.title,
           description: s.description,
+          flashcardEnabled: s.flashcardEnabled,
           createdAt: new Date(s.createdAt),
           updatedAt: new Date(s.updatedAt),
         })),
@@ -871,6 +874,26 @@ export async function restoreFullBackup(
         await tx.orm.public.FlashcardProgress.createAndCount(chunk)
       }
 
+      // 12. Re-insert QuestionFlashcardProgresses (v6+)
+      for (const chunk of chunkArray(
+        data.questionFlashcardProgresses.map((p) => ({
+          id: p.id,
+          questionId: p.questionId,
+          status: p.status,
+          intervalDays: p.intervalDays,
+          streak: p.streak,
+          reviewCount: p.reviewCount,
+          lapseCount: p.lapseCount,
+          dueAt: p.dueAt ? new Date(p.dueAt) : null,
+          lastReviewedAt: p.lastReviewedAt ? new Date(p.lastReviewedAt) : null,
+          createdAt: new Date(p.createdAt),
+          updatedAt: new Date(p.updatedAt),
+        })),
+        INSERT_CHUNK_SIZE,
+      )) {
+        await tx.orm.public.QuestionFlashcardProgress.createAndCount(chunk)
+      }
+
       return {
         kind: 'full_backup' as const,
         mode: 'replace' as const,
@@ -890,6 +913,7 @@ export async function restoreFullBackup(
           flashcardDeckTags: data.flashcardDeckTags.length,
           flashcards: data.flashcards.length,
           flashcardProgresses: data.flashcardProgresses.length,
+          questionFlashcardProgresses: data.questionFlashcardProgresses.length,
         },
         skipped: {
           folders: 0,
@@ -903,6 +927,7 @@ export async function restoreFullBackup(
           flashcardDecks: 0,
           flashcards: 0,
           flashcardProgresses: 0,
+          questionFlashcardProgresses: 0,
         },
       }
     })
@@ -936,6 +961,7 @@ export async function restoreFullBackup(
       existingFlashcardDeckTags,
       existingFlashcards,
       existingFlashcardProgresses,
+      existingQuestionFlashcardProgresses,
     ] = await Promise.all([
       tx.orm.public.Folder.select('id', 'name', 'parentId', 'position').all(),
       tx.orm.public.Tag.select('id', 'normalizedName').all(),
@@ -950,6 +976,7 @@ export async function restoreFullBackup(
       tx.orm.public.FlashcardDeckTag.select('deckId', 'tagId').all(),
       tx.orm.public.Flashcard.select('id').all(),
       tx.orm.public.FlashcardProgress.select('id', 'flashcardId').all(),
+      tx.orm.public.QuestionFlashcardProgress.select('id', 'questionId').all(),
     ])
 
     const dbFolderById = new Map(existingFolders.map((f) => [f.id.toLowerCase(), f]))
@@ -1087,6 +1114,7 @@ export async function restoreFullBackup(
       folderId: string
       title: string
       description: string | null
+      flashcardEnabled: boolean
       createdAt: Date
       updatedAt: Date
     }> = []
@@ -1106,6 +1134,7 @@ export async function restoreFullBackup(
         folderId: mappedFolderId,
         title: set.title,
         description: set.description,
+        flashcardEnabled: set.flashcardEnabled,
         createdAt: new Date(set.createdAt),
         updatedAt: new Date(set.updatedAt),
       })
@@ -1556,6 +1585,65 @@ export async function restoreFullBackup(
       await tx.orm.public.FlashcardProgress.createAndCount(chunk)
     }
 
+    // Merge QuestionFlashcardProgresses (v6+): keep existing local SRS progress by questionId
+    const existingQProgIds = new Set(
+      existingQuestionFlashcardProgresses.map((p) => p.id.toLowerCase()),
+    )
+    const existingQProgQuestionIds = new Set(
+      existingQuestionFlashcardProgresses.map((p) => p.questionId.toLowerCase()),
+    )
+    const qProgressesToInsert: Array<{
+      id: string
+      questionId: string
+      status: 'NEW' | 'LEARNING' | 'MASTERED'
+      intervalDays: number
+      streak: number
+      reviewCount: number
+      lapseCount: number
+      dueAt: Date | null
+      lastReviewedAt: Date | null
+      createdAt: Date
+      updatedAt: Date
+    }> = []
+    let skippedQuestionFlashcardProgresses = 0
+
+    for (const prog of data.questionFlashcardProgresses) {
+      let resolvedQuestionId: string | null = null
+      const mapped = questionIdMap.get(prog.questionId)
+      if (mapped && existingQuestionIds.has(mapped)) {
+        resolvedQuestionId = mapped
+      } else if (existingQuestionIds.has(prog.questionId)) {
+        resolvedQuestionId = prog.questionId
+      }
+
+      if (!resolvedQuestionId || existingQProgQuestionIds.has(resolvedQuestionId.toLowerCase())) {
+        skippedQuestionFlashcardProgresses += 1
+        continue
+      }
+
+      const finalId = existingQProgIds.has(prog.id.toLowerCase()) ? crypto.randomUUID() : prog.id
+      existingQProgIds.add(finalId.toLowerCase())
+      existingQProgQuestionIds.add(resolvedQuestionId.toLowerCase())
+
+      qProgressesToInsert.push({
+        id: finalId,
+        questionId: resolvedQuestionId,
+        status: prog.status,
+        intervalDays: prog.intervalDays,
+        streak: prog.streak,
+        reviewCount: prog.reviewCount,
+        lapseCount: prog.lapseCount,
+        dueAt: prog.dueAt ? new Date(prog.dueAt) : null,
+        lastReviewedAt: prog.lastReviewedAt ? new Date(prog.lastReviewedAt) : null,
+        createdAt: new Date(prog.createdAt),
+        updatedAt: new Date(prog.updatedAt),
+      })
+    }
+
+    for (const chunk of chunkArray(qProgressesToInsert, INSERT_CHUNK_SIZE)) {
+      await tx.orm.public.QuestionFlashcardProgress.createAndCount(chunk)
+    }
+
     return {
       kind: 'full_backup' as const,
       mode: 'merge' as const,
@@ -1575,6 +1663,7 @@ export async function restoreFullBackup(
         flashcardDeckTags: deckTagsToInsert.length,
         flashcards: cardsToInsert.length,
         flashcardProgresses: progressesToInsert.length,
+        questionFlashcardProgresses: qProgressesToInsert.length,
       },
       skipped: {
         folders: skippedFolders,
@@ -1588,6 +1677,7 @@ export async function restoreFullBackup(
         flashcardDecks: skippedFlashcardDecks,
         flashcards: skippedFlashcards,
         flashcardProgresses: skippedFlashcardProgresses,
+        questionFlashcardProgresses: skippedQuestionFlashcardProgresses,
       },
     }
   })

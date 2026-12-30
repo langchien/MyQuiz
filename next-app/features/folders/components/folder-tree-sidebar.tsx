@@ -20,8 +20,12 @@ import {
   EmptyMedia,
   EmptyTitle,
 } from '@/components/ui/empty'
+import { toast } from '@/components/ui/toast'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
-import { getFlashcardDeckExportUrl } from '@/features/flashcards/public-client'
+import {
+  getFlashcardDeckExportUrl,
+  setQuizSetFlashcardEnabledAction,
+} from '@/features/flashcards/public-client'
 import {
   downloadJsonExport,
   getFolderBranchExportUrl,
@@ -171,11 +175,17 @@ export function FolderTreeSidebar({
       },
       onStudyFlashcardDeck: (deck: SidebarFlashcardDeckItem) => {
         onNavigate?.()
-        router.push(`/flashcards/${deck.id}/study`)
+        router.push(
+          deck.sourceKind === 'quiz_set'
+            ? `/flashcards/quiz/${deck.id}/study`
+            : `/flashcards/${deck.id}/study`,
+        )
       },
       onEditFlashcardDeck: (deck: SidebarFlashcardDeckItem) => {
         onNavigate?.()
-        router.push(`/flashcards/${deck.id}/edit`)
+        router.push(
+          deck.sourceKind === 'quiz_set' ? `/sets/${deck.id}/edit` : `/flashcards/${deck.id}/edit`,
+        )
       },
       onExportFlashcardDeck: (deck: SidebarFlashcardDeckItem) => {
         void downloadJsonExport(getFlashcardDeckExportUrl(deck.id), {
@@ -195,9 +205,38 @@ export function FolderTreeSidebar({
           target: { id: deck.id, title: deck.title, folderId: deck.folderId },
         })
       },
+      onOpenQuizSetFromFlashcard: (deck: SidebarFlashcardDeckItem) => {
+        onNavigate?.()
+        router.push(`/sets/${deck.id}`)
+      },
+      onDisableQuizFlashcard: (deck: SidebarFlashcardDeckItem) => {
+        void (async () => {
+          const result = await setQuizSetFlashcardEnabledAction({
+            quizSetId: deck.id,
+            enabled: false,
+          })
+          if (!result.ok) {
+            toast.add({
+              type: 'error',
+              title: 'Tắt Flashcard thất bại',
+              description: result.error,
+            })
+            return
+          }
+          toast.add({
+            type: 'success',
+            title: 'Đã tắt Flashcard cho bộ đề',
+            description: `"${deck.title}" đã ẩn khỏi khu Flashcard; tiến độ SRS vẫn được giữ lại.`,
+          })
+          if (pathname.startsWith(`/flashcards/quiz/${deck.id}`)) {
+            router.push(`/flashcards/folders/${deck.folderId}`)
+          }
+          router.refresh()
+        })()
+      },
       onNavigate,
     }),
-    [folderNameById, mode, onNavigate, router, toggleExpand],
+    [folderNameById, mode, onNavigate, pathname, router, toggleExpand],
   )
 
   const handleFolderDeleted = (

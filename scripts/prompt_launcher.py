@@ -266,7 +266,7 @@ def build_prompt(
             f"Rà soát toàn bộ git diff của {code} ({milestone.title}) đối chiếu với docs/core_features_spec.md, "
             f"docs/tech-stack.md, AGENTS.md và mục {code} trong docs/human-checklist.md.\n"
             f"Kiểm tra kỹ xem có: (1) thiếu yêu cầu/edge-case nào không, (2) dữ liệu mock/hardcode hoặc log thừa không, "
-            f"(3) package mới ngoài tech-stack.md không, (4) file .tsx nào vượt 400 dòng (R7) hoặc vi phạm R1–R10 không."
+            f"(3) package mới ngoài tech-stack.md không, (4) file .tsx nào vượt 400 dòng (R7) hoặc vi phạm R1–R10 không. Nếu không  có vấn đề gì xấu thì commit giúp tôi"
         )
     elif step_key == "browser":
         body = (

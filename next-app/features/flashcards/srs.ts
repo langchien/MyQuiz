@@ -232,6 +232,7 @@ export interface StudySessionState {
   totalReviewsDone: number
   isFlipped: boolean
   hintVisible: boolean
+  choicesVisible: boolean
 }
 
 export function createStudySessionState(
@@ -243,7 +244,11 @@ export function createStudySessionState(
   const initialCardIds: string[] = []
 
   for (const card of ordered) {
-    cardsById[card.id] = card
+    const normalizedCard: FlashcardStudyCard =
+      card.shuffleChoiceOptions && card.choiceOptions && card.choiceOptions.length > 1
+        ? { ...card, choiceOptions: shuffleCards(card.choiceOptions, options.rng) }
+        : card
+    cardsById[card.id] = normalizedCard
     initialCardIds.push(card.id)
   }
 
@@ -257,6 +262,7 @@ export function createStudySessionState(
     totalReviewsDone: 0,
     isFlipped: false,
     hintVisible: false,
+    choicesVisible: false,
   }
 }
 
@@ -317,6 +323,7 @@ export function applyStudyRating(
     totalReviewsDone: state.totalReviewsDone + 1,
     isFlipped: false,
     hintVisible: false,
+    choicesVisible: false,
   }
 }
 
