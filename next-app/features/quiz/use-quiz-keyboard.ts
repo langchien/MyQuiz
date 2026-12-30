@@ -13,6 +13,7 @@ export interface UseQuizKeyboardOptions {
   onToggleHint: () => void
   onGoNext: () => void
   onGoPrev: () => void
+  onQuickEdit?: () => void
 }
 
 function isEditableTarget(target: EventTarget | null): boolean {
@@ -50,6 +51,7 @@ export function useQuizKeyboard({
   onToggleHint,
   onGoNext,
   onGoPrev,
+  onQuickEdit,
 }: UseQuizKeyboardOptions): void {
   useEffect(() => {
     if (!enabled) {
@@ -84,6 +86,17 @@ export function useQuizKeyboard({
         } else if (optionCount >= 8 && canSelectOption) {
           event.preventDefault()
           onSelectOptionIndex(7)
+        }
+        return
+      }
+
+      if (lowerKey === 'e') {
+        if (optionCount >= 5 && canSelectOption) {
+          event.preventDefault()
+          onSelectOptionIndex(4)
+        } else if (onQuickEdit) {
+          event.preventDefault()
+          onQuickEdit()
         }
         return
       }
@@ -139,5 +152,6 @@ export function useQuizKeyboard({
     onToggleHint,
     onGoNext,
     onGoPrev,
+    onQuickEdit,
   ])
 }

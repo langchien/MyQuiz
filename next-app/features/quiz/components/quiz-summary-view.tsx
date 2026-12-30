@@ -22,7 +22,12 @@ import {
   CardTitle,
 } from '@/components/ui/card'
 import { Spinner } from '@/components/ui/spinner'
-import type { QuizSessionMode, QuizSessionSummary, QuizSummaryReviewItem } from '../schemas'
+import type {
+  PracticeQuestion,
+  QuizSessionMode,
+  QuizSessionSummary,
+  QuizSummaryReviewItem,
+} from '../schemas'
 import type { AttemptSaveStatus } from '../use-attempt-history-saver'
 import { QuizSummaryReviewList } from './quiz-summary-review-list'
 
@@ -41,6 +46,7 @@ export interface QuizSummaryViewProps {
   onRetryWrong: () => void
   onRetryWrongAndHint: () => void
   onRestartFull: () => void
+  onEditQuestion?: (question: PracticeQuestion) => void
 }
 
 function getModeBadgeLabel(mode: QuizSessionMode): string | null {
@@ -69,6 +75,7 @@ export function QuizSummaryView({
   onRetryWrong,
   onRetryWrongAndHint,
   onRestartFull,
+  onEditQuestion,
 }: QuizSummaryViewProps) {
   const correctTotal = summary.correctWithoutHintCount + summary.correctWithHintCount
   const modeLabel = getModeBadgeLabel(mode)
@@ -228,7 +235,7 @@ export function QuizSummaryView({
         </CardFooter>
       </Card>
 
-      <QuizSummaryReviewList items={reviewItems} />
+      <QuizSummaryReviewList items={reviewItems} onEditQuestion={onEditQuestion} />
     </div>
   )
 }

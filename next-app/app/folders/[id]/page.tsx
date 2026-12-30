@@ -21,6 +21,7 @@ import {
   EmptyTitle,
 } from '@/components/ui/empty'
 import { Separator } from '@/components/ui/separator'
+import { CreateQuizSetButton } from '@/features/editor/public-client'
 import {
   FolderDetailHeaderActions,
   QuizSetRowActions,
@@ -100,16 +101,23 @@ export default async function FolderDetailPage({ params }: { params: Promise<{ i
             </p>
           </div>
 
-          <FolderDetailHeaderActions
-            folder={{
-              id: detail.folder.id,
-              name: detail.folder.name,
-              parentId: detail.folder.parentId,
-              parentName: parentAncestor?.name ?? null,
-            }}
-            subtreeStats={detail.subtreeStats}
-            tree={sidebarData.tree}
-          />
+          <div className="flex flex-wrap items-center gap-2">
+            <CreateQuizSetButton
+              folderId={detail.folder.id}
+              folderName={detail.folder.name}
+              variant="outline"
+            />
+            <FolderDetailHeaderActions
+              folder={{
+                id: detail.folder.id,
+                name: detail.folder.name,
+                parentId: detail.folder.parentId,
+                parentName: parentAncestor?.name ?? null,
+              }}
+              subtreeStats={detail.subtreeStats}
+              tree={sidebarData.tree}
+            />
+          </div>
         </div>
       </div>
 
@@ -123,18 +131,25 @@ export default async function FolderDetailPage({ params }: { params: Promise<{ i
             </EmptyMedia>
             <EmptyTitle>Thư mục đang trống</EmptyTitle>
             <EmptyDescription>
-              Bạn có thể tạo thêm thư mục con để phân nhánh chi tiết hơn, hoặc Import bộ đề JSON từ
+              Bạn có thể tạo bộ đề mới để soạn trực tiếp, tạo thư mục con, hoặc Import bộ đề JSON từ
               Gemini vào thư mục này.
             </EmptyDescription>
           </EmptyHeader>
           <EmptyContent>
-            <Button
-              render={<Link href={`/import?folderId=${detail.folder.id}`} />}
-              nativeButton={false}
-            >
-              <FileUpIcon data-icon="inline-start" aria-hidden="true" />
-              Import JSON vào thư mục này
-            </Button>
+            <div className="flex flex-wrap items-center justify-center gap-2">
+              <Button
+                render={<Link href={`/import?folderId=${detail.folder.id}`} />}
+                nativeButton={false}
+              >
+                <FileUpIcon data-icon="inline-start" aria-hidden="true" />
+                Import JSON vào thư mục này
+              </Button>
+              <CreateQuizSetButton
+                folderId={detail.folder.id}
+                folderName={detail.folder.name}
+                variant="outline"
+              />
+            </div>
           </EmptyContent>
         </Empty>
       ) : (

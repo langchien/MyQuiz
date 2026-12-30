@@ -323,6 +323,10 @@ export function QuizSetRowActions({ quizSet, tree }: QuizSetRowActionsProps) {
               <PlayIcon aria-hidden="true" />
               Bắt đầu làm bài
             </DropdownMenuItem>
+            <DropdownMenuItem onClick={() => router.push(`/sets/${quizSet.id}/edit`)}>
+              <PencilIcon aria-hidden="true" />
+              Chỉnh sửa bộ đề
+            </DropdownMenuItem>
             <DropdownMenuItem onClick={() => setDialog('move')}>
               <FolderInputIcon aria-hidden="true" />
               Di chuyển sang thư mục khác...

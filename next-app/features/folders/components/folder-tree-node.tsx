@@ -34,6 +34,7 @@ export interface FolderTreeNodeCallbacks {
   onMoveFolder: (folder: FolderTreeNode) => void
   onDeleteFolder: (folder: FolderTreeNode) => void
   onPracticeQuizSet: (quizSet: SidebarQuizSetItem) => void
+  onEditQuizSet: (quizSet: SidebarQuizSetItem) => void
   onMoveQuizSet: (quizSet: SidebarQuizSetItem) => void
   onDeleteQuizSet: (quizSet: SidebarQuizSetItem) => void
   onNavigate?: () => void
@@ -215,6 +216,10 @@ export function FolderTreeNodeItem({
                         <DropdownMenuItem onClick={() => callbacks.onPracticeQuizSet(quizSet)}>
                           <PlayIcon aria-hidden="true" />
                           Bắt đầu làm bài
+                        </DropdownMenuItem>
+                        <DropdownMenuItem onClick={() => callbacks.onEditQuizSet(quizSet)}>
+                          <PencilIcon aria-hidden="true" />
+                          Chỉnh sửa bộ đề
                         </DropdownMenuItem>
                         <DropdownMenuItem onClick={() => callbacks.onMoveQuizSet(quizSet)}>
                           <FolderInputIcon aria-hidden="true" />

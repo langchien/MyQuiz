@@ -47,6 +47,46 @@ export function buildPracticeQuestions(
   }))
 }
 
+export function mergePatchedQuestion(
+  existing: PracticeQuestion,
+  updated: PracticeQuestion,
+): PracticeQuestion {
+  const updatedById = new Map<string, PracticeOption>()
+  for (const option of updated.options) {
+    updatedById.set(option.id, option)
+  }
+
+  const mergedOptions: PracticeOption[] = []
+  const seenIds = new Set<string>()
+
+  for (const existingOption of existing.options) {
+    const nextOption = updatedById.get(existingOption.id)
+    if (nextOption) {
+      mergedOptions.push({ ...nextOption })
+      seenIds.add(existingOption.id)
+    }
+  }
+
+  for (const updatedOption of updated.options) {
+    if (!seenIds.has(updatedOption.id)) {
+      mergedOptions.push({ ...updatedOption })
+      seenIds.add(updatedOption.id)
+    }
+  }
+
+  return {
+    ...existing,
+    type: updated.type,
+    content: updated.content,
+    hint: updated.hint,
+    explanation: updated.explanation,
+    imageUrl: updated.imageUrl,
+    explanationImageUrl: updated.explanationImageUrl,
+    position: updated.position,
+    options: mergedOptions,
+  }
+}
+
 export function hasQuestionHint(question: Pick<PracticeQuestion, 'hint'>): boolean {
   return Boolean(question.hint && question.hint.trim().length > 0)
 }
@@ -239,6 +279,11 @@ export type QuizSessionAction =
       rng?: () => number
     }
   | { type: 'RETURN_TO_SETUP'; shuffleQuestions?: boolean }
+  | {
+      type: 'PATCH_QUESTION'
+      question: PracticeQuestion
+      regradeAnswered: boolean
+    }
 
 export function createInitialQuizSessionState(config: QuizSessionConfig): QuizSessionState {
   return {
@@ -256,11 +301,15 @@ export function createInitialQuizSessionState(config: QuizSessionConfig): QuizSe
   }
 }
 
-function cloneSourceQuestions(sourceQuestions: readonly PracticeQuestion[]): PracticeQuestion[] {
-  return sourceQuestions.map((question) => ({
+function cloneQuestion(question: PracticeQuestion): PracticeQuestion {
+  return {
     ...question,
     options: question.options.map((option) => ({ ...option })),
-  }))
+  }
+}
+
+function cloneSourceQuestions(sourceQuestions: readonly PracticeQuestion[]): PracticeQuestion[] {
+  return sourceQuestions.map(cloneQuestion)
 }
 
 function startNewSession(
@@ -482,6 +531,72 @@ export function quizSessionReducer(
         activeHintOpen: false,
       }
     }
+
+    case 'PATCH_QUESTION': {
+      const matchedQuestionIndex = state.questions.findIndex((q) => q.id === action.question.id)
+      const matchedSourceIndex = state.activeSourceQuestions.findIndex(
+        (q) => q.id === action.question.id,
+      )
+
+      if (matchedQuestionIndex === -1 && matchedSourceIndex === -1) {
+        return state
+      }
+
+      const nextQuestions =
+        matchedQuestionIndex !== -1
+          ? state.questions.map((question) =>
+              question.id === action.question.id
+                ? mergePatchedQuestion(question, action.question)
+                : question,
+            )
+          : state.questions
+
+      const nextActiveSourceQuestions =
+        matchedSourceIndex !== -1
+          ? state.activeSourceQuestions.map((question) =>
+              question.id === action.question.id ? cloneQuestion(action.question) : question,
+            )
+          : state.activeSourceQuestions
+
+      const currentQuestion = state.questions[state.currentIndex]
+      const nextActiveHintOpen =
+        currentQuestion?.id === action.question.id && !hasQuestionHint(action.question)
+          ? false
+          : state.activeHintOpen
+
+      let nextAnswersByQuestionId = state.answersByQuestionId
+      const existingAnswer = state.answersByQuestionId[action.question.id]
+      const patchedSessionQuestion =
+        matchedQuestionIndex !== -1 ? nextQuestions[matchedQuestionIndex] : undefined
+
+      if (action.regradeAnswered && existingAnswer && patchedSessionQuestion) {
+        const matchedOption = patchedSessionQuestion.options.find(
+          (option) => option.id === existingAnswer.selectedOptionId,
+        )
+
+        if (matchedOption) {
+          nextAnswersByQuestionId = {
+            ...state.answersByQuestionId,
+            [action.question.id]: {
+              ...existingAnswer,
+              isCorrect: matchedOption.isCorrect,
+            },
+          }
+        } else {
+          const rest = { ...state.answersByQuestionId }
+          delete rest[action.question.id]
+          nextAnswersByQuestionId = rest
+        }
+      }
+
+      return {
+        ...state,
+        questions: nextQuestions,
+        activeSourceQuestions: nextActiveSourceQuestions,
+        answersByQuestionId: nextAnswersByQuestionId,
+        activeHintOpen: nextActiveHintOpen,
+      }
+    }
   }
 }
 
@@ -493,8 +608,8 @@ export interface OtherOptionExplanation {
 
 export interface QuestionFeedbackModel {
   isCorrect: boolean
-  selectedOption: PracticeOption
-  selectedLetter: string
+  selectedOption: PracticeOption | null
+  selectedLetter: string | null
   correctOption: PracticeOption
   correctLetter: string
   selectedExplanationText: string | null
@@ -515,23 +630,26 @@ export function resolveQuestionFeedback(
   const selectedIndex = question.options.findIndex((opt) => opt.id === answer.selectedOptionId)
   const correctIndex = question.options.findIndex((opt) => opt.isCorrect)
 
-  const selectedOption = question.options[selectedIndex]
-  const correctOption = question.options[correctIndex]
+  const selectedOption = selectedIndex >= 0 ? (question.options[selectedIndex] ?? null) : null
+  const correctOption = correctIndex >= 0 ? question.options[correctIndex] : undefined
 
-  if (!selectedOption || !correctOption) {
-    throw new Error('Không thể tạo giải thích vì thiếu phương án đã chọn hoặc đáp án đúng.')
+  if (!correctOption) {
+    throw new Error('Không thể tạo giải thích vì thiếu đáp án đúng.')
   }
 
-  const trimmedSelected = trimOrEmpty(selectedOption.explanation)
+  const trimmedSelected = trimOrEmpty(selectedOption?.explanation)
   const trimmedCorrect = trimOrEmpty(correctOption.explanation)
   const trimmedGeneral = trimOrEmpty(question.explanation)
 
   const isCorrect = answer.isCorrect
+  const showSameOptionAsCorrect =
+    isCorrect && selectedOption !== null && selectedOption.id === correctOption.id
+
   let selectedExplanationText: string | null
   let correctExplanationText: string | null
   let usedGeneralAsFallback: boolean
 
-  if (isCorrect) {
+  if (showSameOptionAsCorrect) {
     selectedExplanationText = trimmedSelected || trimmedGeneral || null
     usedGeneralAsFallback = !trimmedSelected && Boolean(trimmedGeneral)
     correctExplanationText = null
@@ -549,7 +667,7 @@ export function resolveQuestionFeedback(
   const otherOptionsWithExplanation: OtherOptionExplanation[] = []
   for (let i = 0; i < question.options.length; i += 1) {
     const option = question.options[i]!
-    if (option.id === selectedOption.id || option.id === correctOption.id) {
+    if (option.id === selectedOption?.id || option.id === correctOption.id) {
       continue
     }
     const explanation = trimOrEmpty(option.explanation)
@@ -565,7 +683,7 @@ export function resolveQuestionFeedback(
   return {
     isCorrect,
     selectedOption,
-    selectedLetter: getOptionLetter(selectedIndex),
+    selectedLetter: selectedOption ? getOptionLetter(selectedIndex) : null,
     correctOption,
     correctLetter: getOptionLetter(correctIndex),
     selectedExplanationText,

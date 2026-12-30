@@ -180,6 +180,7 @@ export function QuizFocusHeader({
                     <div className="flex flex-col gap-0.5 text-[11px] opacity-90">
                       <span>1–8 / A–G: Chọn phương án</span>
                       <span>H: Mở / đóng gợi ý</span>
+                      <span>E: Sửa nhanh câu hiện tại (≤ 4 phương án hoặc đã trả lời)</span>
                       <span>Enter / →: Câu tiếp theo</span>
                       <span>←: Quay lại câu trước</span>
                     </div>

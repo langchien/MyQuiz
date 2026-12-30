@@ -7,7 +7,9 @@ import {
   ChevronsDownUpIcon,
   ChevronsUpDownIcon,
   FilterIcon,
+  InfoIcon,
   LightbulbIcon,
+  PencilIcon,
   XCircleIcon,
 } from 'lucide-react'
 import { useMemo, useState } from 'react'
@@ -17,20 +19,15 @@ import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/components/ui/collapsible'
-import {
-  Empty,
-  EmptyDescription,
-  EmptyHeader,
-  EmptyMedia,
-  EmptyTitle,
-} from '@/components/ui/empty'
+import { Empty, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from '@/components/ui/empty'
 import { cn } from '@/lib/utils'
 import { filterSummaryReviewItems, resolveQuestionFeedback } from '../engine'
-import type { QuizSummaryReviewItem, SummaryReviewFilter } from '../schemas'
+import type { PracticeQuestion, QuizSummaryReviewItem, SummaryReviewFilter } from '../schemas'
 import { QuestionImageSlot } from './question-image-slot'
 
 export interface QuizSummaryReviewListProps {
   items: readonly QuizSummaryReviewItem[]
+  onEditQuestion?: (question: PracticeQuestion) => void
 }
 
 function summarizeQuestionPreview(content: string): string {
@@ -66,61 +63,95 @@ function OutcomeBadge({ item }: { item: QuizSummaryReviewItem }) {
   )
 }
 
-function ReviewItemDetail({ item }: { item: QuizSummaryReviewItem }) {
+function ReviewItemDetail({
+  item,
+  onEditQuestion,
+}: {
+  item: QuizSummaryReviewItem
+  onEditQuestion?: (question: PracticeQuestion) => void
+}) {
   const feedback = useMemo(
     () => resolveQuestionFeedback(item.question, item.answer),
     [item.question, item.answer],
   )
+  const showCorrectOptionCard =
+    !feedback.isCorrect ||
+    feedback.selectedOption === null ||
+    feedback.selectedOption.id !== feedback.correctOption.id
 
   return (
     <div className="border-border flex flex-col gap-4 border-t px-4 pt-4 pb-4">
       <div className="flex flex-col gap-2.5">
+        {onEditQuestion ? (
+          <div className="flex items-center justify-between gap-2">
+            <span className="text-muted-foreground text-xs font-medium">Nội dung câu hỏi</span>
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              onClick={() => onEditQuestion(item.question)}
+            >
+              <PencilIcon data-icon="inline-start" />
+              <span>Sửa nhanh</span>
+            </Button>
+          </div>
+        ) : null}
         <MarkdownContent content={item.question.content} compact />
         <QuestionImageSlot src={item.question.imageUrl} alt="Hình ảnh minh họa câu hỏi" />
       </div>
 
       <div className="flex flex-col gap-2.5">
-        <div
-          className={cn(
-            'flex flex-col gap-2 rounded-xl border p-3',
-            feedback.isCorrect
-              ? item.outcome === 'correct_with_hint'
-                ? 'border-warning/35 bg-warning/10'
-                : 'border-success/35 bg-success/10'
-              : 'border-destructive/35 bg-destructive/10',
-          )}
-        >
-          <div className="flex flex-wrap items-center gap-2 text-xs font-semibold">
-            {feedback.isCorrect ? (
-              item.outcome === 'correct_with_hint' ? (
-                <LightbulbIcon className="text-warning size-4 shrink-0" />
-              ) : (
-                <CheckCircle2Icon className="text-success size-4 shrink-0" />
-              )
-            ) : (
-              <XCircleIcon className="text-destructive size-4 shrink-0" />
+        {feedback.selectedOption ? (
+          <div
+            className={cn(
+              'flex flex-col gap-2 rounded-xl border p-3',
+              feedback.isCorrect
+                ? item.outcome === 'correct_with_hint'
+                  ? 'border-warning/35 bg-warning/10'
+                  : 'border-success/35 bg-success/10'
+                : 'border-destructive/35 bg-destructive/10',
             )}
-            <span
-              className={
-                feedback.isCorrect
-                  ? item.outcome === 'correct_with_hint'
-                    ? 'text-warning'
-                    : 'text-success'
-                  : 'text-destructive'
-              }
-            >
-              Phương án bạn đã chọn ({feedback.selectedLetter})
-            </span>
-          </div>
-          <MarkdownContent content={feedback.selectedOption.text} compact />
-          {feedback.selectedExplanationText ? (
-            <div className="border-border/70 border-t pt-2">
-              <MarkdownContent content={feedback.selectedExplanationText} compact />
+          >
+            <div className="flex flex-wrap items-center gap-2 text-xs font-semibold">
+              {feedback.isCorrect ? (
+                item.outcome === 'correct_with_hint' ? (
+                  <LightbulbIcon className="text-warning size-4 shrink-0" />
+                ) : (
+                  <CheckCircle2Icon className="text-success size-4 shrink-0" />
+                )
+              ) : (
+                <XCircleIcon className="text-destructive size-4 shrink-0" />
+              )}
+              <span
+                className={
+                  feedback.isCorrect
+                    ? item.outcome === 'correct_with_hint'
+                      ? 'text-warning'
+                      : 'text-success'
+                    : 'text-destructive'
+                }
+              >
+                Phương án bạn đã chọn ({feedback.selectedLetter})
+              </span>
             </div>
-          ) : null}
-        </div>
+            <MarkdownContent content={feedback.selectedOption.text} compact />
+            {feedback.selectedExplanationText ? (
+              <div className="border-border/70 border-t pt-2">
+                <MarkdownContent content={feedback.selectedExplanationText} compact />
+              </div>
+            ) : null}
+          </div>
+        ) : (
+          <Alert className="border-border bg-muted/30">
+            <InfoIcon className="text-muted-foreground" />
+            <AlertTitle>Phương án bạn đã chọn không còn tồn tại</AlertTitle>
+            <AlertDescription>
+              Phương án bạn đã chọn trong phiên này đã bị xóa sau khi chỉnh sửa câu hỏi.
+            </AlertDescription>
+          </Alert>
+        )}
 
-        {!feedback.isCorrect ? (
+        {showCorrectOptionCard ? (
           <div className="border-success/35 bg-success/10 flex flex-col gap-2 rounded-xl border p-3">
             <div className="text-success flex flex-wrap items-center gap-2 text-xs font-semibold">
               <CheckCircle2Icon className="size-4 shrink-0" />
@@ -165,7 +196,7 @@ function ReviewItemDetail({ item }: { item: QuizSummaryReviewItem }) {
   )
 }
 
-export function QuizSummaryReviewList({ items }: QuizSummaryReviewListProps) {
+export function QuizSummaryReviewList({ items, onEditQuestion }: QuizSummaryReviewListProps) {
   const [filter, setFilter] = useState<SummaryReviewFilter>('all')
   const [openQuestionIds, setOpenQuestionIds] = useState<ReadonlySet<string>>(() => new Set())
 
@@ -330,7 +361,7 @@ export function QuizSummaryReviewList({ items }: QuizSummaryReviewListProps) {
                   />
                 </CollapsibleTrigger>
                 <CollapsibleContent>
-                  <ReviewItemDetail item={item} />
+                  <ReviewItemDetail item={item} onEditQuestion={onEditQuestion} />
                 </CollapsibleContent>
               </Collapsible>
             )

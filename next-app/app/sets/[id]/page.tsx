@@ -1,7 +1,7 @@
 import * as React from 'react'
 import Link from 'next/link'
 import { notFound } from 'next/navigation'
-import { FileTextIcon, HelpCircleIcon, LightbulbIcon } from 'lucide-react'
+import { FileTextIcon, HelpCircleIcon, LightbulbIcon, PlusIcon } from 'lucide-react'
 import { MarkdownContent } from '@/components/markdown-content'
 import { Badge } from '@/components/ui/badge'
 import {
@@ -11,8 +11,16 @@ import {
   BreadcrumbPage,
   BreadcrumbSeparator,
 } from '@/components/ui/breadcrumb'
+import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
-import { Empty, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from '@/components/ui/empty'
+import {
+  Empty,
+  EmptyContent,
+  EmptyDescription,
+  EmptyHeader,
+  EmptyMedia,
+  EmptyTitle,
+} from '@/components/ui/empty'
 import { Separator } from '@/components/ui/separator'
 import { QuizSetDetailActions } from '@/features/folders/components/quiz-set-detail-actions'
 import { getQuizSetDetail, getSidebarFolderTree } from '@/features/folders/queries'
@@ -112,10 +120,19 @@ export default async function QuizSetDetailPage({ params }: { params: Promise<{ 
               </EmptyMedia>
               <EmptyTitle>Bộ đề chưa có câu hỏi</EmptyTitle>
               <EmptyDescription>
-                Bộ đề này hiện chưa có câu hỏi nào. Bạn có thể Import bộ đề mới từ JSON hoặc bổ sung
-                trực tiếp khi có tính năng Chỉnh sửa (M6).
+                Bộ đề này hiện chưa có câu hỏi nào. Bạn có thể thêm câu hỏi trực tiếp trong trình
+                chỉnh sửa bộ đề.
               </EmptyDescription>
             </EmptyHeader>
+            <EmptyContent>
+              <Button
+                render={<Link href={`/sets/${detail.quizSet.id}/edit`} />}
+                nativeButton={false}
+              >
+                <PlusIcon data-icon="inline-start" aria-hidden="true" />
+                Thêm câu hỏi
+              </Button>
+            </EmptyContent>
           </Empty>
         ) : (
           <div className="flex flex-col gap-3">

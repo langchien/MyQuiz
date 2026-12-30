@@ -110,6 +110,10 @@ export function FolderTreeSidebar({ data, onNavigate }: FolderTreeSidebarProps) 
         onNavigate?.()
         router.push(`/sets/${quizSet.id}/practice`)
       },
+      onEditQuizSet: (quizSet: SidebarQuizSetItem) => {
+        onNavigate?.()
+        router.push(`/sets/${quizSet.id}/edit`)
+      },
       onMoveQuizSet: (quizSet: SidebarQuizSetItem) => {
         setDialogState({
           kind: 'move',

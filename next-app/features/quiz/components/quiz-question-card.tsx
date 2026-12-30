@@ -6,6 +6,7 @@ import {
   BookOpenIcon,
   ChevronDownIcon,
   LightbulbIcon,
+  PencilIcon,
 } from 'lucide-react'
 import { useState } from 'react'
 import { MarkdownContent } from '@/components/markdown-content'
@@ -39,6 +40,7 @@ export interface QuizQuestionCardProps {
   onSelectOption: (optionId: string) => void
   onPrev: () => void
   onNext: () => void
+  onQuickEdit?: () => void
 }
 
 function formatOptionShortcutHint(optionCount: number): string {
@@ -111,9 +113,12 @@ export function QuizQuestionCard({
   onSelectOption,
   onPrev,
   onNext,
+  onQuickEdit,
 }: QuizQuestionCardProps) {
   const hasHint = hasQuestionHint(question)
   const outcome = getQuestionOutcome(answer)
+  const showHintBadge = Boolean(answer ? answer.usedHint : isHintRecorded)
+  const canUseQuickEditShortcut = question.options.length < 5 || Boolean(answer)
 
   return (
     <Card className="mx-auto w-full max-w-3xl">
@@ -135,26 +140,45 @@ export function QuizQuestionCard({
           {outcome === 'wrong' ? <Badge variant="destructive">Chưa chính xác</Badge> : null}
         </div>
 
-        {hasHint ? (
+        {hasHint || onQuickEdit || showHintBadge ? (
           <div className="flex flex-wrap items-center gap-2">
-            {(answer ? answer.usedHint : isHintRecorded) ? (
+            {showHintBadge ? (
               <Badge variant="outline" className="border-warning/40 text-warning">
                 Đã dùng gợi ý
               </Badge>
             ) : null}
-            <Button
-              type="button"
-              variant={isHintOpen ? 'secondary' : 'outline'}
-              size="sm"
-              aria-expanded={isHintOpen}
-              onClick={onToggleHint}
-            >
-              <LightbulbIcon data-icon="inline-start" className="text-warning" />
-              <span>Gợi ý</span>
-              <kbd className="border-border bg-muted text-muted-foreground ml-0.5 hidden rounded border px-1 font-mono text-[10px] sm:inline">
-                H
-              </kbd>
-            </Button>
+            {hasHint ? (
+              <Button
+                type="button"
+                variant={isHintOpen ? 'secondary' : 'outline'}
+                size="sm"
+                aria-expanded={isHintOpen}
+                onClick={onToggleHint}
+              >
+                <LightbulbIcon data-icon="inline-start" className="text-warning" />
+                <span>Gợi ý</span>
+                <kbd className="border-border bg-muted text-muted-foreground ml-0.5 hidden rounded border px-1 font-mono text-[10px] sm:inline">
+                  H
+                </kbd>
+              </Button>
+            ) : null}
+            {onQuickEdit ? (
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                aria-label="Sửa nhanh câu này"
+                onClick={onQuickEdit}
+              >
+                <PencilIcon data-icon="inline-start" />
+                <span>Sửa nhanh</span>
+                {canUseQuickEditShortcut ? (
+                  <kbd className="border-border bg-muted text-muted-foreground ml-0.5 hidden rounded border px-1 font-mono text-[10px] sm:inline">
+                    E
+                  </kbd>
+                ) : null}
+              </Button>
+            ) : null}
           </div>
         ) : null}
       </CardHeader>

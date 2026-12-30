@@ -39,7 +39,7 @@ và docs/human-checklist.md xem có thiếu sót, mock thừa hoặc vi phạm n
 |                            | `M3`  | Import JSON (dán/tải file), Copy Prompt mẫu & Preview kiểm lỗi  |   `[x]`    |
 |                            | `M4`  | Trải nghiệm làm bài trắc nghiệm chuẩn Gemini                    |   `[x]`    |
 |                            | `M5`  | Màn hình Tổng kết, làm lại nhanh, lưu lịch sử & Chốt MVP        |   `[x]`    |
-| **GĐ 2: Dùng hằng ngày**   | `M6`  | Chỉnh sửa trực tiếp câu hỏi/đáp án/giải thích                   |   `[ ]`    |
+| **GĐ 2: Dùng hằng ngày**   | `M6`  | Chỉnh sửa trực tiếp câu hỏi/đáp án/giải thích                   |   `[x]`    |
 |                            | `M7`  | Hệ thống Tag & Sidebar 2 phân khu song song                     |   `[ ]`    |
 |                            | `M8`  | Tìm kiếm nhanh (`cmdk`) & Làm bài tổng hợp                      |   `[ ]`    |
 |                            | `M9`  | Export JSON 3 cấp độ & Sao lưu / Khôi phục                      |   `[ ]`    |

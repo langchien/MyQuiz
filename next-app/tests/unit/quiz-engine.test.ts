@@ -12,6 +12,7 @@ import {
   getQuestionOutcome,
   getRetryQuestions,
   hasQuestionHint,
+  mergePatchedQuestion,
   quizSessionReducer,
   resolveQuestionFeedback,
 } from '../../features/quiz/engine'
@@ -744,5 +745,424 @@ describe('resolveQuestionFeedback', () => {
     assert.equal(feedback.correctExplanationText, null)
     assert.equal(feedback.generalExplanationText, null)
     assert.equal(feedback.usedGeneralAsFallback, false)
+  })
+
+  it('handles missing selectedOption (deleted after summary edit) when answer was wrong without throwing', () => {
+    const question = makeQuestion({
+      id: 'q1',
+      explanation: 'Kiến thức nền chung.',
+      options: [
+        makeOption({ id: 'a', text: 'A', isCorrect: true, explanation: 'Vì A chính xác.' }),
+        makeOption({ id: 'c', text: 'C', isCorrect: false, explanation: 'Vì C sai.' }),
+        makeOption({ id: 'd', text: 'D', isCorrect: false, explanation: null }),
+      ],
+    })
+    const answer: AnswerRecord = {
+      questionId: 'q1',
+      selectedOptionId: 'deleted-opt-b',
+      isCorrect: false,
+      usedHint: false,
+      answeredAtIso: '2026-01-01T00:00:00.000Z',
+    }
+
+    const feedback = resolveQuestionFeedback(question, answer)
+    assert.equal(feedback.isCorrect, false)
+    assert.equal(feedback.selectedOption, null)
+    assert.equal(feedback.selectedLetter, null)
+    assert.equal(feedback.selectedExplanationText, null)
+    assert.equal(feedback.correctOption.id, 'a')
+    assert.equal(feedback.correctLetter, 'A')
+    assert.equal(feedback.correctExplanationText, 'Vì A chính xác.')
+    assert.equal(feedback.usedGeneralAsFallback, false)
+    assert.equal(feedback.generalExplanationText, 'Kiến thức nền chung.')
+    assert.deepEqual(
+      feedback.otherOptionsWithExplanation.map((item) => [item.letter, item.explanation]),
+      [['B', 'Vì C sai.']],
+    )
+  })
+
+  it('handles missing selectedOption when historical answer was correct and falls back to general explanation', () => {
+    const question = makeQuestion({
+      id: 'q1',
+      explanation: 'Giải thích tổng quát cho đáp án mới.',
+      options: [
+        makeOption({ id: 'b', text: 'B', isCorrect: false, explanation: 'B sai.' }),
+        makeOption({ id: 'c', text: 'C mới đúng', isCorrect: true, explanation: null }),
+      ],
+    })
+    const answer: AnswerRecord = {
+      questionId: 'q1',
+      selectedOptionId: 'deleted-old-correct-a',
+      isCorrect: true,
+      usedHint: false,
+      answeredAtIso: '2026-01-01T00:00:00.000Z',
+    }
+
+    const feedback = resolveQuestionFeedback(question, answer)
+    assert.equal(feedback.isCorrect, true)
+    assert.equal(feedback.selectedOption, null)
+    assert.equal(feedback.selectedLetter, null)
+    assert.equal(feedback.selectedExplanationText, null)
+    assert.equal(feedback.correctOption.id, 'c')
+    assert.equal(feedback.correctLetter, 'B')
+    assert.equal(feedback.correctExplanationText, 'Giải thích tổng quát cho đáp án mới.')
+    assert.equal(feedback.usedGeneralAsFallback, true)
+    assert.equal(feedback.generalExplanationText, null)
+    assert.deepEqual(
+      feedback.otherOptionsWithExplanation.map((item) => [item.letter, item.explanation]),
+      [['A', 'B sai.']],
+    )
+  })
+
+  it('handles historical correct answer whose correct option was switched to another option in summary', () => {
+    const question = makeQuestion({
+      id: 'q1',
+      explanation: 'Tổng quan.',
+      options: [
+        makeOption({ id: 'a', text: 'A cũ', isCorrect: false, explanation: 'A nay sai.' }),
+        makeOption({ id: 'b', text: 'B mới', isCorrect: true, explanation: 'B nay đúng.' }),
+      ],
+    })
+    const answer: AnswerRecord = {
+      questionId: 'q1',
+      selectedOptionId: 'a',
+      isCorrect: true,
+      usedHint: false,
+      answeredAtIso: '2026-01-01T00:00:00.000Z',
+    }
+
+    const feedback = resolveQuestionFeedback(question, answer)
+    assert.equal(feedback.selectedOption?.id, 'a')
+    assert.equal(feedback.selectedLetter, 'A')
+    assert.equal(feedback.selectedExplanationText, 'A nay sai.')
+    assert.equal(feedback.correctOption.id, 'b')
+    assert.equal(feedback.correctLetter, 'B')
+    assert.equal(feedback.correctExplanationText, 'B nay đúng.')
+    assert.equal(feedback.generalExplanationText, 'Tổng quan.')
+  })
+
+  it('still throws when no correct option exists in question', () => {
+    const invalidQuestion = makeQuestion({
+      id: 'q-invalid',
+      options: [
+        makeOption({ id: 'a', isCorrect: false }),
+        makeOption({ id: 'b', isCorrect: false }),
+      ],
+    })
+    const answer: AnswerRecord = {
+      questionId: 'q-invalid',
+      selectedOptionId: 'a',
+      isCorrect: false,
+      usedHint: false,
+      answeredAtIso: '2026-01-01T00:00:00.000Z',
+    }
+
+    assert.throws(() => resolveQuestionFeedback(invalidQuestion, answer))
+  })
+})
+
+describe('mergePatchedQuestion', () => {
+  it('preserves shuffled option order, drops removed options, appends new options, and updates fields immutably', () => {
+    const existing = makeQuestion({
+      id: 'q1',
+      content: 'Nội dung cũ',
+      hint: 'Gợi ý cũ',
+      explanation: 'Giải thích cũ',
+      imageUrl: 'https://example.com/old.png',
+      explanationImageUrl: null,
+      position: 0,
+      options: [
+        makeOption({ id: 'opt-c', text: 'C cũ', isCorrect: false, position: 2 }),
+        makeOption({ id: 'opt-a', text: 'A cũ', isCorrect: true, position: 0 }),
+        makeOption({ id: 'opt-d', text: 'D sẽ bị xóa', isCorrect: false, position: 3 }),
+        makeOption({ id: 'opt-b', text: 'B cũ', isCorrect: false, position: 1 }),
+      ],
+    })
+
+    const updated = makeQuestion({
+      id: 'q1',
+      content: 'Nội dung mới',
+      hint: null,
+      explanation: 'Giải thích mới',
+      imageUrl: 'https://example.com/new.png',
+      explanationImageUrl: 'https://example.com/exp.png',
+      position: 1,
+      options: [
+        makeOption({
+          id: 'opt-a',
+          text: 'A mới',
+          isCorrect: false,
+          explanation: 'A sai',
+          position: 0,
+        }),
+        makeOption({
+          id: 'opt-b',
+          text: 'B mới',
+          isCorrect: true,
+          explanation: 'B đúng',
+          position: 1,
+        }),
+        makeOption({ id: 'opt-c', text: 'C mới', isCorrect: false, position: 2 }),
+        makeOption({
+          id: 'opt-e',
+          text: 'E mới thêm',
+          isCorrect: false,
+          explanation: 'Giải thích E',
+          position: 3,
+        }),
+      ],
+    })
+
+    const merged = mergePatchedQuestion(existing, updated)
+
+    assert.equal(merged.content, 'Nội dung mới')
+    assert.equal(merged.hint, null)
+    assert.equal(merged.explanation, 'Giải thích mới')
+    assert.equal(merged.imageUrl, 'https://example.com/new.png')
+    assert.equal(merged.explanationImageUrl, 'https://example.com/exp.png')
+    assert.equal(merged.position, 1)
+    assert.deepEqual(
+      merged.options.map((o) => o.id),
+      ['opt-c', 'opt-a', 'opt-b', 'opt-e'],
+    )
+    assert.equal(merged.options.find((o) => o.id === 'opt-b')?.isCorrect, true)
+    assert.equal(merged.options.find((o) => o.id === 'opt-b')?.text, 'B mới')
+    assert.equal(merged.options.find((o) => o.id === 'opt-a')?.isCorrect, false)
+    assert.equal(merged.options.find((o) => o.id === 'opt-e')?.explanation, 'Giải thích E')
+    // Immutability check
+    assert.equal(existing.content, 'Nội dung cũ')
+    assert.equal(existing.options.length, 4)
+    assert.notEqual(merged.options[0], updated.options[2])
+  })
+})
+
+describe('quizSessionReducer PATCH_QUESTION', () => {
+  const sourceQuestions = [
+    makeQuestion({ id: 'q1', hint: 'Gợi ý 1', position: 0 }),
+    makeQuestion({ id: 'q2', hint: 'Gợi ý 2', position: 1 }),
+  ]
+
+  it('patches unanswered question preserving shuffled options, updating activeSourceQuestions, and closing hint when cleared', () => {
+    const initial = createInitialQuizSessionState({ shuffleQuestions: false })
+    let state = quizSessionReducer(initial, {
+      type: 'START_SESSION',
+      sourceQuestions,
+      shuffleQuestions: false,
+      rng: createSeqRng([0.0]),
+    })
+    const originalShuffledIds = state.questions[0]!.options.map((o) => o.id)
+    assert.deepEqual(originalShuffledIds, ['q1-b', 'q1-c', 'q1-d', 'q1-a'])
+
+    state = quizSessionReducer(state, { type: 'TOGGLE_HINT' })
+    assert.equal(state.activeHintOpen, true)
+
+    // Patch q1 keeping hint -> activeHintOpen remains true
+    const keepHintPatch = makeQuestion({
+      id: 'q1',
+      content: 'Câu 1 sửa lần 1',
+      hint: 'Gợi ý 1 mới',
+      options: [
+        makeOption({ id: 'q1-a', text: 'A1', isCorrect: true, position: 0 }),
+        makeOption({ id: 'q1-b', text: 'B1', isCorrect: false, position: 1 }),
+        makeOption({ id: 'q1-d', text: 'D1', isCorrect: false, position: 2 }),
+        makeOption({ id: 'q1-e', text: 'E mới', isCorrect: false, position: 3 }),
+      ],
+    })
+    state = quizSessionReducer(state, {
+      type: 'PATCH_QUESTION',
+      question: keepHintPatch,
+      regradeAnswered: true,
+    })
+
+    assert.equal(state.activeHintOpen, true)
+    assert.equal(state.questions[0]!.content, 'Câu 1 sửa lần 1')
+    assert.deepEqual(
+      state.questions[0]!.options.map((o) => o.id),
+      ['q1-b', 'q1-d', 'q1-a', 'q1-e'],
+    )
+    assert.deepEqual(
+      state.activeSourceQuestions[0]!.options.map((o) => o.id),
+      ['q1-a', 'q1-b', 'q1-d', 'q1-e'],
+    )
+
+    // Patch q2 (non-current) with cleared hint -> must NOT close q1's activeHintOpen
+    state = quizSessionReducer(state, {
+      type: 'PATCH_QUESTION',
+      question: { ...sourceQuestions[1]!, hint: null },
+      regradeAnswered: true,
+    })
+    assert.equal(state.activeHintOpen, true)
+
+    // Patch q1 clearing hint to whitespace -> activeHintOpen becomes false
+    state = quizSessionReducer(state, {
+      type: 'PATCH_QUESTION',
+      question: { ...keepHintPatch, hint: '   ' },
+      regradeAnswered: true,
+    })
+    assert.equal(state.activeHintOpen, false)
+  })
+
+  it('regrades answered question in_progress when correct option changes and preserves usedHint', () => {
+    const initial = createInitialQuizSessionState({ shuffleQuestions: false })
+    let state = quizSessionReducer(initial, {
+      type: 'START_SESSION',
+      sourceQuestions,
+      shuffleQuestions: false,
+      rng: () => 0.5,
+    })
+
+    // Use hint, then pick wrong option q1-b
+    state = quizSessionReducer(state, { type: 'TOGGLE_HINT' })
+    state = quizSessionReducer(state, {
+      type: 'SELECT_OPTION',
+      optionId: 'q1-b',
+      answeredAtIso: '2026-01-01T00:00:00.000Z',
+    })
+    assert.equal(state.answersByQuestionId['q1']?.isCorrect, false)
+    assert.equal(state.answersByQuestionId['q1']?.usedHint, true)
+
+    // Flip correct answer to q1-b -> answer becomes correct, usedHint stays true
+    const flippedToB = makeQuestion({
+      id: 'q1',
+      hint: 'Gợi ý 1',
+      options: [
+        makeOption({ id: 'q1-a', text: 'A', isCorrect: false, position: 0 }),
+        makeOption({ id: 'q1-b', text: 'B', isCorrect: true, position: 1 }),
+        makeOption({ id: 'q1-c', text: 'C', isCorrect: false, position: 2 }),
+        makeOption({ id: 'q1-d', text: 'D', isCorrect: false, position: 3 }),
+      ],
+    })
+    state = quizSessionReducer(state, {
+      type: 'PATCH_QUESTION',
+      question: flippedToB,
+      regradeAnswered: true,
+    })
+    assert.equal(state.answersByQuestionId['q1']?.isCorrect, true)
+    assert.equal(state.answersByQuestionId['q1']?.usedHint, true)
+    assert.equal(state.answersByQuestionId['q1']?.selectedOptionId, 'q1-b')
+
+    // Flip correct answer to q1-c -> answer becomes wrong again
+    const flippedToC = makeQuestion({
+      id: 'q1',
+      hint: 'Gợi ý 1',
+      options: [
+        makeOption({ id: 'q1-a', text: 'A', isCorrect: false, position: 0 }),
+        makeOption({ id: 'q1-b', text: 'B', isCorrect: false, position: 1 }),
+        makeOption({ id: 'q1-c', text: 'C', isCorrect: true, position: 2 }),
+        makeOption({ id: 'q1-d', text: 'D', isCorrect: false, position: 3 }),
+      ],
+    })
+    state = quizSessionReducer(state, {
+      type: 'PATCH_QUESTION',
+      question: flippedToC,
+      regradeAnswered: true,
+    })
+    assert.equal(state.answersByQuestionId['q1']?.isCorrect, false)
+    assert.equal(state.answersByQuestionId['q1']?.usedHint, true)
+  })
+
+  it('unlocks answered question when selected option is deleted during in_progress while preserving other answers', () => {
+    const initial = createInitialQuizSessionState({ shuffleQuestions: false })
+    let state = quizSessionReducer(initial, {
+      type: 'START_SESSION',
+      sourceQuestions,
+      shuffleQuestions: false,
+      rng: () => 0.5,
+    })
+
+    // Answer q1 with q1-b, move to q2 and answer q2 with q2-a
+    state = quizSessionReducer(state, { type: 'SELECT_OPTION', optionId: 'q1-b' })
+    state = quizSessionReducer(state, { type: 'GO_NEXT' })
+    state = quizSessionReducer(state, { type: 'SELECT_OPTION', optionId: 'q2-a' })
+    assert.equal(getHighestReachableIndex(state.questions, state.answersByQuestionId), 1)
+
+    // Go back to q1 and delete option q1-b
+    state = quizSessionReducer(state, { type: 'GO_PREV' })
+    assert.equal(state.currentIndex, 0)
+
+    const removedSelectedOption = makeQuestion({
+      id: 'q1',
+      options: [
+        makeOption({ id: 'q1-a', text: 'A', isCorrect: true, position: 0 }),
+        makeOption({ id: 'q1-c', text: 'C', isCorrect: false, position: 1 }),
+        makeOption({ id: 'q1-d', text: 'D', isCorrect: false, position: 2 }),
+      ],
+    })
+    state = quizSessionReducer(state, {
+      type: 'PATCH_QUESTION',
+      question: removedSelectedOption,
+      regradeAnswered: true,
+    })
+
+    // q1 is unlocked, q2 answer is preserved
+    assert.equal(state.answersByQuestionId['q1'], undefined)
+    assert.equal(state.answersByQuestionId['q2']?.selectedOptionId, 'q2-a')
+    assert.equal(getHighestReachableIndex(state.questions, state.answersByQuestionId), 0)
+
+    // User can re-select an option on q1 and complete session
+    state = quizSessionReducer(state, { type: 'SELECT_OPTION', optionId: 'q1-a' })
+    assert.equal(state.answersByQuestionId['q1']?.isCorrect, true)
+    assert.equal(getHighestReachableIndex(state.questions, state.answersByQuestionId), 1)
+  })
+
+  it('keeps historical answersByQuestionId untouched when regradeAnswered is false (summary screen)', () => {
+    const initial = createInitialQuizSessionState({ shuffleQuestions: false })
+    let state = quizSessionReducer(initial, {
+      type: 'START_SESSION',
+      sourceQuestions,
+      shuffleQuestions: false,
+      rng: () => 0.5,
+    })
+
+    state = quizSessionReducer(state, { type: 'SELECT_OPTION', optionId: 'q1-b' })
+    state = quizSessionReducer(state, { type: 'GO_NEXT' })
+    state = quizSessionReducer(state, { type: 'SELECT_OPTION', optionId: 'q2-a' })
+    state = quizSessionReducer(state, { type: 'GO_NEXT' })
+    assert.equal(state.phase, 'completed')
+
+    const answersBefore = state.answersByQuestionId
+
+    // Patch q1 changing correct answer AND deleting selected option q1-b with regradeAnswered: false
+    const summaryPatch = makeQuestion({
+      id: 'q1',
+      content: 'Câu 1 sửa tại tổng kết',
+      options: [
+        makeOption({ id: 'q1-a', text: 'A', isCorrect: false, position: 0 }),
+        makeOption({ id: 'q1-c', text: 'C mới đúng', isCorrect: true, position: 1 }),
+      ],
+    })
+    state = quizSessionReducer(state, {
+      type: 'PATCH_QUESTION',
+      question: summaryPatch,
+      regradeAnswered: false,
+    })
+
+    assert.equal(state.questions[0]!.content, 'Câu 1 sửa tại tổng kết')
+    assert.equal(state.activeSourceQuestions[0]!.content, 'Câu 1 sửa tại tổng kết')
+    // Historical answers must be completely unchanged
+    assert.equal(state.answersByQuestionId, answersBefore)
+    assert.equal(state.answersByQuestionId['q1']?.selectedOptionId, 'q1-b')
+    assert.equal(state.answersByQuestionId['q1']?.isCorrect, false)
+    // Feedback for review list must resolve safely without throwing
+    const feedback = resolveQuestionFeedback(state.questions[0]!, state.answersByQuestionId['q1']!)
+    assert.equal(feedback.selectedOption, null)
+    assert.equal(feedback.correctOption.id, 'q1-c')
+  })
+
+  it('returns identical state when patching an unknown question id', () => {
+    const initial = createInitialQuizSessionState({ shuffleQuestions: false })
+    const state = quizSessionReducer(initial, {
+      type: 'START_SESSION',
+      sourceQuestions,
+      shuffleQuestions: false,
+      rng: () => 0.5,
+    })
+
+    const next = quizSessionReducer(state, {
+      type: 'PATCH_QUESTION',
+      question: makeQuestion({ id: 'unknown-q' }),
+      regradeAnswered: true,
+    })
+    assert.equal(next, state)
   })
 })

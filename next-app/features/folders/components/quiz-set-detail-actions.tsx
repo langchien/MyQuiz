@@ -3,7 +3,7 @@
 import * as React from 'react'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
-import { FolderInputIcon, PlayIcon, Trash2Icon } from 'lucide-react'
+import { FolderInputIcon, PencilIcon, PlayIcon, Trash2Icon } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import type { FolderTreeNode } from '../schemas'
 import { expandFolderInStorage } from '../use-expanded-folders'
@@ -38,6 +38,15 @@ export function QuizSetDetailActions({ quizSet, tree }: QuizSetDetailActionsProp
             Bắt đầu làm bài
           </Button>
         )}
+
+        <Button
+          variant="outline"
+          render={<Link href={`/sets/${quizSet.id}/edit`} />}
+          nativeButton={false}
+        >
+          <PencilIcon data-icon="inline-start" aria-hidden="true" />
+          Chỉnh sửa bộ đề
+        </Button>
 
         <Button type="button" variant="outline" onClick={() => setDialog('move')}>
           <FolderInputIcon data-icon="inline-start" aria-hidden="true" />
