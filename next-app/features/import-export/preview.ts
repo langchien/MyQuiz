@@ -4,6 +4,7 @@ import {
   type NormalizedQuestionImport,
   type QuizImportIssue,
 } from '@/lib/quiz-json-schema'
+import { MAX_TAGS_PER_QUIZ_SET, dedupeTagNames } from '@/lib/tag-utils'
 import {
   MAX_IMPORT_FILE_BYTES,
   type PreviewOptionItem,
@@ -223,6 +224,7 @@ export function buildImportPreview(rawInput: string): QuizImportPreviewReport {
       extraction,
       suggestedTitle: validation.data.title,
       suggestedDescription: validation.data.description ?? '',
+      suggestedTags: validation.data.tags,
       rootErrors,
       rootWarnings,
       questions,
@@ -232,6 +234,7 @@ export function buildImportPreview(rawInput: string): QuizImportPreviewReport {
   // Best-effort parse so users can inspect valid vs faulty questions inline before fixing
   let suggestedTitle = ''
   let suggestedDescription = ''
+  let suggestedTags: string[] = []
   let questions: PreviewQuestionItem[] = []
 
   if (extraction.jsonText.length > 0) {
@@ -243,6 +246,12 @@ export function buildImportPreview(rawInput: string): QuizImportPreviewReport {
         }
         if (typeof parsed.description === 'string') {
           suggestedDescription = parsed.description.trim()
+        }
+        if (Array.isArray(parsed.tags)) {
+          const stringTags = parsed.tags.filter((item): item is string => typeof item === 'string')
+          suggestedTags = dedupeTagNames(stringTags)
+            .slice(0, MAX_TAGS_PER_QUIZ_SET)
+            .map((item) => item.name)
         }
         if (Array.isArray(parsed.questions)) {
           questions = parsed.questions.map((rawQuestion, idx) => {
@@ -266,6 +275,7 @@ export function buildImportPreview(rawInput: string): QuizImportPreviewReport {
     extraction,
     suggestedTitle,
     suggestedDescription,
+    suggestedTags,
     rootErrors,
     rootWarnings,
     questions,

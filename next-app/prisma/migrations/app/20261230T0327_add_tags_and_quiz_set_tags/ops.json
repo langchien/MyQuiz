@@ -1,0 +1,399 @@
+[
+  {
+    "id": "table.quiz_set_tags",
+    "label": "Create table \"quiz_set_tags\"",
+    "summary": "Creates table \"quiz_set_tags\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "table",
+        "name": "quiz_set_tags"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure table \"quiz_set_tags\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"quiz_set_tags\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "table \"quiz_set_tags\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "create table \"quiz_set_tags\"",
+        "sql": "CREATE TABLE \"public\".\"quiz_set_tags\" (\n  \"created_at\" timestamptz(3) DEFAULT (now()) NOT NULL,\n  \"quiz_set_id\" uuid NOT NULL,\n  \"tag_id\" uuid NOT NULL,\n  PRIMARY KEY (\"quiz_set_id\", \"tag_id\")\n)",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify table \"quiz_set_tags\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" WHERE (\"c\".\"oid\" = to_regclass($1) AND (\"c\".\"relkind\" = $2 OR \"c\".\"relkind\" = $3))) AS \"result\"",
+        "params": [
+          "\"public\".\"quiz_set_tags\"",
+          "r",
+          "p"
+        ],
+        "expectation": {
+          "expects": "present",
+          "object": "table \"quiz_set_tags\""
+        }
+      }
+    ]
+  },
+  {
+    "id": "table.tags",
+    "label": "Create table \"tags\"",
+    "summary": "Creates table \"tags\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "table",
+        "name": "tags"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure table \"tags\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"tags\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "table \"tags\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "create table \"tags\"",
+        "sql": "CREATE TABLE \"public\".\"tags\" (\n  \"created_at\" timestamptz(3) DEFAULT (now()) NOT NULL,\n  \"id\" uuid NOT NULL,\n  \"name\" text NOT NULL,\n  \"normalized_name\" text NOT NULL,\n  \"updated_at\" timestamptz(3) DEFAULT (now()) NOT NULL,\n  PRIMARY KEY (\"id\")\n)",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify table \"tags\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" WHERE (\"c\".\"oid\" = to_regclass($1) AND (\"c\".\"relkind\" = $2 OR \"c\".\"relkind\" = $3))) AS \"result\"",
+        "params": [
+          "\"public\".\"tags\"",
+          "r",
+          "p"
+        ],
+        "expectation": {
+          "expects": "present",
+          "object": "table \"tags\""
+        }
+      }
+    ]
+  },
+  {
+    "id": "unique.tags.tags_normalized_name_key",
+    "label": "Add unique constraint on \"tags\" (normalized_name)",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "unique",
+        "name": "tags_normalized_name_key",
+        "table": "tags"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure constraint \"tags_normalized_name_key\" does not exist",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "tags_normalized_name_key",
+          "public",
+          "\"public\".\"tags\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "constraint \"tags_normalized_name_key\" on \"tags\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "add unique constraint \"tags_normalized_name_key\"",
+        "sql": "ALTER TABLE \"public\".\"tags\" ADD CONSTRAINT \"tags_normalized_name_key\" UNIQUE (\"normalized_name\")"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify unique constraint \"tags_normalized_name_key\" exists on (normalized_name)",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3) AND \"c\".\"contype\" = $4 AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"c\".\"conkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"c\".\"conrelid\" AND key_attribute.attnum = key_column.attnum) = ($5)::jsonb)) AS \"result\"",
+        "params": [
+          "tags_normalized_name_key",
+          "public",
+          "\"public\".\"tags\"",
+          "u",
+          "[\"normalized_name\"]"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "index.quiz_set_tags.quiz_set_tags_quiz_set_id_idx_d5519c81",
+    "label": "Create index \"quiz_set_tags_quiz_set_id_idx_d5519c81\" on \"quiz_set_tags\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "index",
+        "name": "quiz_set_tags_quiz_set_id_idx_d5519c81",
+        "table": "quiz_set_tags"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure index \"quiz_set_tags_quiz_set_id_idx_d5519c81\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"quiz_set_tags_quiz_set_id_idx_d5519c81\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "index \"quiz_set_tags_quiz_set_id_idx_d5519c81\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "create index \"quiz_set_tags_quiz_set_id_idx_d5519c81\"",
+        "sql": "CREATE INDEX \"quiz_set_tags_quiz_set_id_idx_d5519c81\" ON \"public\".\"quiz_set_tags\" (\"quiz_set_id\")",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify index \"quiz_set_tags_quiz_set_id_idx_d5519c81\" exists on \"quiz_set_tags\" with the planned definition",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" INNER JOIN \"pg_index\" AS \"i\" ON \"i\".\"indexrelid\" = \"c\".\"oid\" INNER JOIN \"pg_am\" AS \"m\" ON \"m\".\"oid\" = \"c\".\"relam\" WHERE (\"c\".\"oid\" = to_regclass($1) AND (\"c\".\"relkind\" = $2 OR \"c\".\"relkind\" = $3) AND \"i\".\"indrelid\" = to_regclass($4) AND NOT (\"i\".\"indisunique\") AND \"m\".\"amname\" = $5 AND ((\"i\".\"indexprs\" IS NULL AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"i\".\"indkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"i\".\"indrelid\" AND key_attribute.attnum = key_column.attnum) = ($6)::jsonb) AND (SELECT coalesce(jsonb_agg(key_option.option ORDER BY key_option.position), '[]'::jsonb) FROM unnest(\"i\".\"indoption\"::int2[]) WITH ORDINALITY AS key_option(option, position)) = ($7)::jsonb) AND \"i\".\"indpred\" IS NULL)) AS \"result\"",
+        "params": [
+          "\"public\".\"quiz_set_tags_quiz_set_id_idx_d5519c81\"",
+          "i",
+          "I",
+          "\"public\".\"quiz_set_tags\"",
+          "btree",
+          "[\"quiz_set_id\"]",
+          "[0]"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "index.quiz_set_tags.quiz_set_tags_tag_id_idx_94b47830",
+    "label": "Create index \"quiz_set_tags_tag_id_idx_94b47830\" on \"quiz_set_tags\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "index",
+        "name": "quiz_set_tags_tag_id_idx_94b47830",
+        "table": "quiz_set_tags"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure index \"quiz_set_tags_tag_id_idx_94b47830\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"quiz_set_tags_tag_id_idx_94b47830\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "index \"quiz_set_tags_tag_id_idx_94b47830\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "create index \"quiz_set_tags_tag_id_idx_94b47830\"",
+        "sql": "CREATE INDEX \"quiz_set_tags_tag_id_idx_94b47830\" ON \"public\".\"quiz_set_tags\" (\"tag_id\")",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify index \"quiz_set_tags_tag_id_idx_94b47830\" exists on \"quiz_set_tags\" with the planned definition",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" INNER JOIN \"pg_index\" AS \"i\" ON \"i\".\"indexrelid\" = \"c\".\"oid\" INNER JOIN \"pg_am\" AS \"m\" ON \"m\".\"oid\" = \"c\".\"relam\" WHERE (\"c\".\"oid\" = to_regclass($1) AND (\"c\".\"relkind\" = $2 OR \"c\".\"relkind\" = $3) AND \"i\".\"indrelid\" = to_regclass($4) AND NOT (\"i\".\"indisunique\") AND \"m\".\"amname\" = $5 AND ((\"i\".\"indexprs\" IS NULL AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"i\".\"indkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"i\".\"indrelid\" AND key_attribute.attnum = key_column.attnum) = ($6)::jsonb) AND (SELECT coalesce(jsonb_agg(key_option.option ORDER BY key_option.position), '[]'::jsonb) FROM unnest(\"i\".\"indoption\"::int2[]) WITH ORDINALITY AS key_option(option, position)) = ($7)::jsonb) AND \"i\".\"indpred\" IS NULL)) AS \"result\"",
+        "params": [
+          "\"public\".\"quiz_set_tags_tag_id_idx_94b47830\"",
+          "i",
+          "I",
+          "\"public\".\"quiz_set_tags\"",
+          "btree",
+          "[\"tag_id\"]",
+          "[0]"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "index.tags.tags_name_idx_ce87e6ba",
+    "label": "Create index \"tags_name_idx_ce87e6ba\" on \"tags\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "index",
+        "name": "tags_name_idx_ce87e6ba",
+        "table": "tags"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure index \"tags_name_idx_ce87e6ba\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"tags_name_idx_ce87e6ba\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "index \"tags_name_idx_ce87e6ba\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "create index \"tags_name_idx_ce87e6ba\"",
+        "sql": "CREATE INDEX \"tags_name_idx_ce87e6ba\" ON \"public\".\"tags\" (\"name\")",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify index \"tags_name_idx_ce87e6ba\" exists on \"tags\" with the planned definition",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" INNER JOIN \"pg_index\" AS \"i\" ON \"i\".\"indexrelid\" = \"c\".\"oid\" INNER JOIN \"pg_am\" AS \"m\" ON \"m\".\"oid\" = \"c\".\"relam\" WHERE (\"c\".\"oid\" = to_regclass($1) AND (\"c\".\"relkind\" = $2 OR \"c\".\"relkind\" = $3) AND \"i\".\"indrelid\" = to_regclass($4) AND NOT (\"i\".\"indisunique\") AND \"m\".\"amname\" = $5 AND ((\"i\".\"indexprs\" IS NULL AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"i\".\"indkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"i\".\"indrelid\" AND key_attribute.attnum = key_column.attnum) = ($6)::jsonb) AND (SELECT coalesce(jsonb_agg(key_option.option ORDER BY key_option.position), '[]'::jsonb) FROM unnest(\"i\".\"indoption\"::int2[]) WITH ORDINALITY AS key_option(option, position)) = ($7)::jsonb) AND \"i\".\"indpred\" IS NULL)) AS \"result\"",
+        "params": [
+          "\"public\".\"tags_name_idx_ce87e6ba\"",
+          "i",
+          "I",
+          "\"public\".\"tags\"",
+          "btree",
+          "[\"name\"]",
+          "[0]"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "foreignKey.quiz_set_tags.quiz_set_tags_quiz_set_id_fkey",
+    "label": "Add foreign key \"quiz_set_tags_quiz_set_id_fkey\" on \"quiz_set_tags\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "foreignKey",
+        "name": "quiz_set_tags_quiz_set_id_fkey",
+        "table": "quiz_set_tags"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure FK \"quiz_set_tags_quiz_set_id_fkey\" does not exist",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "quiz_set_tags_quiz_set_id_fkey",
+          "public",
+          "\"public\".\"quiz_set_tags\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "FK \"quiz_set_tags_quiz_set_id_fkey\" on \"quiz_set_tags\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "add FK \"quiz_set_tags_quiz_set_id_fkey\"",
+        "sql": "ALTER TABLE \"public\".\"quiz_set_tags\"\nADD CONSTRAINT \"quiz_set_tags_quiz_set_id_fkey\"\nFOREIGN KEY (\"quiz_set_id\")\nREFERENCES \"public\".\"quiz_sets\" (\"id\")\nON DELETE CASCADE"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify FK \"quiz_set_tags_quiz_set_id_fkey\" exists with the planned columns, referenced table and actions",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3) AND \"c\".\"contype\" = $4 AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"c\".\"conkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"c\".\"conrelid\" AND key_attribute.attnum = key_column.attnum) = ($5)::jsonb AND \"c\".\"confrelid\" = to_regclass($6) AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"c\".\"confkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"c\".\"confrelid\" AND key_attribute.attnum = key_column.attnum) = ($7)::jsonb AND \"c\".\"confdeltype\" = $8 AND \"c\".\"confupdtype\" = $9)) AS \"result\"",
+        "params": [
+          "quiz_set_tags_quiz_set_id_fkey",
+          "public",
+          "\"public\".\"quiz_set_tags\"",
+          "f",
+          "[\"quiz_set_id\"]",
+          "\"public\".\"quiz_sets\"",
+          "[\"id\"]",
+          "c",
+          "a"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "foreignKey.quiz_set_tags.quiz_set_tags_tag_id_fkey",
+    "label": "Add foreign key \"quiz_set_tags_tag_id_fkey\" on \"quiz_set_tags\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "foreignKey",
+        "name": "quiz_set_tags_tag_id_fkey",
+        "table": "quiz_set_tags"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure FK \"quiz_set_tags_tag_id_fkey\" does not exist",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "quiz_set_tags_tag_id_fkey",
+          "public",
+          "\"public\".\"quiz_set_tags\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "FK \"quiz_set_tags_tag_id_fkey\" on \"quiz_set_tags\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "add FK \"quiz_set_tags_tag_id_fkey\"",
+        "sql": "ALTER TABLE \"public\".\"quiz_set_tags\"\nADD CONSTRAINT \"quiz_set_tags_tag_id_fkey\"\nFOREIGN KEY (\"tag_id\")\nREFERENCES \"public\".\"tags\" (\"id\")\nON DELETE CASCADE"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify FK \"quiz_set_tags_tag_id_fkey\" exists with the planned columns, referenced table and actions",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3) AND \"c\".\"contype\" = $4 AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"c\".\"conkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"c\".\"conrelid\" AND key_attribute.attnum = key_column.attnum) = ($5)::jsonb AND \"c\".\"confrelid\" = to_regclass($6) AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"c\".\"confkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"c\".\"confrelid\" AND key_attribute.attnum = key_column.attnum) = ($7)::jsonb AND \"c\".\"confdeltype\" = $8 AND \"c\".\"confupdtype\" = $9)) AS \"result\"",
+        "params": [
+          "quiz_set_tags_tag_id_fkey",
+          "public",
+          "\"public\".\"quiz_set_tags\"",
+          "f",
+          "[\"tag_id\"]",
+          "\"public\".\"tags\"",
+          "[\"id\"]",
+          "c",
+          "a"
+        ]
+      }
+    ]
+  }
+]

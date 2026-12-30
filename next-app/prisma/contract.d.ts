@@ -18,9 +18,9 @@ import type {
 } from '@prisma/orm-postgres/contract-types';
 
 export type StorageHash =
-  StorageHashBase<'b639d18f6a60373e4e66d1e25ebcb65e2bc460c9682d8f5ef7890f8df652695d'>;
+  StorageHashBase<'5d560e3874512b4633c948bdb8fb9a77a6422f45fea310f5fcde2d25d4798c4c'>;
 export type ExecutionHash =
-  ExecutionHashBase<'ccd929e3e7255792706bd0aaca9a0dedc7cc87a2a513baf6532350b13fa46a30'>;
+  ExecutionHashBase<'d22cc670e44aa43da858f9dee1c65f8fac1f9ec6330d14df911448ee283c9c6a'>;
 export type ProfileHash =
   ProfileHashBase<'920532fde7341fbe4f5288c999ab3fa01252b7c83634ff4234ad3e8c751e2cc7'>;
 
@@ -427,7 +427,25 @@ export namespace Models {
     attempts: public_QuizAttempt[];
     folder: public_Folder;
     questions: public_Question[];
-    readonly [RelationKeys]?: 'attempts' | 'folder' | 'questions';
+    quizSetTags: public_QuizSetTag[];
+    readonly [RelationKeys]?: 'attempts' | 'folder' | 'questions' | 'quizSetTags';
+  };
+  export type public_QuizSetTag = {
+    createdAt: FieldOutputTypes['public']['QuizSetTag']['createdAt'];
+    quizSetId: FieldOutputTypes['public']['QuizSetTag']['quizSetId'];
+    tagId: FieldOutputTypes['public']['QuizSetTag']['tagId'];
+    quizSet: public_QuizSet;
+    tag: public_Tag;
+    readonly [RelationKeys]?: 'quizSet' | 'tag';
+  };
+  export type public_Tag = {
+    createdAt: FieldOutputTypes['public']['Tag']['createdAt'];
+    id: FieldOutputTypes['public']['Tag']['id'];
+    name: FieldOutputTypes['public']['Tag']['name'];
+    normalizedName: FieldOutputTypes['public']['Tag']['normalizedName'];
+    updatedAt: FieldOutputTypes['public']['Tag']['updatedAt'];
+    quizSetTags: public_QuizSetTag[];
+    readonly [RelationKeys]?: 'quizSetTags';
   };
 }
 
@@ -439,6 +457,8 @@ export declare const models: {
     QuestionOption: Models.public_QuestionOption;
     QuizAttempt: Models.public_QuizAttempt;
     QuizSet: Models.public_QuizSet;
+    QuizSetTag: Models.public_QuizSetTag;
+    Tag: Models.public_Tag;
   };
 };
 
@@ -941,6 +961,72 @@ type ContractBase = Omit<
                 },
               ];
             };
+            readonly quiz_set_tags: {
+              columns: {
+                readonly created_at: {
+                  readonly dataType: 'pg/timestamptz';
+                  readonly codecId: 'pg/timestamptz-date@1';
+                  readonly nullable: false;
+                  readonly default: { readonly kind: 'function'; readonly expression: 'now()' };
+                  readonly typeParams: { readonly precision: 3 };
+                  readonly many: false;
+                };
+                readonly quiz_set_id: {
+                  readonly dataType: 'pg/uuid';
+                  readonly codecId: 'pg/uuid@1';
+                  readonly nullable: false;
+                  readonly many: false;
+                };
+                readonly tag_id: {
+                  readonly dataType: 'pg/uuid';
+                  readonly codecId: 'pg/uuid@1';
+                  readonly nullable: false;
+                  readonly many: false;
+                };
+              };
+              primaryKey: { readonly columns: readonly ['quiz_set_id', 'tag_id'] };
+              uniques: readonly [];
+              indexes: readonly [
+                {
+                  readonly name: 'quiz_set_tags_quiz_set_id_idx_d5519c81';
+                  readonly prefix: 'quiz_set_tags_quiz_set_id_idx';
+                  readonly columns: readonly ['quiz_set_id'];
+                  readonly unique: false;
+                },
+                {
+                  readonly name: 'quiz_set_tags_tag_id_idx_94b47830';
+                  readonly prefix: 'quiz_set_tags_tag_id_idx';
+                  readonly columns: readonly ['tag_id'];
+                  readonly unique: false;
+                },
+              ];
+              foreignKeys: readonly [
+                {
+                  readonly source: {
+                    readonly namespaceId: 'public' & NamespaceId;
+                    readonly tableName: 'quiz_set_tags';
+                    readonly columns: readonly ['quiz_set_id'];
+                  };
+                  readonly target: {
+                    readonly namespaceId: 'public' & NamespaceId;
+                    readonly tableName: 'quiz_sets';
+                    readonly columns: readonly ['id'];
+                  };
+                },
+                {
+                  readonly source: {
+                    readonly namespaceId: 'public' & NamespaceId;
+                    readonly tableName: 'quiz_set_tags';
+                    readonly columns: readonly ['tag_id'];
+                  };
+                  readonly target: {
+                    readonly namespaceId: 'public' & NamespaceId;
+                    readonly tableName: 'tags';
+                    readonly columns: readonly ['id'];
+                  };
+                },
+              ];
+            };
             readonly quiz_sets: {
               columns: {
                 readonly created_at: {
@@ -1018,6 +1104,55 @@ type ContractBase = Omit<
                 },
               ];
             };
+            readonly tags: {
+              columns: {
+                readonly created_at: {
+                  readonly dataType: 'pg/timestamptz';
+                  readonly codecId: 'pg/timestamptz-date@1';
+                  readonly nullable: false;
+                  readonly default: { readonly kind: 'function'; readonly expression: 'now()' };
+                  readonly typeParams: { readonly precision: 3 };
+                  readonly many: false;
+                };
+                readonly id: {
+                  readonly dataType: 'pg/uuid';
+                  readonly codecId: 'pg/uuid@1';
+                  readonly nullable: false;
+                  readonly many: false;
+                };
+                readonly name: {
+                  readonly dataType: 'pg/text';
+                  readonly codecId: 'pg/text@1';
+                  readonly nullable: false;
+                  readonly many: false;
+                };
+                readonly normalized_name: {
+                  readonly dataType: 'pg/text';
+                  readonly codecId: 'pg/text@1';
+                  readonly nullable: false;
+                  readonly many: false;
+                };
+                readonly updated_at: {
+                  readonly dataType: 'pg/timestamptz';
+                  readonly codecId: 'pg/timestamptz-date@1';
+                  readonly nullable: false;
+                  readonly default: { readonly kind: 'function'; readonly expression: 'now()' };
+                  readonly typeParams: { readonly precision: 3 };
+                  readonly many: false;
+                };
+              };
+              primaryKey: { readonly columns: readonly ['id'] };
+              uniques: readonly [{ readonly columns: readonly ['normalized_name'] }];
+              indexes: readonly [
+                {
+                  readonly name: 'tags_name_idx_ce87e6ba';
+                  readonly prefix: 'tags_name_idx';
+                  readonly columns: readonly ['name'];
+                  readonly unique: false;
+                },
+              ];
+              foreignKeys: readonly [];
+            };
           };
           readonly valueSet: {
             readonly AttemptSourceType: {
@@ -1053,7 +1188,12 @@ type ContractBase = Omit<
       readonly namespace: 'public' & NamespaceId;
       readonly model: 'QuizAttempt';
     };
+    readonly quiz_set_tags: {
+      readonly namespace: 'public' & NamespaceId;
+      readonly model: 'QuizSetTag';
+    };
     readonly quiz_sets: { readonly namespace: 'public' & NamespaceId; readonly model: 'QuizSet' };
+    readonly tags: { readonly namespace: 'public' & NamespaceId; readonly model: 'Tag' };
   };
   readonly domain: {
     readonly namespaces: {
@@ -1550,6 +1690,17 @@ type ContractBase = Omit<
                   readonly targetFields: readonly ['quizSetId'];
                 };
               };
+              readonly quizSetTags: {
+                readonly to: {
+                  readonly namespace: 'public' & NamespaceId;
+                  readonly model: 'QuizSetTag';
+                };
+                readonly cardinality: '1:N';
+                readonly on: {
+                  readonly localFields: readonly ['id'];
+                  readonly targetFields: readonly ['quizSetId'];
+                };
+              };
             };
             readonly storage: {
               readonly table: 'quiz_sets';
@@ -1560,6 +1711,114 @@ type ContractBase = Omit<
                 readonly folderId: { readonly column: 'folder_id' };
                 readonly id: { readonly column: 'id' };
                 readonly title: { readonly column: 'title' };
+                readonly updatedAt: { readonly column: 'updated_at' };
+              };
+            };
+          };
+          readonly QuizSetTag: {
+            readonly fields: {
+              readonly createdAt: {
+                readonly nullable: false;
+                readonly type: {
+                  readonly kind: 'scalar';
+                  readonly codecId: 'pg/timestamptz-date@1';
+                  readonly typeParams: { readonly precision: 3 };
+                };
+              };
+              readonly quizSetId: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/uuid@1' };
+              };
+              readonly tagId: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/uuid@1' };
+              };
+            };
+            readonly relations: {
+              readonly quizSet: {
+                readonly to: {
+                  readonly namespace: 'public' & NamespaceId;
+                  readonly model: 'QuizSet';
+                };
+                readonly cardinality: 'N:1';
+                readonly nullable: false;
+                readonly on: {
+                  readonly localFields: readonly ['quizSetId'];
+                  readonly targetFields: readonly ['id'];
+                };
+              };
+              readonly tag: {
+                readonly to: { readonly namespace: 'public' & NamespaceId; readonly model: 'Tag' };
+                readonly cardinality: 'N:1';
+                readonly nullable: false;
+                readonly on: {
+                  readonly localFields: readonly ['tagId'];
+                  readonly targetFields: readonly ['id'];
+                };
+              };
+            };
+            readonly storage: {
+              readonly table: 'quiz_set_tags';
+              readonly namespaceId: 'public';
+              readonly fields: {
+                readonly createdAt: { readonly column: 'created_at' };
+                readonly quizSetId: { readonly column: 'quiz_set_id' };
+                readonly tagId: { readonly column: 'tag_id' };
+              };
+            };
+          };
+          readonly Tag: {
+            readonly fields: {
+              readonly createdAt: {
+                readonly nullable: false;
+                readonly type: {
+                  readonly kind: 'scalar';
+                  readonly codecId: 'pg/timestamptz-date@1';
+                  readonly typeParams: { readonly precision: 3 };
+                };
+              };
+              readonly id: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/uuid@1' };
+              };
+              readonly name: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
+              };
+              readonly normalizedName: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
+              };
+              readonly updatedAt: {
+                readonly nullable: false;
+                readonly type: {
+                  readonly kind: 'scalar';
+                  readonly codecId: 'pg/timestamptz-date@1';
+                  readonly typeParams: { readonly precision: 3 };
+                };
+              };
+            };
+            readonly relations: {
+              readonly quizSetTags: {
+                readonly to: {
+                  readonly namespace: 'public' & NamespaceId;
+                  readonly model: 'QuizSetTag';
+                };
+                readonly cardinality: '1:N';
+                readonly on: {
+                  readonly localFields: readonly ['id'];
+                  readonly targetFields: readonly ['tagId'];
+                };
+              };
+            };
+            readonly storage: {
+              readonly table: 'tags';
+              readonly namespaceId: 'public';
+              readonly fields: {
+                readonly createdAt: { readonly column: 'created_at' };
+                readonly id: { readonly column: 'id' };
+                readonly name: { readonly column: 'name' };
+                readonly normalizedName: { readonly column: 'normalized_name' };
                 readonly updatedAt: { readonly column: 'updated_at' };
               };
             };
@@ -1741,6 +2000,18 @@ type ContractBase = Omit<
             readonly params: { readonly precision: 3 };
           };
           readonly ref: {
+            readonly entry: 'quiz_set_tags';
+            readonly field: 'created_at';
+            readonly namespace: 'public';
+          };
+        },
+        {
+          readonly onCreate: {
+            readonly id: 'timestampNow';
+            readonly kind: 'generator';
+            readonly params: { readonly precision: 3 };
+          };
+          readonly ref: {
             readonly entry: 'quiz_sets';
             readonly field: 'created_at';
             readonly namespace: 'public';
@@ -1767,6 +2038,43 @@ type ContractBase = Omit<
           };
           readonly ref: {
             readonly entry: 'quiz_sets';
+            readonly field: 'updated_at';
+            readonly namespace: 'public';
+          };
+        },
+        {
+          readonly onCreate: {
+            readonly id: 'timestampNow';
+            readonly kind: 'generator';
+            readonly params: { readonly precision: 3 };
+          };
+          readonly ref: {
+            readonly entry: 'tags';
+            readonly field: 'created_at';
+            readonly namespace: 'public';
+          };
+        },
+        {
+          readonly onCreate: { readonly id: 'uuidv7'; readonly kind: 'generator' };
+          readonly ref: {
+            readonly entry: 'tags';
+            readonly field: 'id';
+            readonly namespace: 'public';
+          };
+        },
+        {
+          readonly onCreate: {
+            readonly id: 'timestampNow';
+            readonly kind: 'generator';
+            readonly params: { readonly precision: 3 };
+          };
+          readonly onUpdate: {
+            readonly id: 'timestampNow';
+            readonly kind: 'generator';
+            readonly params: { readonly precision: 3 };
+          };
+          readonly ref: {
+            readonly entry: 'tags';
             readonly field: 'updated_at';
             readonly namespace: 'public';
           };

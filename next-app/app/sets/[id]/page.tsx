@@ -24,6 +24,8 @@ import {
 import { Separator } from '@/components/ui/separator'
 import { QuizSetDetailActions } from '@/features/folders/components/quiz-set-detail-actions'
 import { getQuizSetDetail, getSidebarFolderTree } from '@/features/folders/queries'
+import { QuizSetTagBar } from '@/features/tags/public-client'
+import { getSidebarTags } from '@/features/tags/queries'
 
 export const dynamic = 'force-dynamic'
 
@@ -34,7 +36,11 @@ const dateTimeFormatter = new Intl.DateTimeFormat('vi-VN', {
 
 export default async function QuizSetDetailPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params
-  const [detail, sidebarData] = await Promise.all([getQuizSetDetail(id), getSidebarFolderTree()])
+  const [detail, sidebarData, tagData] = await Promise.all([
+    getQuizSetDetail(id),
+    getSidebarFolderTree(),
+    getSidebarTags(),
+  ])
 
   if (!detail) {
     notFound()
@@ -90,6 +96,13 @@ export default async function QuizSetDetailPage({ params }: { params: Promise<{ 
                 Cập nhật lần cuối: {dateTimeFormatter.format(new Date(detail.quizSet.updatedAt))}
               </span>
             </div>
+            <QuizSetTagBar
+              quizSetId={detail.quizSet.id}
+              initialTags={detail.tags}
+              allTags={tagData.tags}
+              showLabel
+              className="pt-1"
+            />
           </div>
 
           <QuizSetDetailActions

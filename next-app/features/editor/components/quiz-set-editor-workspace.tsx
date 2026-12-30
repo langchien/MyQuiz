@@ -17,6 +17,7 @@ import {
 import { Separator } from '@/components/ui/separator'
 import { Spinner } from '@/components/ui/spinner'
 import { toast } from '@/components/ui/toast'
+import { QuizSetTagBar, type SidebarTagItem } from '@/features/tags/public-client'
 import { reorderQuestionsAction } from '../actions'
 import { moveItemToIndex } from '../reorder'
 import type {
@@ -32,11 +33,15 @@ import { QuizSetMetaCard } from './quiz-set-meta-card'
 
 export interface QuizSetEditorWorkspaceProps {
   initialData: EditableQuizSetData
+  availableTags: readonly SidebarTagItem[]
 }
 
 type EditorSheetState = { mode: 'create' } | { mode: 'edit'; question: EditableQuestion } | null
 
-export function QuizSetEditorWorkspace({ initialData }: QuizSetEditorWorkspaceProps) {
+export function QuizSetEditorWorkspace({
+  initialData,
+  availableTags,
+}: QuizSetEditorWorkspaceProps) {
   const router = useRouter()
   const [title, setTitle] = React.useState(initialData.quizSet.title)
   const [description, setDescription] = React.useState(initialData.quizSet.description)
@@ -127,8 +132,16 @@ export function QuizSetEditorWorkspace({ initialData }: QuizSetEditorWorkspacePr
             <h1 className="truncate text-2xl font-semibold tracking-tight lg:text-3xl">{title}</h1>
           </div>
           <p className="text-muted-foreground text-sm">
-            Chỉnh sửa thông tin bộ đề, thêm/sửa/xóa câu hỏi và sắp xếp thứ tự trực tiếp.
+            Chỉnh sửa thông tin bộ đề, gắn Tag phân loại, thêm/sửa/xóa câu hỏi và sắp xếp thứ tự
+            trực tiếp.
           </p>
+          <QuizSetTagBar
+            quizSetId={quizSetId}
+            initialTags={initialData.tags}
+            allTags={availableTags}
+            showLabel
+            className="pt-1"
+          />
         </div>
 
         <div className="flex flex-wrap items-center gap-2">

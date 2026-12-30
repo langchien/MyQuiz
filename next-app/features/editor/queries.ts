@@ -2,7 +2,9 @@ import { cache } from 'react'
 import { getSidebarFolderTree } from '@/features/folders/queries'
 import type { FlatFolderRow } from '@/features/folders/schemas'
 import { getFolderAncestors } from '@/features/folders/tree'
+import type { TagSummary } from '@/features/tags/schemas'
 import { db, type PrismaDb } from '@/lib/prisma'
+import { compareTags } from '@/lib/tag-utils'
 import { isValidEditorUuid, type EditableQuestion, type EditableQuizSetData } from './schemas'
 
 async function loadQuizSetWithQuestions(dbClient: PrismaDb, quizSetId: string) {
@@ -15,6 +17,9 @@ async function loadQuizSetWithQuestions(dbClient: PrismaDb, quizSetId: string) {
     'updatedAt',
   )
     .include('folder', (f) => f.select('id', 'name'))
+    .include('quizSetTags', (qt) =>
+      qt.select('tagId').include('tag', (t) => t.select('id', 'name', 'normalizedName')),
+    )
     .include('questions', (q) =>
       q
         .select(
@@ -60,6 +65,17 @@ export async function fetchEditableQuizSet(
   }
 
   const ancestors = getFolderAncestors(flatFolders, quizSet.folderId)
+  const tags: TagSummary[] = []
+  for (const link of quizSet.quizSetTags) {
+    if (link.tag) {
+      tags.push({
+        id: link.tag.id,
+        name: link.tag.name,
+        normalizedName: link.tag.normalizedName,
+      })
+    }
+  }
+  tags.sort(compareTags)
 
   const questions: EditableQuestion[] = quizSet.questions.map((question) => ({
     id: question.id,
@@ -95,6 +111,7 @@ export async function fetchEditableQuizSet(
       name: quizSet.folder.name,
     },
     ancestors,
+    tags,
     questions,
   }
 }
@@ -115,6 +132,17 @@ export const getEditableQuizSet = cache(
     }
 
     const ancestors = getFolderAncestors(sidebarData.flatFolders, quizSet.folderId)
+    const tags: TagSummary[] = []
+    for (const link of quizSet.quizSetTags) {
+      if (link.tag) {
+        tags.push({
+          id: link.tag.id,
+          name: link.tag.name,
+          normalizedName: link.tag.normalizedName,
+        })
+      }
+    }
+    tags.sort(compareTags)
 
     const questions: EditableQuestion[] = quizSet.questions.map((question) => ({
       id: question.id,
@@ -150,6 +178,7 @@ export const getEditableQuizSet = cache(
         name: quizSet.folder.name,
       },
       ancestors,
+      tags,
       questions,
     }
   },

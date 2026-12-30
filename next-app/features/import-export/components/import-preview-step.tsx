@@ -4,7 +4,6 @@ import * as React from 'react'
 import {
   AlertCircleIcon,
   ArrowLeftIcon,
-  CheckCircle2Icon,
   FolderPlusIcon,
   SaveIcon,
   SparklesIcon,
@@ -33,12 +32,14 @@ import {
   flattenFolderOptions,
   normalizeFolderNameForCompare,
 } from '@/features/folders/tree'
+import { TagPickerField, type SidebarTagItem } from '@/features/tags/public-client'
 import {
   QUIZ_DESCRIPTION_MAX_LENGTH,
   QUIZ_TITLE_MAX_LENGTH,
   type QuizImportPreviewReport,
 } from '../schemas'
 import { ImportIssueList } from './import-issue-list'
+import { ImportSummaryCards } from './import-summary-cards'
 import { PreviewQuestionList, type PreviewQuestionListHandle } from './preview-question-list'
 import { QuickCreateFolderDialog } from './quick-create-folder-dialog'
 
@@ -48,11 +49,16 @@ export interface ImportPreviewStepProps {
   sourceFileName: string | null
   tree: FolderTreeNode[]
   selectedFolderId: string | null
+  availableTags: readonly SidebarTagItem[]
+  selectedTagIds: readonly string[]
+  pendingNewTagNames: readonly string[]
   title: string
   description: string
   submitError: string | null
   isPending: boolean
   onSelectedFolderChange: (folderId: string | null) => void
+  onSelectedTagIdsChange: (nextIds: string[]) => void
+  onPendingNewTagNamesChange: (nextNames: string[]) => void
   onTitleChange: (title: string) => void
   onDescriptionChange: (description: string) => void
   onFolderCreated: (folder: FolderMutationData) => void
@@ -66,11 +72,16 @@ export function ImportPreviewStep({
   sourceFileName,
   tree,
   selectedFolderId,
+  availableTags,
+  selectedTagIds,
+  pendingNewTagNames,
   title,
   description,
   submitError,
   isPending,
   onSelectedFolderChange,
+  onSelectedTagIdsChange,
+  onPendingNewTagNamesChange,
   onTitleChange,
   onDescriptionChange,
   onFolderCreated,
@@ -147,60 +158,7 @@ export function ImportPreviewStep({
         </Button>
       </div>
 
-      <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-        <Card>
-          <CardHeader className="pb-2">
-            <CardDescription>Tổng số câu</CardDescription>
-            <CardTitle className="text-2xl">{summary.totalQuestions}</CardTitle>
-          </CardHeader>
-        </Card>
-
-        <Card>
-          <CardHeader className="pb-2">
-            <CardDescription>Câu hợp lệ</CardDescription>
-            <CardTitle className="text-success flex items-center gap-1.5 text-2xl">
-              <CheckCircle2Icon className="size-5 shrink-0" aria-hidden="true" />
-              <span>{summary.validQuestions}</span>
-            </CardTitle>
-          </CardHeader>
-        </Card>
-
-        <Card>
-          <CardHeader className="pb-2">
-            <CardDescription>Lỗi bắt buộc</CardDescription>
-            <CardTitle
-              className={
-                summary.errorCount > 0
-                  ? 'text-destructive flex items-center gap-1.5 text-2xl'
-                  : 'text-muted-foreground text-2xl'
-              }
-            >
-              {summary.errorCount > 0 ? (
-                <AlertCircleIcon className="size-5 shrink-0" aria-hidden="true" />
-              ) : null}
-              <span>{summary.errorCount}</span>
-            </CardTitle>
-          </CardHeader>
-        </Card>
-
-        <Card>
-          <CardHeader className="pb-2">
-            <CardDescription>Cảnh báo tùy chọn</CardDescription>
-            <CardTitle
-              className={
-                summary.warningCount > 0
-                  ? 'text-warning flex items-center gap-1.5 text-2xl'
-                  : 'text-muted-foreground text-2xl'
-              }
-            >
-              {summary.warningCount > 0 ? (
-                <TriangleAlertIcon className="size-5 shrink-0" aria-hidden="true" />
-              ) : null}
-              <span>{summary.warningCount}</span>
-            </CardTitle>
-          </CardHeader>
-        </Card>
-      </div>
+      <ImportSummaryCards summary={summary} />
 
       <ImportIssueList
         key={`issues-${previewSeq}`}
@@ -330,6 +288,23 @@ export function ImportPreviewStep({
                 disabled={isPending || !valid}
                 className="field-sizing-fixed min-h-16 resize-y"
               />
+            </Field>
+
+            <Field>
+              <FieldLabel>Thẻ phân loại (Tag — tùy chọn)</FieldLabel>
+              <TagPickerField
+                availableTags={availableTags}
+                selectedTagIds={selectedTagIds}
+                pendingNewTagNames={pendingNewTagNames}
+                onSelectedTagIdsChange={onSelectedTagIdsChange}
+                onPendingNewTagNamesChange={onPendingNewTagNamesChange}
+                disabled={isPending || !valid}
+              />
+              <FieldDescription>
+                {report.suggestedTags.length > 0
+                  ? 'Tự động gợi ý từ trường "tags" trong JSON; bạn có thể chọn thêm, tạo nhanh hoặc gỡ bớt trước khi lưu.'
+                  : 'Gắn nhiều Tag để phân loại chéo bộ đề (ví dụ: #kanji-n4, #on-thi).'}
+              </FieldDescription>
             </Field>
           </FieldGroup>
         </CardContent>

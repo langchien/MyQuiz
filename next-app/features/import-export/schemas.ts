@@ -1,5 +1,6 @@
 import { z } from 'zod'
 import { uuidSchema } from '@/features/folders/schemas'
+import { newTagNamesArraySchema, tagIdsArraySchema } from '@/features/tags/schemas'
 import type {
   JsonExtractionResult,
   QuizImportIssue,
@@ -29,6 +30,8 @@ export const importQuizSetInputSchema = z.object({
   rawJson: z.string().trim().min(1, 'Nội dung JSON đang trống.'),
   titleOverride: quizTitleSchema.optional(),
   descriptionOverride: quizDescriptionSchema.optional(),
+  tagIds: tagIdsArraySchema.optional().default([]),
+  newTagNames: newTagNamesArraySchema.optional().default([]),
 })
 
 export type ImportQuizSetInput = z.input<typeof importQuizSetInputSchema>
@@ -40,6 +43,8 @@ export type ImportErrorCode =
   | 'TOO_MANY_QUESTIONS'
   | 'INVALID_QUIZ_JSON'
   | 'FOLDER_NOT_FOUND'
+  | 'TAG_NOT_FOUND'
+  | 'TAG_LIMIT_EXCEEDED'
   | 'INTERNAL_ERROR'
 
 export interface ImportQuizSetData {
@@ -50,6 +55,7 @@ export interface ImportQuizSetData {
   description: string | null
   questionCount: number
   optionCount: number
+  tagCount: number
   preservedQuestionIdCount: number
   generatedQuestionIdCount: number
   regeneratedDuplicateIdCount: number
@@ -89,6 +95,7 @@ export interface QuizImportPreviewReport {
   extraction: JsonExtractionResult
   suggestedTitle: string
   suggestedDescription: string
+  suggestedTags: string[]
   rootErrors: QuizImportIssue[]
   rootWarnings: QuizImportIssue[]
   questions: PreviewQuestionItem[]

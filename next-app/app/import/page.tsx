@@ -14,6 +14,7 @@ import { getSidebarFolderTree } from '@/features/folders/queries'
 import { isValidFolderUuid } from '@/features/folders/schemas'
 import { flattenFolderOptions } from '@/features/folders/tree'
 import { ImportWorkspace } from '@/features/import-export/components/import-workspace'
+import { getSidebarTags } from '@/features/tags/queries'
 
 export const dynamic = 'force-dynamic'
 
@@ -22,7 +23,11 @@ export default async function ImportPage({
 }: {
   searchParams: Promise<{ folderId?: string }>
 }) {
-  const [{ folderId }, sidebarData] = await Promise.all([searchParams, getSidebarFolderTree()])
+  const [{ folderId }, sidebarData, tagData] = await Promise.all([
+    searchParams,
+    getSidebarFolderTree(),
+    getSidebarTags(),
+  ])
 
   const requestedFolder =
     folderId && isValidFolderUuid(folderId)
@@ -103,7 +108,11 @@ export default async function ImportPage({
           </AlertDescription>
         </Alert>
       ) : (
-        <ImportWorkspace sidebarData={sidebarData} initialFolderId={defaultFolderId} />
+        <ImportWorkspace
+          sidebarData={sidebarData}
+          availableTags={tagData.tags}
+          initialFolderId={defaultFolderId}
+        />
       )}
     </div>
   )

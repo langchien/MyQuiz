@@ -397,4 +397,48 @@ describe('validateQuizImportJson — non-blocking warnings', () => {
     assert.ok(warningCodes.includes('DUPLICATE_OPTION_TEXT'))
     assert.ok(warningCodes.includes('MISSING_OPTION_EXPLANATION'))
   })
+
+  it('supports optional "tags" array with backward compatibility, deduplication, and non-blocking warnings for invalid entries', () => {
+    // 1. Legacy JSON without "tags" produces tags=[] and 0 warnings
+    const legacyRes = validateQuizImportJson(JSON.stringify(buildValidPayload()))
+    assert.equal(legacyRes.valid, true)
+    assert.equal(legacyRes.warnings.length, 0)
+    assert.deepEqual(legacyRes.data?.tags, [])
+
+    // 2. Valid tags with leading # and case-insensitive duplicates are cleaned and deduped
+    const taggedRes = validateQuizImportJson(
+      JSON.stringify(
+        buildValidPayload({
+          tags: ['  #Kanji-N4 ', 'kanji-n4', 'Ôn thi', '#C#'],
+        }),
+      ),
+    )
+    assert.equal(taggedRes.valid, true)
+    assert.equal(taggedRes.warnings.length, 0)
+    assert.deepEqual(taggedRes.data?.tags, ['Kanji-N4', 'Ôn thi', 'C#'])
+
+    // 3. Invalid tag entries emit INVALID_TAGS warnings without blocking import
+    const mixedRes = validateQuizImportJson(
+      JSON.stringify(
+        buildValidPayload({
+          tags: ['valid-tag', '###', 123, 'x'.repeat(60)],
+        }),
+      ),
+    )
+    assert.equal(mixedRes.valid, true)
+    assert.deepEqual(mixedRes.data?.tags, ['valid-tag'])
+    assert.equal(mixedRes.warnings.filter((w) => w.code === 'INVALID_TAGS').length, 3)
+
+    // 4. Non-array "tags" emits warning and falls back to []
+    const nonArrayRes = validateQuizImportJson(
+      JSON.stringify(
+        buildValidPayload({
+          tags: 'kanji-n4',
+        }),
+      ),
+    )
+    assert.equal(nonArrayRes.valid, true)
+    assert.deepEqual(nonArrayRes.data?.tags, [])
+    assert.ok(nonArrayRes.warnings.some((w) => w.code === 'INVALID_TAGS'))
+  })
 })

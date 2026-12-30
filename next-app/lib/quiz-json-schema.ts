@@ -1,4 +1,5 @@
 import { z } from 'zod'
+import { MAX_TAGS_PER_QUIZ_SET, TAG_NAME_MAX_LENGTH, validateTagName } from './tag-utils'
 
 export const SUPPORTED_QUESTION_TYPES = ['SINGLE_CHOICE'] as const
 
@@ -41,6 +42,7 @@ export type QuizImportIssueCode =
   | 'MISSING_HINT'
   | 'MISSING_OPTION_EXPLANATION'
   | 'INVALID_IMAGE_URL'
+  | 'INVALID_TAGS'
 
 export interface JsonSyntaxErrorDetail {
   line?: number
@@ -105,6 +107,7 @@ export const normalizedQuestionSchema = z
 export const normalizedQuizImportSchema = z.object({
   title: z.string().min(1),
   description: z.string().nullable(),
+  tags: z.array(z.string().min(1).max(TAG_NAME_MAX_LENGTH)).max(MAX_TAGS_PER_QUIZ_SET).default([]),
   questions: z.array(normalizedQuestionSchema).min(1),
 })
 
@@ -580,6 +583,72 @@ function buildResult(
 
 const rawRootSchema = z.record(z.string(), z.unknown())
 
+function validateOptionalTagsField(rawValue: unknown, warnings: QuizImportIssue[]): string[] {
+  if (rawValue === undefined || rawValue === null) {
+    return []
+  }
+  if (!Array.isArray(rawValue)) {
+    warnings.push({
+      severity: 'warning',
+      code: 'INVALID_TAGS',
+      field: 'tags',
+      message:
+        'Trường tùy chọn "tags" phải là mảng chuỗi (ví dụ: ["kanji-n4", "on-thi"]) và sẽ được bỏ qua.',
+    })
+    return []
+  }
+
+  const normalizedTags: string[] = []
+  const seenNormalized = new Set<string>()
+  let overflowWarned = false
+
+  for (let i = 0; i < rawValue.length; i += 1) {
+    const rawItem = rawValue[i]
+    if (typeof rawItem !== 'string') {
+      warnings.push({
+        severity: 'warning',
+        code: 'INVALID_TAGS',
+        field: 'tags',
+        message: `Thẻ Tag thứ ${i + 1} trong trường "tags" không phải chuỗi văn bản và sẽ được bỏ qua.`,
+      })
+      continue
+    }
+
+    const checked = validateTagName(rawItem)
+    if (!checked.ok) {
+      warnings.push({
+        severity: 'warning',
+        code: 'INVALID_TAGS',
+        field: 'tags',
+        message: `Thẻ Tag thứ ${i + 1} ("${rawItem}") không hợp lệ (${checked.error}) và sẽ được bỏ qua.`,
+      })
+      continue
+    }
+
+    if (seenNormalized.has(checked.normalizedName)) {
+      continue
+    }
+
+    if (normalizedTags.length >= MAX_TAGS_PER_QUIZ_SET) {
+      if (!overflowWarned) {
+        overflowWarned = true
+        warnings.push({
+          severity: 'warning',
+          code: 'INVALID_TAGS',
+          field: 'tags',
+          message: `Trường "tags" có nhiều hơn ${MAX_TAGS_PER_QUIZ_SET} thẻ hợp lệ; hệ thống chỉ giữ ${MAX_TAGS_PER_QUIZ_SET} thẻ đầu tiên.`,
+        })
+      }
+      continue
+    }
+
+    seenNormalized.add(checked.normalizedName)
+    normalizedTags.push(checked.name)
+  }
+
+  return normalizedTags
+}
+
 function validateOptionalImageField(
   rawValue: unknown,
   field: 'imageUrl' | 'explanationImageUrl',
@@ -685,6 +754,9 @@ export function validateQuizImportJson(rawInput: string): QuizImportValidationRe
       normalizedDescription = trimmedDesc.length > 0 ? trimmedDesc : null
     }
   }
+
+  // 2.5. Validate tags (optional; invalid entries emit warnings and never block import)
+  const normalizedTags = validateOptionalTagsField(root.tags, warnings)
 
   // 3. Validate questions array
   if (!Array.isArray(root.questions)) {
@@ -1070,6 +1142,7 @@ export function validateQuizImportJson(rawInput: string): QuizImportValidationRe
   const candidate: NormalizedQuizImport = {
     title: normalizedTitle,
     description: normalizedDescription,
+    tags: normalizedTags,
     questions: normalizedQuestions,
   }
 

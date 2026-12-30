@@ -10,12 +10,13 @@ import {
 } from '@/components/ui/breadcrumb'
 import { QuizSetEditorWorkspace } from '@/features/editor/components/quiz-set-editor-workspace'
 import { getEditableQuizSet } from '@/features/editor/queries'
+import { getSidebarTags } from '@/features/tags/queries'
 
 export const dynamic = 'force-dynamic'
 
 export default async function QuizSetEditPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params
-  const data = await getEditableQuizSet(id)
+  const [data, tagData] = await Promise.all([getEditableQuizSet(id), getSidebarTags()])
 
   if (!data) {
     notFound()
@@ -59,7 +60,7 @@ export default async function QuizSetEditPage({ params }: { params: Promise<{ id
         </BreadcrumbList>
       </Breadcrumb>
 
-      <QuizSetEditorWorkspace initialData={data} />
+      <QuizSetEditorWorkspace initialData={data} availableTags={tagData.tags} />
     </div>
   )
 }

@@ -2,20 +2,20 @@
 
 import Link from 'next/link'
 import { usePathname } from 'next/navigation'
-import { FileUpIcon, SparklesIcon, TagIcon } from 'lucide-react'
-import { Badge } from '@/components/ui/badge'
+import { FileUpIcon, SparklesIcon } from 'lucide-react'
 import { Button } from '@/components/ui/button'
-import { Empty, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from '@/components/ui/empty'
 import { Separator } from '@/components/ui/separator'
 import { FolderTreeSidebar } from '@/features/folders/components/folder-tree-sidebar'
 import type { SidebarFolderData } from '@/features/folders/schemas'
+import { TagSidebarSection, type SidebarTagData } from '@/features/tags/public-client'
 
 export interface AppSidebarProps {
   data: SidebarFolderData
+  tagData: SidebarTagData
   onNavigate?: () => void
 }
 
-export function AppSidebar({ data, onNavigate }: AppSidebarProps) {
+export function AppSidebar({ data, tagData, onNavigate }: AppSidebarProps) {
   const pathname = usePathname()
   const isImportRoute = pathname === '/import'
 
@@ -32,7 +32,7 @@ export function AppSidebar({ data, onNavigate }: AppSidebarProps) {
         </Link>
       </div>
 
-      <div className="flex flex-1 flex-col gap-5 overflow-y-auto p-3.5">
+      <div className="flex flex-1 flex-col gap-4 overflow-y-auto p-3.5">
         <Button
           variant={isImportRoute ? 'secondary' : 'outline'}
           size="sm"
@@ -48,25 +48,7 @@ export function AppSidebar({ data, onNavigate }: AppSidebarProps) {
 
         <Separator />
 
-        <section aria-label="Danh sách Tag" className="flex flex-col gap-2">
-          <div className="flex items-center justify-between">
-            <span className="text-muted-foreground text-xs font-medium tracking-wide uppercase">
-              Thẻ (Tag)
-            </span>
-            <Badge variant="outline">M7</Badge>
-          </div>
-          <Empty className="border-sidebar-border bg-background/50 border border-dashed p-4">
-            <EmptyHeader>
-              <EmptyMedia variant="icon">
-                <TagIcon />
-              </EmptyMedia>
-              <EmptyTitle className="text-sm">Chưa có Tag</EmptyTitle>
-              <EmptyDescription className="text-xs">
-                Phân loại chéo nhiều-nhiều sẽ được triển khai ở M7.
-              </EmptyDescription>
-            </EmptyHeader>
-          </Empty>
-        </section>
+        <TagSidebarSection data={tagData} onNavigate={onNavigate} />
       </div>
     </div>
   )

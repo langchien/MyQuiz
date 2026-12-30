@@ -1,4 +1,5 @@
 import { and } from '@prisma/orm-postgres/orm-client'
+import { TagServiceError, resolveAndAttachTagsInTx } from '@/features/tags/service'
 import type { PrismaDb } from '@/lib/prisma'
 import {
   createQuestionInputSchema,
@@ -93,36 +94,55 @@ export async function createQuizSet(
     )
   }
 
-  const { folderId, title, description } = parsed.data
+  const { folderId, title, description, tagIds, newTagNames } = parsed.data
 
-  return dbClient.transaction(async (tx) => {
-    const folder = await tx.orm.public.Folder.select('id').first({ id: folderId })
-    if (!folder) {
-      throw new EditorServiceError('FOLDER_NOT_FOUND', 'Thư mục đích không tồn tại hoặc đã bị xóa.')
-    }
+  try {
+    return await dbClient.transaction(async (tx) => {
+      const folder = await tx.orm.public.Folder.select('id').first({ id: folderId })
+      if (!folder) {
+        throw new EditorServiceError(
+          'FOLDER_NOT_FOUND',
+          'Thư mục đích không tồn tại hoặc đã bị xóa.',
+        )
+      }
 
-    const created = await tx.orm.public.QuizSet.select(
-      'id',
-      'folderId',
-      'title',
-      'description',
-      'createdAt',
-      'updatedAt',
-    ).create({
-      folderId: folder.id,
-      title,
-      description,
+      const created = await tx.orm.public.QuizSet.select(
+        'id',
+        'folderId',
+        'title',
+        'description',
+        'createdAt',
+        'updatedAt',
+      ).create({
+        folderId: folder.id,
+        title,
+        description,
+      })
+
+      const attached =
+        tagIds.length > 0 || newTagNames.length > 0
+          ? await resolveAndAttachTagsInTx(tx, created.id, { tagIds, newTagNames })
+          : { tags: [], createdTags: [] }
+
+      return {
+        id: created.id,
+        folderId: created.folderId,
+        title: created.title,
+        description: created.description,
+        tags: attached.tags,
+        createdAt: created.createdAt.toISOString(),
+        updatedAt: created.updatedAt.toISOString(),
+      }
     })
-
-    return {
-      id: created.id,
-      folderId: created.folderId,
-      title: created.title,
-      description: created.description,
-      createdAt: created.createdAt.toISOString(),
-      updatedAt: created.updatedAt.toISOString(),
+  } catch (error) {
+    if (error instanceof TagServiceError) {
+      if (error.code === 'TAG_NOT_FOUND' || error.code === 'TAG_LIMIT_EXCEEDED') {
+        throw new EditorServiceError(error.code, error.message)
+      }
+      throw new EditorServiceError('VALIDATION_ERROR', error.message)
     }
-  })
+    throw error
+  }
 }
 
 export async function updateQuizSetMeta(

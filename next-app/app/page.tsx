@@ -6,6 +6,7 @@ import {
   FileUpIcon,
   FolderIcon,
   FolderTreeIcon,
+  TagIcon,
 } from 'lucide-react'
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert'
 import { Badge } from '@/components/ui/badge'
@@ -29,11 +30,13 @@ import {
 import { HomeCreateFolderButton } from '@/features/folders/components/home-workspace-actions'
 import { getSidebarFolderTree } from '@/features/folders/queries'
 import { computeSubtreeStats } from '@/features/folders/tree'
+import { TagBadgeList } from '@/features/tags/public-client'
+import { getSidebarTags } from '@/features/tags/queries'
 
 export const dynamic = 'force-dynamic'
 
 export default async function HomePage() {
-  const sidebarData = await getSidebarFolderTree()
+  const [sidebarData, tagData] = await Promise.all([getSidebarFolderTree(), getSidebarTags()])
 
   return (
     <div className="flex flex-col gap-6">
@@ -67,7 +70,7 @@ export default async function HomePage() {
         </Alert>
       ) : (
         <>
-          <div className="grid gap-4 sm:grid-cols-2">
+          <div className="grid gap-4 sm:grid-cols-3">
             <Card>
               <CardHeader className="pb-2">
                 <CardDescription>Tổng số thư mục</CardDescription>
@@ -90,11 +93,33 @@ export default async function HomePage() {
                 </CardTitle>
               </CardHeader>
               <CardContent className="text-muted-foreground text-xs">
-                Mỗi bộ đề nằm gọn trong một thư mục duy nhất, hỗ trợ Import JSON trực tiếp từ
-                Gemini.
+                Mỗi bộ đề nằm gọn trong một thư mục duy nhất, hỗ trợ Import JSON từ Gemini.
+              </CardContent>
+            </Card>
+
+            <Card>
+              <CardHeader className="pb-2">
+                <CardDescription>Tổng số Tag</CardDescription>
+                <CardTitle className="flex items-center gap-2 text-2xl">
+                  <TagIcon className="text-muted-foreground size-5" aria-hidden="true" />
+                  <span>{tagData.totalTags}</span>
+                </CardTitle>
+              </CardHeader>
+              <CardContent className="text-muted-foreground text-xs">
+                Phân loại chéo nhiều-nhiều theo chủ đề, cấp độ hoặc mục tiêu ôn thi.
               </CardContent>
             </Card>
           </div>
+
+          {tagData.ok && tagData.tags.length > 0 ? (
+            <section aria-label="Lọc nhanh theo Tag" className="flex flex-col gap-2.5">
+              <div className="flex items-center justify-between gap-2">
+                <h2 className="text-base font-semibold tracking-tight">Lọc nhanh theo Tag</h2>
+                <Badge variant="secondary">{tagData.totalTags} Tag</Badge>
+              </div>
+              <TagBadgeList tags={tagData.tags} />
+            </section>
+          ) : null}
 
           <section aria-label="Thư mục gốc" className="flex flex-col gap-3">
             <div className="flex items-center justify-between gap-2">

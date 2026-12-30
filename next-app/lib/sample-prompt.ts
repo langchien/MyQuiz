@@ -12,6 +12,7 @@ const SHARED_JSON_RULES = `QUY TẮC BẮT BUỘC VỀ ĐỊNH DẠNG ĐẦU RA:
 2. Cấu trúc JSON phải tuân thủ chính xác các khóa sau:
    - "title" (bắt buộc, chuỗi): Tên bộ đề ngắn gọn, rõ chủ đề.
    - "description" (tùy chọn, chuỗi): Mô tả ngắn phạm vi ôn tập.
+   - "tags" (tùy chọn, mảng chuỗi): 1–3 thẻ phân loại ngắn gọn không cần dấu # (ví dụ: ["http", "rest"]).
    - "questions" (bắt buộc, mảng): Danh sách các câu hỏi.
 3. Mỗi phần tử trong "questions" gồm:
    - "type": luôn đặt là "SINGLE_CHOICE".
@@ -37,6 +38,7 @@ VÍ DỤ MẪU ĐÚNG ĐỊNH DẠNG:
 {
   "title": "Kiến thức nền tảng HTTP & REST",
   "description": "Ôn tập các mã trạng thái HTTP và đặc tính các phương thức REST cơ bản",
+  "tags": ["http", "rest"],
   "questions": [
     {
       "type": "SINGLE_CHOICE",
@@ -88,6 +90,7 @@ VÍ DỤ MẪU ĐÚNG ĐỊNH DẠNG:
 {
   "title": "Kanji N4 — Từ ghép Hán-Nhật biến âm",
   "description": "Luyện cách đọc đúng các từ ghép Kanji thường gặp ở trình độ N4",
+  "tags": ["kanji-n4", "tu-vung"],
   "questions": [
     {
       "type": "SINGLE_CHOICE",
@@ -138,6 +141,7 @@ VÍ DỤ MẪU ĐÚNG ĐỊNH DẠNG:
 {
   "title": "PostgreSQL — Indexing & Tối ưu Truy vấn",
   "description": "Các nguyên tắc hoạt động của B-Tree Index và truy vấn có điều kiện trên PostgreSQL",
+  "tags": ["postgresql", "indexing"],
   "questions": [
     {
       "type": "SINGLE_CHOICE",

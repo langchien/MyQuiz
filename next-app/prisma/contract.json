@@ -24,8 +24,16 @@
       "model": "QuizAttempt",
       "namespace": "public"
     },
+    "quiz_set_tags": {
+      "model": "QuizSetTag",
+      "namespace": "public"
+    },
     "quiz_sets": {
       "model": "QuizSet",
+      "namespace": "public"
+    },
+    "tags": {
+      "model": "Tag",
       "namespace": "public"
     }
   },
@@ -835,6 +843,21 @@
                   "model": "Question",
                   "namespace": "public"
                 }
+              },
+              "quizSetTags": {
+                "cardinality": "1:N",
+                "on": {
+                  "localFields": [
+                    "id"
+                  ],
+                  "targetFields": [
+                    "quizSetId"
+                  ]
+                },
+                "to": {
+                  "model": "QuizSetTag",
+                  "namespace": "public"
+                }
               }
             },
             "storage": {
@@ -860,6 +883,166 @@
               },
               "namespaceId": "public",
               "table": "quiz_sets"
+            }
+          },
+          "QuizSetTag": {
+            "fields": {
+              "createdAt": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/timestamptz-date@1",
+                  "kind": "scalar",
+                  "typeParams": {
+                    "precision": 3
+                  }
+                }
+              },
+              "quizSetId": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/uuid@1",
+                  "kind": "scalar"
+                }
+              },
+              "tagId": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/uuid@1",
+                  "kind": "scalar"
+                }
+              }
+            },
+            "relations": {
+              "quizSet": {
+                "cardinality": "N:1",
+                "nullable": false,
+                "on": {
+                  "localFields": [
+                    "quizSetId"
+                  ],
+                  "targetFields": [
+                    "id"
+                  ]
+                },
+                "to": {
+                  "model": "QuizSet",
+                  "namespace": "public"
+                }
+              },
+              "tag": {
+                "cardinality": "N:1",
+                "nullable": false,
+                "on": {
+                  "localFields": [
+                    "tagId"
+                  ],
+                  "targetFields": [
+                    "id"
+                  ]
+                },
+                "to": {
+                  "model": "Tag",
+                  "namespace": "public"
+                }
+              }
+            },
+            "storage": {
+              "fields": {
+                "createdAt": {
+                  "column": "created_at"
+                },
+                "quizSetId": {
+                  "column": "quiz_set_id"
+                },
+                "tagId": {
+                  "column": "tag_id"
+                }
+              },
+              "namespaceId": "public",
+              "table": "quiz_set_tags"
+            }
+          },
+          "Tag": {
+            "fields": {
+              "createdAt": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/timestamptz-date@1",
+                  "kind": "scalar",
+                  "typeParams": {
+                    "precision": 3
+                  }
+                }
+              },
+              "id": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/uuid@1",
+                  "kind": "scalar"
+                }
+              },
+              "name": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/text@1",
+                  "kind": "scalar"
+                }
+              },
+              "normalizedName": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/text@1",
+                  "kind": "scalar"
+                }
+              },
+              "updatedAt": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/timestamptz-date@1",
+                  "kind": "scalar",
+                  "typeParams": {
+                    "precision": 3
+                  }
+                }
+              }
+            },
+            "relations": {
+              "quizSetTags": {
+                "cardinality": "1:N",
+                "on": {
+                  "localFields": [
+                    "id"
+                  ],
+                  "targetFields": [
+                    "tagId"
+                  ]
+                },
+                "to": {
+                  "model": "QuizSetTag",
+                  "namespace": "public"
+                }
+              }
+            },
+            "storage": {
+              "fields": {
+                "createdAt": {
+                  "column": "created_at"
+                },
+                "id": {
+                  "column": "id"
+                },
+                "name": {
+                  "column": "name"
+                },
+                "normalizedName": {
+                  "column": "normalized_name"
+                },
+                "updatedAt": {
+                  "column": "updated_at"
+                }
+              },
+              "namespaceId": "public",
+              "table": "tags"
             }
           }
         }
@@ -1482,6 +1665,99 @@
               },
               "uniques": []
             },
+            "quiz_set_tags": {
+              "columns": {
+                "created_at": {
+                  "codecId": "pg/timestamptz-date@1",
+                  "dataType": "pg/timestamptz",
+                  "default": {
+                    "expression": "now()",
+                    "kind": "function"
+                  },
+                  "nullable": false,
+                  "typeParams": {
+                    "precision": 3
+                  }
+                },
+                "quiz_set_id": {
+                  "codecId": "pg/uuid@1",
+                  "dataType": "pg/uuid",
+                  "nullable": false
+                },
+                "tag_id": {
+                  "codecId": "pg/uuid@1",
+                  "dataType": "pg/uuid",
+                  "nullable": false
+                }
+              },
+              "foreignKeys": [
+                {
+                  "index": {
+                    "name": "quiz_set_tags_quiz_set_id_idx_d5519c81"
+                  },
+                  "onDelete": "cascade",
+                  "source": {
+                    "columns": [
+                      "quiz_set_id"
+                    ],
+                    "namespaceId": "public",
+                    "tableName": "quiz_set_tags"
+                  },
+                  "target": {
+                    "columns": [
+                      "id"
+                    ],
+                    "namespaceId": "public",
+                    "tableName": "quiz_sets"
+                  }
+                },
+                {
+                  "index": {
+                    "name": "quiz_set_tags_tag_id_idx_94b47830"
+                  },
+                  "onDelete": "cascade",
+                  "source": {
+                    "columns": [
+                      "tag_id"
+                    ],
+                    "namespaceId": "public",
+                    "tableName": "quiz_set_tags"
+                  },
+                  "target": {
+                    "columns": [
+                      "id"
+                    ],
+                    "namespaceId": "public",
+                    "tableName": "tags"
+                  }
+                }
+              ],
+              "indexes": [
+                {
+                  "columns": [
+                    "quiz_set_id"
+                  ],
+                  "name": "quiz_set_tags_quiz_set_id_idx_d5519c81",
+                  "prefix": "quiz_set_tags_quiz_set_id_idx",
+                  "unique": false
+                },
+                {
+                  "columns": [
+                    "tag_id"
+                  ],
+                  "name": "quiz_set_tags_tag_id_idx_94b47830",
+                  "prefix": "quiz_set_tags_tag_id_idx",
+                  "unique": false
+                }
+              ],
+              "primaryKey": {
+                "columns": [
+                  "quiz_set_id",
+                  "tag_id"
+                ]
+              },
+              "uniques": []
+            },
             "quiz_sets": {
               "columns": {
                 "created_at": {
@@ -1579,6 +1855,72 @@
                 ]
               },
               "uniques": []
+            },
+            "tags": {
+              "columns": {
+                "created_at": {
+                  "codecId": "pg/timestamptz-date@1",
+                  "dataType": "pg/timestamptz",
+                  "default": {
+                    "expression": "now()",
+                    "kind": "function"
+                  },
+                  "nullable": false,
+                  "typeParams": {
+                    "precision": 3
+                  }
+                },
+                "id": {
+                  "codecId": "pg/uuid@1",
+                  "dataType": "pg/uuid",
+                  "nullable": false
+                },
+                "name": {
+                  "codecId": "pg/text@1",
+                  "dataType": "pg/text",
+                  "nullable": false
+                },
+                "normalized_name": {
+                  "codecId": "pg/text@1",
+                  "dataType": "pg/text",
+                  "nullable": false
+                },
+                "updated_at": {
+                  "codecId": "pg/timestamptz-date@1",
+                  "dataType": "pg/timestamptz",
+                  "default": {
+                    "expression": "now()",
+                    "kind": "function"
+                  },
+                  "nullable": false,
+                  "typeParams": {
+                    "precision": 3
+                  }
+                }
+              },
+              "foreignKeys": [],
+              "indexes": [
+                {
+                  "columns": [
+                    "name"
+                  ],
+                  "name": "tags_name_idx_ce87e6ba",
+                  "prefix": "tags_name_idx",
+                  "unique": false
+                }
+              ],
+              "primaryKey": {
+                "columns": [
+                  "id"
+                ]
+              },
+              "uniques": [
+                {
+                  "columns": [
+                    "normalized_name"
+                  ]
+                }
+              ]
             }
           },
           "valueSet": {
@@ -1602,10 +1944,10 @@
         "kind": "postgres-schema"
       }
     },
-    "storageHash": "b639d18f6a60373e4e66d1e25ebcb65e2bc460c9682d8f5ef7890f8df652695d"
+    "storageHash": "5d560e3874512b4633c948bdb8fb9a77a6422f45fea310f5fcde2d25d4798c4c"
   },
   "execution": {
-    "executionHash": "ccd929e3e7255792706bd0aaca9a0dedc7cc87a2a513baf6532350b13fa46a30",
+    "executionHash": "d22cc670e44aa43da858f9dee1c65f8fac1f9ec6330d14df911448ee283c9c6a",
     "mutations": {
       "defaults": [
         {
@@ -1756,6 +2098,20 @@
             }
           },
           "ref": {
+            "entry": "quiz_set_tags",
+            "field": "created_at",
+            "namespace": "public"
+          }
+        },
+        {
+          "onCreate": {
+            "id": "timestampNow",
+            "kind": "generator",
+            "params": {
+              "precision": 3
+            }
+          },
+          "ref": {
             "entry": "quiz_sets",
             "field": "created_at",
             "namespace": "public"
@@ -1789,6 +2145,52 @@
           },
           "ref": {
             "entry": "quiz_sets",
+            "field": "updated_at",
+            "namespace": "public"
+          }
+        },
+        {
+          "onCreate": {
+            "id": "timestampNow",
+            "kind": "generator",
+            "params": {
+              "precision": 3
+            }
+          },
+          "ref": {
+            "entry": "tags",
+            "field": "created_at",
+            "namespace": "public"
+          }
+        },
+        {
+          "onCreate": {
+            "id": "uuidv7",
+            "kind": "generator"
+          },
+          "ref": {
+            "entry": "tags",
+            "field": "id",
+            "namespace": "public"
+          }
+        },
+        {
+          "onCreate": {
+            "id": "timestampNow",
+            "kind": "generator",
+            "params": {
+              "precision": 3
+            }
+          },
+          "onUpdate": {
+            "id": "timestampNow",
+            "kind": "generator",
+            "params": {
+              "precision": 3
+            }
+          },
+          "ref": {
+            "entry": "tags",
             "field": "updated_at",
             "namespace": "public"
           }

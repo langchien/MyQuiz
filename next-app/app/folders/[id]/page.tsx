@@ -28,6 +28,8 @@ import {
   SubfolderCardActions,
 } from '@/features/folders/components/folder-detail-actions'
 import { getFolderDetail, getSidebarFolderTree } from '@/features/folders/queries'
+import { TagBadgeList } from '@/features/tags/public-client'
+import { getSidebarTags } from '@/features/tags/queries'
 
 export const dynamic = 'force-dynamic'
 
@@ -38,7 +40,11 @@ const dateTimeFormatter = new Intl.DateTimeFormat('vi-VN', {
 
 export default async function FolderDetailPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params
-  const [detail, sidebarData] = await Promise.all([getFolderDetail(id), getSidebarFolderTree()])
+  const [detail, sidebarData, tagData] = await Promise.all([
+    getFolderDetail(id),
+    getSidebarFolderTree(),
+    getSidebarTags(),
+  ])
 
   if (!detail) {
     notFound()
@@ -105,6 +111,7 @@ export default async function FolderDetailPage({ params }: { params: Promise<{ i
             <CreateQuizSetButton
               folderId={detail.folder.id}
               folderName={detail.folder.name}
+              availableTags={tagData.tags}
               variant="outline"
             />
             <FolderDetailHeaderActions
@@ -147,6 +154,7 @@ export default async function FolderDetailPage({ params }: { params: Promise<{ i
               <CreateQuizSetButton
                 folderId={detail.folder.id}
                 folderName={detail.folder.name}
+                availableTags={tagData.tags}
                 variant="outline"
               />
             </div>
@@ -201,23 +209,26 @@ export default async function FolderDetailPage({ params }: { params: Promise<{ i
                 {detail.quizSets.map((quizSet) => (
                   <Card key={quizSet.id} className="hover:border-foreground/25 transition-colors">
                     <CardHeader className="flex flex-row items-start justify-between gap-3">
-                      <Link
-                        href={`/sets/${quizSet.id}`}
-                        className="focus-visible:ring-ring flex min-w-0 flex-1 flex-col gap-1 rounded-lg outline-none focus-visible:ring-2"
-                      >
-                        <CardTitle className="flex items-center gap-2 text-base">
-                          <FileTextIcon
-                            className="text-muted-foreground size-4 shrink-0"
-                            aria-hidden="true"
-                          />
-                          <span className="truncate">{quizSet.title}</span>
-                        </CardTitle>
-                        {quizSet.description ? (
-                          <CardDescription className="line-clamp-2">
-                            {quizSet.description}
-                          </CardDescription>
-                        ) : null}
-                      </Link>
+                      <div className="flex min-w-0 flex-1 flex-col gap-2">
+                        <Link
+                          href={`/sets/${quizSet.id}`}
+                          className="focus-visible:ring-ring flex min-w-0 flex-col gap-1 rounded-lg outline-none focus-visible:ring-2"
+                        >
+                          <CardTitle className="flex items-center gap-2 text-base">
+                            <FileTextIcon
+                              className="text-muted-foreground size-4 shrink-0"
+                              aria-hidden="true"
+                            />
+                            <span className="truncate">{quizSet.title}</span>
+                          </CardTitle>
+                          {quizSet.description ? (
+                            <CardDescription className="line-clamp-2">
+                              {quizSet.description}
+                            </CardDescription>
+                          ) : null}
+                        </Link>
+                        <TagBadgeList tags={quizSet.tags} maxVisible={4} />
+                      </div>
 
                       <div className="flex shrink-0 items-center gap-2">
                         <Badge variant="outline">{quizSet.questionCount} câu</Badge>

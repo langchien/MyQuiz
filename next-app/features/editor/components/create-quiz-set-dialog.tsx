@@ -2,7 +2,6 @@
 
 import * as React from 'react'
 import { useRouter } from 'next/navigation'
-import { FilePlus2Icon } from 'lucide-react'
 import {
   AlertDialog,
   AlertDialogAction,
@@ -28,6 +27,7 @@ import { Spinner } from '@/components/ui/spinner'
 import { Textarea } from '@/components/ui/textarea'
 import { toast } from '@/components/ui/toast'
 import { expandFolderInStorage } from '@/features/folders/use-expanded-folders'
+import { TagPickerField, type SidebarTagItem } from '@/features/tags/public-client'
 import { createQuizSetAction } from '../actions'
 import {
   QUIZ_DESCRIPTION_MAX_LENGTH,
@@ -40,12 +40,14 @@ export interface CreateQuizSetDialogProps {
   onOpenChange: (open: boolean) => void
   folderId: string
   folderName: string
+  availableTags?: readonly SidebarTagItem[]
   onCreated?: (created: CreateQuizSetData) => void
 }
 
 interface CreateQuizSetFormBodyProps {
   folderId: string
   folderName: string
+  availableTags: readonly SidebarTagItem[]
   onDirtyChange: (dirty: boolean) => void
   onPendingChange: (pending: boolean) => void
   onRequestClose: () => void
@@ -55,6 +57,7 @@ interface CreateQuizSetFormBodyProps {
 function CreateQuizSetFormBody({
   folderId,
   folderName,
+  availableTags,
   onDirtyChange,
   onPendingChange,
   onRequestClose,
@@ -65,9 +68,21 @@ function CreateQuizSetFormBody({
 
   const [title, setTitle] = React.useState('')
   const [description, setDescription] = React.useState('')
+  const [selectedTagIds, setSelectedTagIds] = React.useState<string[]>([])
+  const [pendingNewTagNames, setPendingNewTagNames] = React.useState<string[]>([])
   const [titleError, setTitleError] = React.useState<string | null>(null)
   const [descriptionError, setDescriptionError] = React.useState<string | null>(null)
   const [isPending, startTransition] = React.useTransition()
+
+  const validTagIds = React.useMemo(
+    () => new Set(availableTags.map((tag) => tag.id)),
+    [availableTags],
+  )
+
+  const effectiveSelectedTagIds = React.useMemo(
+    () => selectedTagIds.filter((id) => validTagIds.has(id)),
+    [selectedTagIds, validTagIds],
+  )
 
   React.useEffect(() => {
     return () => {
@@ -76,16 +91,37 @@ function CreateQuizSetFormBody({
     }
   }, [onDirtyChange, onPendingChange])
 
+  const computeDirty = (
+    nextTitle: string,
+    nextDescription: string,
+    nextTagIds: readonly string[],
+    nextNewTags: readonly string[],
+  ) =>
+    nextTitle.trim().length > 0 ||
+    nextDescription.trim().length > 0 ||
+    nextTagIds.length > 0 ||
+    nextNewTags.length > 0
+
   const updateTitle = (nextTitle: string) => {
     setTitle(nextTitle)
     if (titleError) setTitleError(null)
-    onDirtyChange(nextTitle.trim().length > 0 || description.trim().length > 0)
+    onDirtyChange(computeDirty(nextTitle, description, effectiveSelectedTagIds, pendingNewTagNames))
   }
 
   const updateDescription = (nextDescription: string) => {
     setDescription(nextDescription)
     if (descriptionError) setDescriptionError(null)
-    onDirtyChange(title.trim().length > 0 || nextDescription.trim().length > 0)
+    onDirtyChange(computeDirty(title, nextDescription, effectiveSelectedTagIds, pendingNewTagNames))
+  }
+
+  const updateSelectedTagIds = (nextIds: string[]) => {
+    setSelectedTagIds(nextIds)
+    onDirtyChange(computeDirty(title, description, nextIds, pendingNewTagNames))
+  }
+
+  const updatePendingNewTagNames = (nextNames: string[]) => {
+    setPendingNewTagNames(nextNames)
+    onDirtyChange(computeDirty(title, description, effectiveSelectedTagIds, nextNames))
   }
 
   const handleSubmit = (event: React.FormEvent<HTMLFormElement>) => {
@@ -124,6 +160,8 @@ function CreateQuizSetFormBody({
           folderId,
           title: trimmedTitle,
           description: trimmedDescription.length > 0 ? trimmedDescription : null,
+          tagIds: effectiveSelectedTagIds,
+          newTagNames: pendingNewTagNames,
         })
 
         if (!result.ok) {
@@ -200,6 +238,21 @@ function CreateQuizSetFormBody({
           <FieldDescription>Tối đa {QUIZ_DESCRIPTION_MAX_LENGTH} ký tự.</FieldDescription>
           {descriptionError ? <FieldError>{descriptionError}</FieldError> : null}
         </Field>
+
+        <Field>
+          <FieldLabel>Thẻ phân loại (Tag — tùy chọn)</FieldLabel>
+          <TagPickerField
+            availableTags={availableTags}
+            selectedTagIds={effectiveSelectedTagIds}
+            pendingNewTagNames={pendingNewTagNames}
+            onSelectedTagIdsChange={updateSelectedTagIds}
+            onPendingNewTagNamesChange={updatePendingNewTagNames}
+            disabled={isPending}
+          />
+          <FieldDescription>
+            Bạn có thể chọn Tag có sẵn hoặc tạo nhanh Tag mới ngay tại đây.
+          </FieldDescription>
+        </Field>
       </FieldGroup>
 
       <DialogFooter>
@@ -220,6 +273,7 @@ export function CreateQuizSetDialog({
   onOpenChange,
   folderId,
   folderName,
+  availableTags = [],
   onCreated,
 }: CreateQuizSetDialogProps) {
   const router = useRouter()
@@ -289,6 +343,7 @@ export function CreateQuizSetDialog({
               key={`create-quiz-set-${folderId}`}
               folderId={folderId}
               folderName={folderName}
+              availableTags={availableTags}
               onDirtyChange={handleDirtyChange}
               onPendingChange={handlePendingChange}
               onRequestClose={handleRequestClose}
@@ -315,40 +370,6 @@ export function CreateQuizSetDialog({
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>
-    </>
-  )
-}
-
-export interface CreateQuizSetButtonProps {
-  folderId: string
-  folderName: string
-  variant?: React.ComponentProps<typeof Button>['variant']
-  size?: React.ComponentProps<typeof Button>['size']
-  label?: string
-}
-
-export function CreateQuizSetButton({
-  folderId,
-  folderName,
-  variant = 'outline',
-  size = 'default',
-  label = 'Tạo bộ đề mới',
-}: CreateQuizSetButtonProps) {
-  const [open, setOpen] = React.useState(false)
-
-  return (
-    <>
-      <Button type="button" variant={variant} size={size} onClick={() => setOpen(true)}>
-        <FilePlus2Icon data-icon="inline-start" aria-hidden="true" />
-        {label}
-      </Button>
-
-      <CreateQuizSetDialog
-        open={open}
-        onOpenChange={setOpen}
-        folderId={folderId}
-        folderName={folderName}
-      />
     </>
   )
 }

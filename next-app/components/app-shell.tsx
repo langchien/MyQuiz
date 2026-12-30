@@ -15,6 +15,7 @@ import {
   SheetTrigger,
 } from '@/components/ui/sheet'
 import type { SidebarFolderData } from '@/features/folders/schemas'
+import type { SidebarTagData } from '@/features/tags/schemas'
 
 function isPracticeFocusRoute(pathname: string | null): boolean {
   if (!pathname) return false
@@ -23,9 +24,11 @@ function isPracticeFocusRoute(pathname: string | null): boolean {
 
 export function AppShell({
   sidebarData,
+  tagData,
   children,
 }: {
   sidebarData: SidebarFolderData
+  tagData: SidebarTagData
   children: React.ReactNode
 }) {
   const pathname = usePathname()
@@ -39,7 +42,7 @@ export function AppShell({
     <div className="bg-background text-foreground flex min-h-screen">
       <aside className="border-sidebar-border hidden w-65 shrink-0 border-r lg:block">
         <div className="sticky top-0 h-screen">
-          <AppSidebar data={sidebarData} />
+          <AppSidebar data={sidebarData} tagData={tagData} />
         </div>
       </aside>
 
@@ -58,7 +61,11 @@ export function AppShell({
                     <SheetTitle>Điều hướng GeminiQuiz</SheetTitle>
                     <SheetDescription>Danh sách Thư mục và Tag</SheetDescription>
                   </SheetHeader>
-                  <AppSidebar data={sidebarData} onNavigate={() => setMobileOpen(false)} />
+                  <AppSidebar
+                    data={sidebarData}
+                    tagData={tagData}
+                    onNavigate={() => setMobileOpen(false)}
+                  />
                 </SheetContent>
               </Sheet>
             </div>

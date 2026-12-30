@@ -30,6 +30,8 @@ async function resetE2eDatabase(db: PrismaDb): Promise<void> {
   await db.transaction(async (tx) => {
     await tx.orm.public.AttemptAnswer.where(all()).deleteAll()
     await tx.orm.public.QuizAttempt.where(all()).deleteAll()
+    await tx.orm.public.QuizSetTag.where(all()).deleteAll()
+    await tx.orm.public.Tag.where(all()).deleteAll()
     await tx.orm.public.QuestionOption.where(all()).deleteAll()
     await tx.orm.public.Question.where(all()).deleteAll()
     await tx.orm.public.QuizSet.where(all()).deleteAll()
@@ -281,7 +283,9 @@ test.describe('E2E Smoke MVP — Tạo thư mục, Import, Làm bài, Tổng k�
     await expect(page.getByText(Q1.content)).toHaveCount(0)
     await expect(page.getByText(Q2.content)).toHaveCount(0)
 
-    const wrongItemTrigger = page.getByRole('button', { name: new RegExp(escapeRegExp(Q3.content)) })
+    const wrongItemTrigger = page.getByRole('button', {
+      name: new RegExp(escapeRegExp(Q3.content)),
+    })
     await expect(wrongItemTrigger).toBeVisible()
     await wrongItemTrigger.click()
     await expect(page.getByText(Q3.wrongPickExplanation)).toBeVisible()

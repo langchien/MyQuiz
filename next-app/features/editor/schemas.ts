@@ -10,6 +10,7 @@ import {
   quizDescriptionSchema,
   quizTitleSchema,
 } from '@/features/import-export/schemas'
+import { newTagNamesArraySchema, tagIdsArraySchema, type TagSummary } from '@/features/tags/schemas'
 import { MAX_OPTIONS_PER_QUESTION, MIN_OPTIONS_PER_QUESTION } from '@/lib/quiz-json-schema'
 
 export {
@@ -58,6 +59,8 @@ export const createQuizSetInputSchema = z.object({
   folderId: uuidSchema,
   title: quizTitleSchema,
   description: quizDescriptionSchema.optional().transform((value) => value ?? null),
+  tagIds: tagIdsArraySchema.optional().default([]),
+  newTagNames: newTagNamesArraySchema.optional().default([]),
 })
 
 export const updateQuizSetMetaInputSchema = z.object({
@@ -205,6 +208,7 @@ export interface EditableQuizSetData {
     name: string
   }
   ancestors: FolderBreadcrumbItem[]
+  tags: TagSummary[]
   questions: EditableQuestion[]
 }
 
@@ -213,6 +217,8 @@ export type EditorErrorCode =
   | 'FOLDER_NOT_FOUND'
   | 'QUIZ_SET_NOT_FOUND'
   | 'QUESTION_NOT_FOUND'
+  | 'TAG_NOT_FOUND'
+  | 'TAG_LIMIT_EXCEEDED'
   | 'REORDER_MISMATCH'
   | 'INTERNAL_ERROR'
 
@@ -224,6 +230,7 @@ export interface CreateQuizSetData {
   folderId: string
   title: string
   description: string | null
+  tags: TagSummary[]
   createdAt: string
   updatedAt: string
 }

@@ -41,12 +41,39 @@ model QuizSet {
   createdAt   temporal.CreatedAt @default(now()) @map("created_at")
   updatedAt   temporal.UpdatedAt @default(now()) @map("updated_at")
 
-  folder    Folder        @relation(fields: [folderId], references: [id], onDelete: Restrict)
-  questions Question[]
-  attempts  QuizAttempt[]
+  folder      Folder        @relation(fields: [folderId], references: [id], onDelete: Restrict)
+  questions   Question[]
+  attempts    QuizAttempt[]
+  quizSetTags QuizSetTag[]
 
   @@index([folderId, sort(updatedAt, Desc)])
   @@map("quiz_sets")
+}
+
+model Tag {
+  id             Uuid               @id @onCreate(uuid(7))
+  name           String
+  normalizedName String             @unique @map("normalized_name")
+  createdAt      temporal.CreatedAt @default(now()) @map("created_at")
+  updatedAt      temporal.UpdatedAt @default(now()) @map("updated_at")
+
+  quizSetTags QuizSetTag[]
+
+  @@index([name])
+  @@map("tags")
+}
+
+model QuizSetTag {
+  quizSetId Uuid               @map("quiz_set_id")
+  tagId     Uuid               @map("tag_id")
+  createdAt temporal.CreatedAt @default(now()) @map("created_at")
+
+  quizSet QuizSet @relation(fields: [quizSetId], references: [id], onDelete: Cascade)
+  tag     Tag     @relation(fields: [tagId], references: [id], onDelete: Cascade)
+
+  @@id([quizSetId, tagId])
+  @@index([tagId])
+  @@map("quiz_set_tags")
 }
 
 model Question {

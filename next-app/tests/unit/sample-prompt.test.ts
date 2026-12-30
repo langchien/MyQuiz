@@ -22,6 +22,7 @@ describe('sample-prompt presets', () => {
   it('every preset references required JSON keys and embeds a self-validating JSON example', () => {
     const requiredTokens = [
       '"title"',
+      '"tags"',
       '"questions"',
       '"SINGLE_CHOICE"',
       '"question"',
@@ -59,6 +60,10 @@ describe('sample-prompt presets', () => {
         validation.warnings.length,
         0,
         `${preset.id}: embedded JSON example should have 0 warnings (${validation.warnings.map((w) => w.message).join('; ')})`,
+      )
+      assert.ok(
+        (validation.data?.tags.length ?? 0) > 0,
+        `${preset.id}: embedded JSON example should include sample tags`,
       )
     }
   })

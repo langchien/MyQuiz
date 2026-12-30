@@ -1,4 +1,5 @@
 import { z } from 'zod'
+import type { TagSummary } from '@/features/tags/schemas'
 
 export const FOLDER_NAME_MAX_LENGTH = 100
 
@@ -163,6 +164,7 @@ export interface FolderQuizSetSummary {
   description: string | null
   questionCount: number
   updatedAt: string
+  tags: TagSummary[]
 }
 
 export interface FolderDetailData {
@@ -204,5 +206,6 @@ export interface QuizSetDetailData {
     name: string
   }
   ancestors: FolderBreadcrumbItem[]
+  tags: TagSummary[]
   questions: QuizSetQuestionPreview[]
 }

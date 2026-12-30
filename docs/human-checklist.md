@@ -40,7 +40,7 @@ và docs/human-checklist.md xem có thiếu sót, mock thừa hoặc vi phạm n
 |                            | `M4`  | Trải nghiệm làm bài trắc nghiệm chuẩn Gemini                    |   `[x]`    |
 |                            | `M5`  | Màn hình Tổng kết, làm lại nhanh, lưu lịch sử & Chốt MVP        |   `[x]`    |
 | **GĐ 2: Dùng hằng ngày**   | `M6`  | Chỉnh sửa trực tiếp câu hỏi/đáp án/giải thích                   |   `[x]`    |
-|                            | `M7`  | Hệ thống Tag & Sidebar 2 phân khu song song                     |   `[ ]`    |
+|                            | `M7`  | Hệ thống Tag & Sidebar 2 phân khu song song                     |   `[x]`    |
 |                            | `M8`  | Tìm kiếm nhanh (`cmdk`) & Làm bài tổng hợp                      |   `[ ]`    |
 |                            | `M9`  | Export JSON 3 cấp độ & Sao lưu / Khôi phục                      |   `[ ]`    |
 | **GĐ 3: Thông minh & Ảnh** | `M10` | Kho câu sai & Luồng ôn tập tập trung                            |   `[ ]`    |

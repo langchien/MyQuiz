@@ -1,7 +1,9 @@
 export {
   CreateQuizSetButton,
-  CreateQuizSetDialog,
   type CreateQuizSetButtonProps,
+} from './components/create-quiz-set-button'
+export {
+  CreateQuizSetDialog,
   type CreateQuizSetDialogProps,
 } from './components/create-quiz-set-dialog'
 export {

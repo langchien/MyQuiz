@@ -1,5 +1,7 @@
 import { cache } from 'react'
+import type { TagSummary } from '@/features/tags/schemas'
 import { db } from '@/lib/prisma'
+import { compareTags } from '@/lib/tag-utils'
 import {
   isValidFolderUuid,
   type FlatFolderRow,
@@ -83,6 +85,9 @@ export const getFolderDetail = cache(async (folderId: string): Promise<FolderDet
     db.orm.public.QuizSet.where({ folderId })
       .select('id', 'folderId', 'title', 'description', 'updatedAt')
       .include('questions', (q) => q.count())
+      .include('quizSetTags', (qt) =>
+        qt.select('tagId').include('tag', (t) => t.select('id', 'name', 'normalizedName')),
+      )
       .orderBy([(s) => s.updatedAt.desc(), (s) => s.id.desc()])
       .all(),
   ])
@@ -128,14 +133,29 @@ export const getFolderDetail = cache(async (folderId: string): Promise<FolderDet
     },
     ancestors,
     children,
-    quizSets: quizSets.map((set) => ({
-      id: set.id,
-      folderId: set.folderId,
-      title: set.title,
-      description: set.description,
-      questionCount: set.questions,
-      updatedAt: set.updatedAt.toISOString(),
-    })),
+    quizSets: quizSets.map((set) => {
+      const tags: TagSummary[] = []
+      for (const link of set.quizSetTags) {
+        if (link.tag) {
+          tags.push({
+            id: link.tag.id,
+            name: link.tag.name,
+            normalizedName: link.tag.normalizedName,
+          })
+        }
+      }
+      tags.sort(compareTags)
+
+      return {
+        id: set.id,
+        folderId: set.folderId,
+        title: set.title,
+        description: set.description,
+        questionCount: set.questions,
+        updatedAt: set.updatedAt.toISOString(),
+        tags,
+      }
+    }),
     subtreeStats,
   }
 })
@@ -156,6 +176,9 @@ export const getQuizSetDetail = cache(
         'updatedAt',
       )
         .include('folder', (f) => f.select('id', 'name'))
+        .include('quizSetTags', (qt) =>
+          qt.select('tagId').include('tag', (t) => t.select('id', 'name', 'normalizedName')),
+        )
         .include('questions', (q) =>
           q
             .select('id', 'position', 'type', 'content', 'hint')
@@ -171,6 +194,17 @@ export const getQuizSetDetail = cache(
     }
 
     const ancestors = getFolderAncestors(sidebarData.flatFolders, quizSet.folderId)
+    const tags: TagSummary[] = []
+    for (const link of quizSet.quizSetTags) {
+      if (link.tag) {
+        tags.push({
+          id: link.tag.id,
+          name: link.tag.name,
+          normalizedName: link.tag.normalizedName,
+        })
+      }
+    }
+    tags.sort(compareTags)
 
     return {
       quizSet: {
@@ -187,6 +221,7 @@ export const getQuizSetDetail = cache(
         name: quizSet.folder.name,
       },
       ancestors,
+      tags,
       questions: quizSet.questions.map((q) => ({
         id: q.id,
         position: q.position,

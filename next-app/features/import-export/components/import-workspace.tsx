@@ -14,6 +14,8 @@ import type {
 } from '@/features/folders/schemas'
 import { buildFolderTree } from '@/features/folders/tree'
 import { expandFolderInStorage } from '@/features/folders/use-expanded-folders'
+import type { SidebarTagItem } from '@/features/tags/public-client'
+import { normalizeTagNameForCompare } from '@/lib/tag-utils'
 import { cn } from '@/lib/utils'
 import { importQuizSetAction } from '../actions'
 import { buildImportPreview } from '../preview'
@@ -24,6 +26,7 @@ import { SamplePromptBar } from './sample-prompt-bar'
 
 export interface ImportWorkspaceProps {
   sidebarData: SidebarFolderData
+  availableTags?: readonly SidebarTagItem[]
   initialFolderId: string | null
 }
 
@@ -39,7 +42,11 @@ function collectQuizSetsFromTree(nodes: readonly FolderTreeNode[]): SidebarQuizS
   return result
 }
 
-export function ImportWorkspace({ sidebarData, initialFolderId }: ImportWorkspaceProps) {
+export function ImportWorkspace({
+  sidebarData,
+  availableTags = [],
+  initialFolderId,
+}: ImportWorkspaceProps) {
   const router = useRouter()
 
   const [step, setStep] = React.useState<'input' | 'preview'>('input')
@@ -62,6 +69,8 @@ export function ImportWorkspace({ sidebarData, initialFolderId }: ImportWorkspac
     }
   }
   const [description, setDescription] = React.useState('')
+  const [selectedTagIds, setSelectedTagIds] = React.useState<string[]>([])
+  const [pendingNewTagNames, setPendingNewTagNames] = React.useState<string[]>([])
   const [submitError, setSubmitError] = React.useState<string | null>(null)
   const [createdFolders, setCreatedFolders] = React.useState<FlatFolderRow[]>([])
   const [isPending, startTransition] = React.useTransition()
@@ -80,6 +89,16 @@ export function ImportWorkspace({ sidebarData, initialFolderId }: ImportWorkspac
     return { effectiveTree: tree, validFolderIds: ids }
   }, [createdFolders, sidebarData.flatFolders, sidebarData.tree])
 
+  const validTagIds = React.useMemo(
+    () => new Set(availableTags.map((tag) => tag.id)),
+    [availableTags],
+  )
+
+  const effectiveSelectedTagIds = React.useMemo(
+    () => selectedTagIds.filter((id) => validTagIds.has(id)),
+    [selectedTagIds, validTagIds],
+  )
+
   const resolvedSelectedFolderId = React.useMemo(() => {
     if (selectedFolderId && validFolderIds.has(selectedFolderId)) {
       return selectedFolderId
@@ -96,6 +115,29 @@ export function ImportWorkspace({ sidebarData, initialFolderId }: ImportWorkspac
     setPreviewSeq((prev) => prev + 1)
     setTitle(nextReport.suggestedTitle)
     setDescription(nextReport.suggestedDescription)
+
+    const tagByNormalized = new Map(availableTags.map((tag) => [tag.normalizedName, tag]))
+    const matchedIds: string[] = []
+    const unmatchedNames: string[] = []
+    const seenMatchedIds = new Set<string>()
+    const seenPendingNorm = new Set<string>()
+
+    for (const suggestedName of nextReport.suggestedTags) {
+      const norm = normalizeTagNameForCompare(suggestedName)
+      const existing = tagByNormalized.get(norm)
+      if (existing) {
+        if (!seenMatchedIds.has(existing.id)) {
+          seenMatchedIds.add(existing.id)
+          matchedIds.push(existing.id)
+        }
+      } else if (!seenPendingNorm.has(norm)) {
+        seenPendingNorm.add(norm)
+        unmatchedNames.push(suggestedName)
+      }
+    }
+
+    setSelectedTagIds(matchedIds)
+    setPendingNewTagNames(unmatchedNames)
     setSubmitError(null)
     setStep('preview')
   }
@@ -116,6 +158,8 @@ export function ImportWorkspace({ sidebarData, initialFolderId }: ImportWorkspac
     setReport(null)
     setTitle('')
     setDescription('')
+    setSelectedTagIds([])
+    setPendingNewTagNames([])
     setSubmitError(null)
   }
 
@@ -155,6 +199,8 @@ export function ImportWorkspace({ sidebarData, initialFolderId }: ImportWorkspac
           rawJson,
           titleOverride: trimmedTitle,
           descriptionOverride: description.trim().length > 0 ? description.trim() : null,
+          tagIds: effectiveSelectedTagIds,
+          newTagNames: pendingNewTagNames,
         })
 
         if (!result.ok) {
@@ -171,6 +217,9 @@ export function ImportWorkspace({ sidebarData, initialFolderId }: ImportWorkspac
         expandFolderInStorage(saved.folderId)
 
         const extraNotes: string[] = []
+        if (saved.tagCount > 0) {
+          extraNotes.push(`gắn ${saved.tagCount} Tag`)
+        }
         if (saved.regeneratedDuplicateIdCount > 0) {
           extraNotes.push(
             `${saved.regeneratedDuplicateIdCount} câu trùng ID với kho hiện có đã được cấp ID mới`,
@@ -247,11 +296,16 @@ export function ImportWorkspace({ sidebarData, initialFolderId }: ImportWorkspac
           sourceFileName={sourceFileName}
           tree={effectiveTree}
           selectedFolderId={resolvedSelectedFolderId}
+          availableTags={availableTags}
+          selectedTagIds={effectiveSelectedTagIds}
+          pendingNewTagNames={pendingNewTagNames}
           title={title}
           description={description}
           submitError={submitError}
           isPending={isPending}
           onSelectedFolderChange={setSelectedFolderId}
+          onSelectedTagIdsChange={setSelectedTagIds}
+          onPendingNewTagNamesChange={setPendingNewTagNames}
           onTitleChange={setTitle}
           onDescriptionChange={setDescription}
           onFolderCreated={handleFolderCreated}

@@ -5,6 +5,7 @@ import { ThemeProvider } from '@/components/theme-provider'
 import { Toaster } from '@/components/ui/toast'
 import { TooltipProvider } from '@/components/ui/tooltip'
 import { getSidebarFolderTree } from '@/features/folders/queries'
+import { getSidebarTags } from '@/features/tags/queries'
 import './globals.css'
 
 export const dynamic = 'force-dynamic'
@@ -40,7 +41,7 @@ export default async function RootLayout({
 }: Readonly<{
   children: React.ReactNode
 }>) {
-  const sidebarData = await getSidebarFolderTree()
+  const [sidebarData, tagData] = await Promise.all([getSidebarFolderTree(), getSidebarTags()])
 
   return (
     <html
@@ -57,7 +58,9 @@ export default async function RootLayout({
         >
           <TooltipProvider>
             <Toaster>
-              <AppShell sidebarData={sidebarData}>{children}</AppShell>
+              <AppShell sidebarData={sidebarData} tagData={tagData}>
+                {children}
+              </AppShell>
             </Toaster>
           </TooltipProvider>
         </ThemeProvider>

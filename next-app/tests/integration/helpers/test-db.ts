@@ -29,6 +29,8 @@ export async function resetTestDatabase(testDb: PrismaDb): Promise<void> {
   await testDb.transaction(async (tx) => {
     await tx.orm.public.AttemptAnswer.where(all()).deleteAll()
     await tx.orm.public.QuizAttempt.where(all()).deleteAll()
+    await tx.orm.public.QuizSetTag.where(all()).deleteAll()
+    await tx.orm.public.Tag.where(all()).deleteAll()
     await tx.orm.public.QuestionOption.where(all()).deleteAll()
     await tx.orm.public.Question.where(all()).deleteAll()
     await tx.orm.public.QuizSet.where(all()).deleteAll()
