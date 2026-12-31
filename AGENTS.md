@@ -33,6 +33,7 @@ Mở đúng file liên quan thay vì tìm kiếm dàn trải:
 | Chuẩn JSON Import/Export & Prompt mẫu | `next-app/lib/quiz-json-schema.ts` & `next-app/lib/sample-prompt.ts` |
 | Luật kiến trúc & UI cưỡng chế tự động | `next-app/scripts/check-rules.mjs` |
 | Design tokens & màu sắc semantic | `next-app/app/globals.css` |
+| Quy ước `cursor-pointer` & `FieldError` UI | `docs/ui-conventions.md` |
 
 ---
 
@@ -60,6 +61,7 @@ Toàn bộ skills nằm tại `.agents/skills/` (khôi phục từ `skills-lock.
    - Khi `render` chuyển `Button` hoặc trigger sang thẻ không phải `<button>` (như `<a>`, `<Link>`, `<span>`), bắt buộc thêm `nativeButton={false}`.
    - Dùng **Base UI `toast` (`toast.add()`)** qua `shadcn/ui` — **không cài hoặc dùng `sonner`**.
    - Ưu tiên primitives của shadcn (`FieldGroup`+`Field`, `Alert`, `Empty`, `Separator`, `Skeleton`, `Badge`) thay vì viết thẻ HTML/div thủ công.
+   - Quy ước `cursor-pointer` cho `components/ui/` và giữ nguyên `FieldError` mặc định của shadcn/ui: xem `docs/ui-conventions.md`.
 3. **Tailwind CSS v4 & Typography:**
    - Chỉ dùng semantic tokens trong `globals.css`; không dùng màu Tailwind raw (`bg-blue-500`...) và không dùng `dark:` color override.
    - Nếu skill `tailwind-4-docs` chưa chạy script sync docs snapshot, dùng trực tiếp fallback `references/gotchas.md` và `references/engineering-playbook.md` — không dừng giữa chừng để chờ sync.
