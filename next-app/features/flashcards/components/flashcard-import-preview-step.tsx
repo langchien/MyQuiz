@@ -16,8 +16,9 @@ import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
-import { Field, FieldError, FieldGroup, FieldLabel } from '@/components/ui/field'
+import { Field, FieldError, FieldGroup, FieldLabel, FieldTitle } from '@/components/ui/field'
 import { Input } from '@/components/ui/input'
+import { Item, ItemContent, ItemGroup, ItemHeader } from '@/components/ui/item'
 import {
   Select,
   SelectContent,
@@ -150,8 +151,8 @@ export function FlashcardImportPreviewStep({
             <ArrowLeftIcon data-icon="inline-start" aria-hidden="true" />
             Quay lại chỉnh JSON
           </Button>
-          <Badge variant="secondary" className="gap-1">
-            <LayersIcon className="size-3.5" aria-hidden="true" />
+          <Badge variant="secondary">
+            <LayersIcon data-icon="inline-start" aria-hidden="true" />
             Bộ thẻ Flashcard
           </Badge>
           {sourceFileName ? <Badge variant="outline">{sourceFileName}</Badge> : null}
@@ -168,42 +169,23 @@ export function FlashcardImportPreviewStep({
       </div>
 
       <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-        <Card>
-          <CardHeader className="pb-2">
-            <CardDescription>Tổng số thẻ</CardDescription>
-            <CardTitle className="text-2xl tabular-nums">{validation.summary.totalCards}</CardTitle>
-          </CardHeader>
-        </Card>
-        <Card>
-          <CardHeader className="pb-2">
-            <CardDescription>Thẻ hợp lệ</CardDescription>
-            <CardTitle className="text-success text-2xl tabular-nums">
-              {validation.summary.validCards}
-            </CardTitle>
-          </CardHeader>
-        </Card>
-        <Card>
-          <CardHeader className="pb-2">
-            <CardDescription>Lỗi bắt buộc</CardDescription>
-            <CardTitle
-              className={
-                validation.summary.errorCount > 0
-                  ? 'text-destructive text-2xl tabular-nums'
-                  : 'text-2xl tabular-nums'
-              }
-            >
-              {validation.summary.errorCount}
-            </CardTitle>
-          </CardHeader>
-        </Card>
-        <Card>
-          <CardHeader className="pb-2">
-            <CardDescription>Cảnh báo tùy chọn</CardDescription>
-            <CardTitle className="text-2xl tabular-nums">
-              {validation.summary.warningCount}
-            </CardTitle>
-          </CardHeader>
-        </Card>
+        {[
+          { label: 'Tổng số thẻ', value: validation.summary.totalCards, tone: '' },
+          { label: 'Thẻ hợp lệ', value: validation.summary.validCards, tone: 'text-success' },
+          {
+            label: 'Lỗi bắt buộc',
+            value: validation.summary.errorCount,
+            tone: validation.summary.errorCount > 0 ? 'text-destructive' : '',
+          },
+          { label: 'Cảnh báo tùy chọn', value: validation.summary.warningCount, tone: '' },
+        ].map((stat) => (
+          <Card key={stat.label}>
+            <CardHeader className="pb-2">
+              <CardDescription>{stat.label}</CardDescription>
+              <CardTitle className={`text-2xl tabular-nums ${stat.tone}`}>{stat.value}</CardTitle>
+            </CardHeader>
+          </Card>
+        ))}
       </div>
 
       {validation.errors.length > 0 ? (
@@ -221,8 +203,8 @@ export function FlashcardImportPreviewStep({
       ) : null}
 
       {validation.warnings.length > 0 ? (
-        <Alert className="border-warning/40 bg-warning/10">
-          <TriangleAlertIcon className="text-warning" />
+        <Alert variant="warning">
+          <TriangleAlertIcon />
           <AlertTitle>{validation.warnings.length} cảnh báo nhẹ (vẫn cho phép lưu)</AlertTitle>
           <AlertDescription className="mt-1">
             <ul className="flex flex-col gap-1 text-xs">
@@ -305,7 +287,7 @@ export function FlashcardImportPreviewStep({
                 </Field>
 
                 <Field>
-                  <FieldLabel>Thẻ phân loại (Tag)</FieldLabel>
+                  <FieldTitle>Thẻ phân loại (Tag)</FieldTitle>
                   <TagPickerField
                     availableTags={availableTags}
                     selectedTagIds={selectedTagIds}
@@ -330,44 +312,48 @@ export function FlashcardImportPreviewStep({
               </CardDescription>
             </CardHeader>
             <CardContent className="flex flex-col gap-3">
-              {validation.data.cards.slice(0, 30).map((card, index) => (
-                <div
-                  key={`preview-card-${index}`}
-                  className="border-border bg-muted/20 flex flex-col gap-2 rounded-xl border p-3.5"
-                >
-                  <div className="flex flex-wrap items-center gap-2">
-                    <Badge variant="outline" className="font-mono text-xs">
-                      Thẻ {index + 1}
-                    </Badge>
-                    {card.hint ? (
-                      <Badge variant="secondary" className="gap-1 text-xs">
-                        <LightbulbIcon className="size-3" aria-hidden="true" />
-                        Gợi ý
+              <ItemGroup>
+                {validation.data.cards.slice(0, 30).map((card, index) => (
+                  <Item
+                    key={`preview-card-${index}`}
+                    variant="muted"
+                    size="sm"
+                    className="border-border flex-col items-stretch gap-2 border"
+                  >
+                    <ItemHeader className="justify-start">
+                      <Badge variant="outline" className="font-mono">
+                        Thẻ {index + 1}
                       </Badge>
-                    ) : null}
-                    {card.frontImageUrl || card.backImageUrl ? (
-                      <Badge variant="secondary" className="gap-1 text-xs">
-                        <ImageIcon className="size-3" aria-hidden="true" />
-                        Ảnh
-                      </Badge>
-                    ) : null}
-                  </div>
-                  <div className="grid gap-3 sm:grid-cols-2">
-                    <div className="flex flex-col gap-1">
-                      <span className="text-muted-foreground text-[11px] font-medium uppercase">
-                        Mặt trước
-                      </span>
-                      <MarkdownContent content={card.front} compact />
-                    </div>
-                    <div className="flex flex-col gap-1">
-                      <span className="text-muted-foreground text-[11px] font-medium uppercase">
-                        Mặt sau
-                      </span>
-                      <MarkdownContent content={card.back} compact />
-                    </div>
-                  </div>
-                </div>
-              ))}
+                      {card.hint ? (
+                        <Badge variant="secondary">
+                          <LightbulbIcon data-icon="inline-start" aria-hidden="true" />
+                          Gợi ý
+                        </Badge>
+                      ) : null}
+                      {card.frontImageUrl || card.backImageUrl ? (
+                        <Badge variant="secondary">
+                          <ImageIcon data-icon="inline-start" aria-hidden="true" />
+                          Ảnh
+                        </Badge>
+                      ) : null}
+                    </ItemHeader>
+                    <ItemContent className="grid gap-3 sm:grid-cols-2">
+                      <div className="flex flex-col gap-1">
+                        <span className="text-muted-foreground text-[11px] font-medium uppercase">
+                          Mặt trước
+                        </span>
+                        <MarkdownContent content={card.front} compact />
+                      </div>
+                      <div className="flex flex-col gap-1">
+                        <span className="text-muted-foreground text-[11px] font-medium uppercase">
+                          Mặt sau
+                        </span>
+                        <MarkdownContent content={card.back} compact />
+                      </div>
+                    </ItemContent>
+                  </Item>
+                ))}
+              </ItemGroup>
               {validation.data.cards.length > 30 ? (
                 <p className="text-muted-foreground text-center text-xs">
                   Đang hiển thị 30 thẻ đầu tiên trên tổng số {validation.data.cards.length} thẻ.

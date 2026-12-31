@@ -2,7 +2,15 @@
 
 import * as React from 'react'
 import { Badge } from '@/components/ui/badge'
-import { Label } from '@/components/ui/label'
+import {
+  Field,
+  FieldContent,
+  FieldDescription,
+  FieldLabel,
+  FieldLegend,
+  FieldSet,
+  FieldTitle,
+} from '@/components/ui/field'
 import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group'
 import { cn } from '@/lib/utils'
 import type { RestoreMode } from '../export-schemas'
@@ -18,10 +26,12 @@ export function RestoreModeSelector({ mode, disabled, onModeChange }: RestoreMod
   const replaceRadioId = React.useId()
 
   return (
-    <div className="flex flex-col gap-3">
+    <FieldSet className="gap-3">
       <div className="flex items-center justify-between gap-2">
-        <span className="text-sm font-medium">Chọn chế độ khôi phục</span>
-        <Badge variant="outline" className="text-xs font-normal">
+        <FieldLegend variant="label" className="mb-0">
+          Chọn chế độ khôi phục
+        </FieldLegend>
+        <Badge variant="outline" className="font-normal">
           Chạy nguyên tử (Atomic Transaction)
         </Badge>
       </div>
@@ -35,52 +45,51 @@ export function RestoreModeSelector({ mode, disabled, onModeChange }: RestoreMod
         }}
         disabled={disabled}
       >
-        <Label
+        <FieldLabel
           htmlFor={mergeRadioId}
           className={cn(
-            'border-border flex cursor-pointer items-start gap-3 rounded-xl border p-3.5 transition-colors',
+            'cursor-pointer transition-colors',
             mode === 'merge' && 'border-primary bg-accent/40',
           )}
         >
-          <RadioGroupItem id={mergeRadioId} value="merge" className="mt-0.5" />
-          <div className="flex flex-col gap-1">
-            <div className="flex flex-wrap items-center gap-2">
-              <span className="text-sm font-medium">Gộp an toàn (Merge)</span>
-              <Badge variant="secondary" className="text-xs">
-                Khuyến nghị
-              </Badge>
-            </div>
-            <span className="text-muted-foreground text-xs leading-relaxed font-normal">
-              Giữ nguyên toàn bộ dữ liệu và lịch sử đang có; chỉ bổ sung thư mục, bộ đề, Tag và
-              phiên lịch sử chưa tồn tại. Có thể chạy lặp lại an toàn mà không sinh bản sao lịch sử.
-            </span>
-          </div>
-        </Label>
+          <Field orientation="horizontal" data-disabled={disabled}>
+            <RadioGroupItem id={mergeRadioId} value="merge" className="mt-0.5" />
+            <FieldContent>
+              <FieldTitle className="flex-wrap">
+                <span>Gộp an toàn (Merge)</span>
+                <Badge variant="secondary">Khuyến nghị</Badge>
+              </FieldTitle>
+              <FieldDescription className="text-xs leading-relaxed">
+                Giữ nguyên toàn bộ dữ liệu và lịch sử đang có; chỉ bổ sung thư mục, bộ đề, Tag và
+                phiên lịch sử chưa tồn tại. Có thể chạy lặp lại an toàn mà không sinh bản sao lịch
+                sử.
+              </FieldDescription>
+            </FieldContent>
+          </Field>
+        </FieldLabel>
 
-        <Label
+        <FieldLabel
           htmlFor={replaceRadioId}
           className={cn(
-            'border-border flex cursor-pointer items-start gap-3 rounded-xl border p-3.5 transition-colors',
+            'cursor-pointer transition-colors',
             mode === 'replace' && 'border-destructive/60 bg-destructive/5',
           )}
         >
-          <RadioGroupItem id={replaceRadioId} value="replace" className="mt-0.5" />
-          <div className="flex flex-col gap-1">
-            <div className="flex flex-wrap items-center gap-2">
-              <span className="text-destructive text-sm font-medium">
-                Thay thế toàn bộ (Replace)
-              </span>
-              <Badge variant="outline" className="border-destructive/40 text-destructive text-xs">
-                Xác nhận 2 bước
-              </Badge>
-            </div>
-            <span className="text-muted-foreground text-xs leading-relaxed font-normal">
-              Xóa sạch toàn bộ dữ liệu hiện tại rồi phục hồi nguyên vẹn 100% trạng thái (ID, cấu
-              trúc cây, Tag và lịch sử) của tệp sao lưu.
-            </span>
-          </div>
-        </Label>
+          <Field orientation="horizontal" data-disabled={disabled}>
+            <RadioGroupItem id={replaceRadioId} value="replace" className="mt-0.5" />
+            <FieldContent>
+              <FieldTitle className="flex-wrap">
+                <span className="text-destructive">Thay thế toàn bộ (Replace)</span>
+                <Badge variant="destructive">Xác nhận 2 bước</Badge>
+              </FieldTitle>
+              <FieldDescription className="text-xs leading-relaxed">
+                Xóa sạch toàn bộ dữ liệu hiện tại rồi phục hồi nguyên vẹn 100% trạng thái (ID, cấu
+                trúc cây, Tag và lịch sử) của tệp sao lưu.
+              </FieldDescription>
+            </FieldContent>
+          </Field>
+        </FieldLabel>
       </RadioGroup>
-    </div>
+    </FieldSet>
   )
 }

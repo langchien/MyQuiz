@@ -142,6 +142,19 @@ function hasUseServerDirective(strippedSource) {
   return firstCodeLine === "'use server'" || firstCodeLine === '"use server"' || firstCodeLine === "'use server';" || firstCodeLine === '"use server";'
 }
 
+const USE_RENDER_NON_BUTTON_COMPONENTS = new Set([
+  'Badge',
+  'BreadcrumbLink',
+  'ButtonGroupText',
+  'Item',
+  'SidebarGroupAction',
+  'SidebarGroupLabel',
+  'SidebarMenuAction',
+  'SidebarMenuButton',
+  'SidebarMenuSubButton',
+  'TooltipTrigger',
+])
+
 function findNonButtonRenderViolations(strippedSource) {
   const violations = []
   const renderRegex = /\brender\s*=\s*\{/g
@@ -184,6 +197,11 @@ function findNonButtonRenderViolations(strippedSource) {
     }
 
     const openingTag = strippedSource.slice(tagStart, tagEnd + 1)
+    const tagNameMatch = openingTag.match(/^<([A-Za-z0-9_.]+)/)
+    if (tagNameMatch && USE_RENDER_NON_BUTTON_COMPONENTS.has(tagNameMatch[1])) {
+      continue
+    }
+
     if (!/\bnativeButton\s*=\s*\{\s*false\s*\}/.test(openingTag)) {
       violations.push({
         line: getLineNumber(strippedSource, match.index),

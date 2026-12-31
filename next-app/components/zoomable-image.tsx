@@ -11,7 +11,9 @@ import {
   ZoomOutIcon,
 } from 'lucide-react'
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert'
+import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
+import { ButtonGroup, ButtonGroupText } from '@/components/ui/button-group'
 import {
   Dialog,
   DialogContent,
@@ -19,6 +21,8 @@ import {
   DialogHeader,
   DialogTitle,
 } from '@/components/ui/dialog'
+import { ScrollArea, ScrollBar } from '@/components/ui/scroll-area'
+import { Toggle } from '@/components/ui/toggle'
 import { cn } from '@/lib/utils'
 
 const ZOOM_STEPS = [50, 75, 100, 125, 150, 200, 250, 300] as const
@@ -189,10 +193,13 @@ export function ZoomableImage({
             }}
             onError={() => setFailedState({ src: trimmedSrc, retryKey })}
           />
-          <span className="border-border/80 bg-background/85 text-foreground pointer-events-none absolute right-2 bottom-2 inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-[11px] font-medium shadow-xs backdrop-blur-xs transition-opacity sm:opacity-80 sm:group-hover:opacity-100">
-            <ZoomInIcon className="size-3" aria-hidden="true" />
+          <Badge
+            variant="outline"
+            className="bg-background/85 text-foreground pointer-events-none absolute right-2 bottom-2 shadow-xs backdrop-blur-xs transition-opacity sm:opacity-80 sm:group-hover:opacity-100"
+          >
+            <ZoomInIcon data-icon="inline-start" aria-hidden="true" />
             Phóng to
-          </span>
+          </Badge>
         </Button>
 
         {caption ? (
@@ -211,24 +218,24 @@ export function ZoomableImage({
           </DialogHeader>
 
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <div className="flex flex-wrap items-center gap-1.5">
+            <ButtonGroup>
               <Button
                 type="button"
                 variant="outline"
-                size="sm"
+                size="icon-sm"
                 disabled={!canZoomOut}
                 onClick={() => stepZoom(-1)}
                 aria-label="Thu nhỏ ảnh"
               >
                 <ZoomOutIcon aria-hidden="true" />
               </Button>
-              <span className="text-muted-foreground min-w-12 text-center font-mono text-xs tabular-nums">
+              <ButtonGroupText className="text-muted-foreground min-w-14 justify-center font-mono text-xs tabular-nums">
                 {zoomPercent}%
-              </span>
+              </ButtonGroupText>
               <Button
                 type="button"
                 variant="outline"
-                size="sm"
+                size="icon-sm"
                 disabled={!canZoomIn}
                 onClick={() => stepZoom(1)}
                 aria-label="Phóng to ảnh"
@@ -245,19 +252,18 @@ export function ZoomableImage({
                 <RotateCcwIcon data-icon="inline-start" aria-hidden="true" />
                 Vừa khung
               </Button>
-            </div>
+            </ButtonGroup>
 
             <div className="flex flex-wrap items-center gap-1.5">
-              <Button
-                type="button"
-                variant={contrastCanvas ? 'secondary' : 'outline'}
+              <Toggle
+                variant="outline"
                 size="sm"
-                aria-pressed={contrastCanvas}
-                onClick={() => setContrastCanvas((prev) => !prev)}
+                pressed={contrastCanvas}
+                onPressedChange={setContrastCanvas}
               >
                 <ContrastIcon data-icon="inline-start" aria-hidden="true" />
                 {contrastCanvas ? 'Nền sáng (Đang bật)' : 'Nền sáng'}
-              </Button>
+              </Toggle>
               <Button
                 variant="outline"
                 size="sm"
@@ -270,34 +276,41 @@ export function ZoomableImage({
             </div>
           </div>
 
-          <div
+          <ScrollArea
             className={cn(
-              'border-border flex min-h-48 flex-1 overflow-auto rounded-xl border p-3',
+              'border-border flex min-h-48 flex-1 rounded-xl border',
               contrastCanvas ? 'bg-image-canvas-contrast' : 'bg-image-canvas',
-              isCustomZoom ? 'items-start justify-start' : 'items-center justify-center',
             )}
           >
-            {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img
-              src={trimmedSrc}
-              alt={alt}
-              style={zoomedImageStyle}
+            <div
               className={cn(
-                'rounded-lg object-contain',
-                !isCustomZoom && 'max-h-[70vh] max-w-full',
+                'flex min-h-48 w-full p-3',
+                isCustomZoom ? 'items-start justify-start' : 'items-center justify-center',
               )}
-              onLoad={(event) => {
-                const target = event.currentTarget
-                if (target.naturalWidth > 0 && target.naturalHeight > 0) {
-                  setNaturalSize({
-                    src: trimmedSrc,
-                    width: target.naturalWidth,
-                    height: target.naturalHeight,
-                  })
-                }
-              }}
-            />
-          </div>
+            >
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img
+                src={trimmedSrc}
+                alt={alt}
+                style={zoomedImageStyle}
+                className={cn(
+                  'rounded-lg object-contain',
+                  !isCustomZoom && 'max-h-[70vh] max-w-full',
+                )}
+                onLoad={(event) => {
+                  const target = event.currentTarget
+                  if (target.naturalWidth > 0 && target.naturalHeight > 0) {
+                    setNaturalSize({
+                      src: trimmedSrc,
+                      width: target.naturalWidth,
+                      height: target.naturalHeight,
+                    })
+                  }
+                }}
+              />
+            </div>
+            <ScrollBar orientation="horizontal" />
+          </ScrollArea>
 
           {caption ? (
             <p className="text-muted-foreground text-center text-xs">{caption}</p>

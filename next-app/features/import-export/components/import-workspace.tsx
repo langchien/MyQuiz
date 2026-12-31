@@ -26,7 +26,6 @@ import {
   type FlashcardImportValidationResult,
 } from '@/lib/flashcard-json-schema'
 import { normalizeTagNameForCompare } from '@/lib/tag-utils'
-import { cn } from '@/lib/utils'
 import { importQuizSetAction } from '../actions'
 import { buildImportPreview } from '../preview'
 import type { QuizImportPreviewReport } from '../schemas'
@@ -278,16 +277,20 @@ export function ImportWorkspace({
 
       <div className="flex flex-wrap items-center gap-2 text-sm" aria-label="Tiến trình Import">
         <Badge
-          variant={step === 'input' ? 'default' : 'secondary'}
-          className={cn('gap-1.5 px-2.5 py-1', step === 'preview' && 'text-success')}
+          variant={step === 'input' ? 'default' : 'success'}
+          className="px-2.5 py-1"
         >
-          {step === 'preview' ? <CheckIcon aria-hidden="true" /> : <span>1</span>}
+          {step === 'preview' ? (
+            <CheckIcon data-icon="inline-start" aria-hidden="true" />
+          ) : (
+            <span>1</span>
+          )}
           <span>Nhập JSON</span>
         </Badge>
         <span className="text-muted-foreground" aria-hidden="true">
           /
         </span>
-        <Badge variant={step === 'preview' ? 'default' : 'outline'} className="gap-1.5 px-2.5 py-1">
+        <Badge variant={step === 'preview' ? 'default' : 'outline'} className="px-2.5 py-1">
           <span>2</span>
           <span>Xem trước &amp; Lưu</span>
         </Badge>

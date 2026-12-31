@@ -2,22 +2,19 @@
 
 import * as React from 'react'
 import { usePathname } from 'next/navigation'
-import { MenuIcon } from 'lucide-react'
-import { AppSidebar } from '@/components/app-sidebar'
+import { AppSidebar, getHeaderMetaByPathname } from '@/components/app-sidebar'
 import { ColorThemePicker } from '@/components/color-theme-picker'
 import { ThemeToggle } from '@/components/theme-toggle'
-import { Button } from '@/components/ui/button'
-import {
-  Sheet,
-  SheetContent,
-  SheetDescription,
-  SheetHeader,
-  SheetTitle,
-  SheetTrigger,
-} from '@/components/ui/sheet'
+import { Separator } from '@/components/ui/separator'
+import { SidebarInset, SidebarProvider, SidebarTrigger } from '@/components/ui/sidebar'
 import type { SidebarFolderData } from '@/features/folders/schemas'
 import { QuickSearch } from '@/features/search/public-client'
 import type { SidebarTagData } from '@/features/tags/schemas'
+import {
+  SIDEBAR_WIDTH_DEFAULT,
+  clampSidebarWidth,
+  serializeSidebarWidthCookie,
+} from '@/lib/sidebar-layout'
 
 function isPracticeFocusRoute(pathname: string | null): boolean {
   if (!pathname) return false
@@ -32,12 +29,16 @@ function isPracticeFocusRoute(pathname: string | null): boolean {
 }
 
 export function AppShell({
+  initialSidebarOpen = true,
+  initialSidebarWidth = SIDEBAR_WIDTH_DEFAULT,
   sidebarData,
   tagData,
   activeMistakeCount,
   dueFlashcardCount,
   children,
 }: {
+  initialSidebarOpen?: boolean
+  initialSidebarWidth?: number
   sidebarData: SidebarFolderData
   tagData: SidebarTagData
   activeMistakeCount: number
@@ -45,52 +46,53 @@ export function AppShell({
   children: React.ReactNode
 }) {
   const pathname = usePathname()
-  const [mobileOpen, setMobileOpen] = React.useState(false)
+  const [sidebarWidth, setSidebarWidth] = React.useState(() =>
+    clampSidebarWidth(initialSidebarWidth),
+  )
+  const [isResizing, setIsResizing] = React.useState(false)
+
+  const handleSidebarWidthChange = React.useCallback((nextWidth: number) => {
+    setSidebarWidth(clampSidebarWidth(nextWidth))
+  }, [])
+
+  const handleSidebarWidthCommit = React.useCallback((finalWidth: number) => {
+    const clamped = clampSidebarWidth(finalWidth)
+    setSidebarWidth(clamped)
+    document.cookie = serializeSidebarWidthCookie(clamped)
+  }, [])
 
   if (isPracticeFocusRoute(pathname)) {
     return <div className="bg-background text-foreground min-h-screen">{children}</div>
   }
 
-  return (
-    <div className="bg-background text-foreground flex min-h-screen">
-      <aside className="border-sidebar-border hidden w-65 shrink-0 border-r lg:block">
-        <div className="sticky top-0 h-screen">
-          <AppSidebar
-            data={sidebarData}
-            tagData={tagData}
-            activeMistakeCount={activeMistakeCount}
-            dueFlashcardCount={dueFlashcardCount}
-          />
-        </div>
-      </aside>
+  const headerMeta = getHeaderMetaByPathname(pathname ?? '/')
 
-      <div className="flex min-w-0 flex-1 flex-col">
-        <header className="border-border bg-background/95 sticky top-0 z-20 flex h-14 items-center justify-between border-b px-4 backdrop-blur-xs lg:px-6">
-          <div className="flex items-center gap-2">
-            <div className="lg:hidden">
-              <Sheet open={mobileOpen} onOpenChange={setMobileOpen}>
-                <SheetTrigger
-                  render={<Button variant="ghost" size="icon" aria-label="Mở thanh điều hướng" />}
-                >
-                  <MenuIcon />
-                </SheetTrigger>
-                <SheetContent side="left" className="w-72 p-0">
-                  <SheetHeader className="sr-only">
-                    <SheetTitle>Điều hướng GeminiQuiz</SheetTitle>
-                    <SheetDescription>Danh sách Thư mục và Tag</SheetDescription>
-                  </SheetHeader>
-                  <AppSidebar
-                    data={sidebarData}
-                    tagData={tagData}
-                    activeMistakeCount={activeMistakeCount}
-                    dueFlashcardCount={dueFlashcardCount}
-                    onNavigate={() => setMobileOpen(false)}
-                  />
-                </SheetContent>
-              </Sheet>
-            </div>
-            <span className="text-muted-foreground text-sm font-medium">
-              Không gian tự học cá nhân
+  return (
+    <SidebarProvider
+      defaultOpen={initialSidebarOpen}
+      data-sidebar-resizing={isResizing ? 'true' : undefined}
+      style={{ '--sidebar-width': `${sidebarWidth}px` } as React.CSSProperties}
+    >
+      <AppSidebar
+        data={sidebarData}
+        tagData={tagData}
+        activeMistakeCount={activeMistakeCount}
+        dueFlashcardCount={dueFlashcardCount}
+        sidebarWidth={sidebarWidth}
+        onSidebarWidthChange={handleSidebarWidthChange}
+        onSidebarWidthCommit={handleSidebarWidthCommit}
+        onResizingChange={setIsResizing}
+      />
+
+      <SidebarInset className="bg-dot-grid min-h-svh min-w-0">
+        <header className="border-border bg-background/90 sticky top-0 z-20 flex h-14 shrink-0 items-center gap-3 border-b px-4 backdrop-blur-sm lg:px-6">
+          <SidebarTrigger aria-label="Đóng hoặc mở thanh điều hướng" />
+          <Separator className="my-auto h-4" orientation="vertical" />
+
+          <div className="flex min-w-0 flex-1 items-center gap-2">
+            <span className="truncate text-sm font-semibold">{headerMeta.title}</span>
+            <span className="text-muted-foreground hidden truncate text-xs lg:inline">
+              {headerMeta.description}
             </span>
           </div>
 
@@ -101,10 +103,10 @@ export function AppShell({
           </div>
         </header>
 
-        <main className="mx-auto flex w-full max-w-5xl flex-1 flex-col gap-6 p-4 lg:p-8">
+        <div className="mx-auto flex w-full max-w-5xl flex-1 flex-col gap-6 p-4 lg:p-8">
           {children}
-        </main>
-      </div>
-    </div>
+        </div>
+      </SidebarInset>
+    </SidebarProvider>
   )
 }

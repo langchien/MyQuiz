@@ -279,10 +279,21 @@ export function useExpandedFolders(params: {
     })
   }, [])
 
+  const collapseAllFolders = React.useCallback(() => {
+    updateStoredExpandedIds((set) => {
+      set.clear()
+    })
+    setCollapsedOnPath({
+      pathname,
+      ids: activeAncestorIds.length > 0 ? [...activeAncestorIds] : [],
+    })
+  }, [activeAncestorIds, pathname])
+
   return {
     expandedIds,
     expandFolder,
     toggleExpand,
     removeExpandedIds,
+    collapseAllFolders,
   }
 }

@@ -48,23 +48,23 @@ function SourceTypeBadge({ sourceType }: { sourceType: AttemptSourceType }) {
   const variant = getAttemptSourceBadgeVariant(sourceType)
   if (sourceType === 'CUSTOM_PRACTICE') {
     return (
-      <Badge variant={variant} className="gap-1 px-1.5 py-0 text-[11px]">
-        <ShuffleIcon className="size-3" aria-hidden="true" />
+      <Badge variant={variant} className="px-1.5 py-0 text-[11px]">
+        <ShuffleIcon data-icon="inline-start" aria-hidden="true" />
         {getAttemptSourceLabel(sourceType)}
       </Badge>
     )
   }
   if (sourceType === 'MISTAKE_REVIEW') {
     return (
-      <Badge variant={variant} className="gap-1 px-1.5 py-0 text-[11px]">
-        <BookXIcon className="size-3" aria-hidden="true" />
+      <Badge variant={variant} className="px-1.5 py-0 text-[11px]">
+        <BookXIcon data-icon="inline-start" aria-hidden="true" />
         {getAttemptSourceLabel(sourceType)}
       </Badge>
     )
   }
   return (
-    <Badge variant={variant} className="gap-1 px-1.5 py-0 text-[11px]">
-      <FileTextIcon className="size-3" aria-hidden="true" />
+    <Badge variant={variant} className="px-1.5 py-0 text-[11px]">
+      <FileTextIcon data-icon="inline-start" aria-hidden="true" />
       {getAttemptSourceLabel(sourceType)}
     </Badge>
   )

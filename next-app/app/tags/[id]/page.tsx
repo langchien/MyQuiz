@@ -14,12 +14,21 @@ import { Badge } from '@/components/ui/badge'
 import {
   Breadcrumb,
   BreadcrumbItem,
+  BreadcrumbLink,
   BreadcrumbList,
   BreadcrumbPage,
   BreadcrumbSeparator,
 } from '@/components/ui/breadcrumb'
 import { Button } from '@/components/ui/button'
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
+import {
+  Card,
+  CardAction,
+  CardContent,
+  CardDescription,
+  CardFooter,
+  CardHeader,
+  CardTitle,
+} from '@/components/ui/card'
 import {
   Empty,
   EmptyContent,
@@ -57,9 +66,7 @@ export default async function TagDetailPage({ params }: { params: Promise<{ id: 
         <Breadcrumb>
           <BreadcrumbList>
             <BreadcrumbItem>
-              <Link href="/" className="hover:text-foreground transition-colors">
-                Kho đề
-              </Link>
+              <BreadcrumbLink render={<Link href="/" />}>Kho đề</BreadcrumbLink>
             </BreadcrumbItem>
             <BreadcrumbSeparator />
             <BreadcrumbItem>
@@ -147,42 +154,20 @@ export default async function TagDetailPage({ params }: { params: Promise<{ id: 
           <div className="flex flex-col gap-3">
             {detail.quizSets.map((quizSet) => (
               <Card key={quizSet.id} className="hover:border-brand-border transition-colors">
-                <CardHeader className="flex flex-row flex-wrap items-start justify-between gap-3">
-                  <div className="flex min-w-0 flex-1 flex-col gap-2">
+                <CardHeader>
+                  <CardTitle className="min-w-0 text-base">
                     <Link
                       href={`/sets/${quizSet.id}`}
-                      className="focus-visible:ring-ring flex min-w-0 flex-col gap-1 rounded-lg outline-none focus-visible:ring-2"
+                      className="focus-visible:ring-ring flex items-center gap-2 rounded-lg outline-none focus-visible:ring-2"
                     >
-                      <CardTitle className="flex items-center gap-2 text-base">
-                        <FileTextIcon className="text-brand size-4 shrink-0" aria-hidden="true" />
-                        <span className="truncate">{quizSet.title}</span>
-                      </CardTitle>
-                      {quizSet.description ? (
-                        <CardDescription className="line-clamp-2">
-                          {quizSet.description}
-                        </CardDescription>
-                      ) : null}
+                      <FileTextIcon className="text-brand size-4 shrink-0" aria-hidden="true" />
+                      <span className="truncate">{quizSet.title}</span>
                     </Link>
-
-                    <div className="flex flex-wrap items-center gap-2">
-                      {quizSet.folderPath ? (
-                        <Link
-                          href={`/folders/${quizSet.folderId}`}
-                          className="text-muted-foreground hover:text-foreground inline-flex items-center gap-1 text-xs transition-colors"
-                        >
-                          <FolderIcon
-                            className="text-folder size-3.5 shrink-0"
-                            aria-hidden="true"
-                          />
-                          <span>{quizSet.folderPath}</span>
-                        </Link>
-                      ) : null}
-                    </div>
-
-                    <TagBadgeList tags={quizSet.tags} activeTagId={detail.tag.id} />
-                  </div>
-
-                  <div className="flex shrink-0 flex-wrap items-center gap-2">
+                  </CardTitle>
+                  {quizSet.description ? (
+                    <CardDescription className="line-clamp-2">{quizSet.description}</CardDescription>
+                  ) : null}
+                  <CardAction className="flex flex-wrap items-center gap-2">
                     <Badge variant="outline" className="tabular-nums">
                       {quizSet.questionCount} câu
                     </Badge>
@@ -212,11 +197,23 @@ export default async function TagDetailPage({ params }: { params: Promise<{ id: 
                       tagId={detail.tag.id}
                       tagName={detail.tag.name}
                     />
-                  </div>
+                  </CardAction>
                 </CardHeader>
-                <CardContent className="text-muted-foreground pt-0 text-xs">
-                  Cập nhật lần cuối: {dateTimeFormatter.format(new Date(quizSet.updatedAt))}
+                <CardContent className="flex flex-col gap-2 pt-0">
+                  {quizSet.folderPath ? (
+                    <Link
+                      href={`/folders/${quizSet.folderId}`}
+                      className="text-muted-foreground hover:text-foreground inline-flex w-fit items-center gap-1 text-xs transition-colors"
+                    >
+                      <FolderIcon className="text-folder size-3.5 shrink-0" aria-hidden="true" />
+                      <span>{quizSet.folderPath}</span>
+                    </Link>
+                  ) : null}
+                  <TagBadgeList tags={quizSet.tags} activeTagId={detail.tag.id} />
                 </CardContent>
+                <CardFooter className="text-muted-foreground text-xs">
+                  Cập nhật lần cuối: {dateTimeFormatter.format(new Date(quizSet.updatedAt))}
+                </CardFooter>
               </Card>
             ))}
           </div>

@@ -44,6 +44,7 @@
 | `class-variance-authority` | `^0.7.1` | Quản lý biến thể component (`cva`) |
 | `cn` | `^0.5.x` | Ghép className Tailwind an toàn |
 | `cmdk` | `^1.1.x` | Command palette cho tính năng **Tìm kiếm nhanh** tên bộ đề và Tag |
+| `recharts` | `^3.8.x` | Thư viện biểu đồ nền cho `@shadcn/chart` (`components/ui/chart.tsx`), phục vụ biểu đồ hoạt động học tập 7/30 ngày trên trang Thống kê |
 | Base UI `toast` (`shadcn/ui`) | Built-in `@base-ui/react` | Thông báo toast (`toast.add()`) theo đúng chuẩn Base UI cho shadcn/ui (copy prompt mẫu, lưu/sửa câu hỏi, import/export) — **không dùng `sonner`** |
 | `next-themes` | `^0.4.6` | Chuyển đổi Light / Dark Mode |
 | `react-markdown` + `remark-gfm` | Mới nhất | Render nội dung câu hỏi, đáp án, gợi ý và giải thích (in đậm, xuống dòng, danh sách, bảng, code block CNTT) an toàn |

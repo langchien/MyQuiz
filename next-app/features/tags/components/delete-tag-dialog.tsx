@@ -1,7 +1,7 @@
 'use client'
 
 import * as React from 'react'
-import { AlertTriangleIcon } from 'lucide-react'
+import { AlertCircleIcon, AlertTriangleIcon } from 'lucide-react'
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert'
 import {
   AlertDialog,
@@ -13,7 +13,6 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from '@/components/ui/alert-dialog'
-import { FieldError } from '@/components/ui/field'
 import { Spinner } from '@/components/ui/spinner'
 import { toast } from '@/components/ui/toast'
 import { deleteTagAction } from '../actions'
@@ -86,7 +85,7 @@ function DeleteTagBody({ target, onClose, onDeleted }: DeleteTagBodyProps) {
       </AlertDialogHeader>
 
       {totalAttached > 0 ? (
-        <Alert>
+        <Alert variant="warning">
           <AlertTriangleIcon />
           <AlertTitle>
             Đang gắn với {target.quizSetCount} bộ đề
@@ -101,7 +100,13 @@ function DeleteTagBody({ target, onClose, onDeleted }: DeleteTagBodyProps) {
         </Alert>
       ) : null}
 
-      {errorMessage ? <FieldError>{errorMessage}</FieldError> : null}
+      {errorMessage ? (
+        <Alert variant="destructive">
+          <AlertCircleIcon />
+          <AlertTitle>Không thể xóa Tag</AlertTitle>
+          <AlertDescription>{errorMessage}</AlertDescription>
+        </Alert>
+      ) : null}
 
       <AlertDialogFooter>
         <AlertDialogCancel disabled={isPending}>Hủy</AlertDialogCancel>

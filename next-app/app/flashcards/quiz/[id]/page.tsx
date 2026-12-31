@@ -19,12 +19,20 @@ import { Badge } from '@/components/ui/badge'
 import {
   Breadcrumb,
   BreadcrumbItem,
+  BreadcrumbLink,
   BreadcrumbList,
   BreadcrumbPage,
   BreadcrumbSeparator,
 } from '@/components/ui/breadcrumb'
 import { Button } from '@/components/ui/button'
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
+import {
+  Card,
+  CardAction,
+  CardContent,
+  CardDescription,
+  CardHeader,
+  CardTitle,
+} from '@/components/ui/card'
 import {
   Empty,
   EmptyContent,
@@ -33,11 +41,16 @@ import {
   EmptyMedia,
   EmptyTitle,
 } from '@/components/ui/empty'
+import { Item, ItemContent, ItemTitle } from '@/components/ui/item'
 import { Separator } from '@/components/ui/separator'
 import { ZoomableImage } from '@/components/zoomable-image'
 import { QuizFlashcardDetailActions } from '@/features/flashcards/components/quiz-flashcard-detail-actions'
 import { getQuizFlashcardDetail } from '@/features/flashcards/quiz-queries'
 import { getQuestionTypeShortLabel, type SupportedQuestionType } from '@/lib/question-types'
+import {
+  getFlashcardStatusBadgeVariant,
+  getQuestionTypeBadgeVariant,
+} from '@/lib/semantic-badges'
 
 export const dynamic = 'force-dynamic'
 
@@ -71,20 +84,15 @@ export default async function QuizFlashcardDetailPage({
         <Breadcrumb>
           <BreadcrumbList>
             <BreadcrumbItem>
-              <Link href="/flashcards" className="hover:text-foreground transition-colors">
-                Flashcard
-              </Link>
+              <BreadcrumbLink render={<Link href="/flashcards" />}>Flashcard</BreadcrumbLink>
             </BreadcrumbItem>
             {detail.ancestors.map((ancestor) => (
               <React.Fragment key={ancestor.id}>
                 <BreadcrumbSeparator />
                 <BreadcrumbItem>
-                  <Link
-                    href={`/flashcards/folders/${ancestor.id}`}
-                    className="hover:text-foreground transition-colors"
-                  >
+                  <BreadcrumbLink render={<Link href={`/flashcards/folders/${ancestor.id}`} />}>
                     {ancestor.name}
-                  </Link>
+                  </BreadcrumbLink>
                 </BreadcrumbItem>
               </React.Fragment>
             ))}
@@ -114,19 +122,15 @@ export default async function QuizFlashcardDetailPage({
           {detail.tags.length > 0 ? (
             <div className="flex flex-wrap items-center gap-1.5">
               {detail.tags.map((tag) => (
-                <Link
+                <Badge
                   key={tag.id}
-                  href={`/flashcards/tags/${tag.id}`}
-                  className="focus-visible:ring-ring rounded-full outline-none focus-visible:ring-2"
+                  variant="secondary"
+                  render={<Link href={`/flashcards/tags/${tag.id}`} />}
+                  className="hover:bg-accent transition-colors"
                 >
-                  <Badge
-                    variant="secondary"
-                    className="hover:bg-accent gap-1 px-2.5 py-0.5 text-xs transition-colors"
-                  >
-                    <HashIcon className="size-3" aria-hidden="true" />
-                    {tag.name}
-                  </Badge>
-                </Link>
+                  <HashIcon data-icon="inline-start" aria-hidden="true" />
+                  {tag.name}
+                </Badge>
               ))}
             </div>
           ) : null}
@@ -141,7 +145,7 @@ export default async function QuizFlashcardDetailPage({
       </div>
 
       {!detail.quizSet.flashcardEnabled ? (
-        <Alert>
+        <Alert variant="info">
           <AlertCircleIcon />
           <AlertTitle>Chế độ Flashcard đang tắt cho bộ đề này</AlertTitle>
           <AlertDescription>
@@ -153,7 +157,7 @@ export default async function QuizFlashcardDetailPage({
       ) : null}
 
       {detail.skippedInvalidQuestionCount > 0 ? (
-        <Alert>
+        <Alert variant="warning">
           <AlertCircleIcon />
           <AlertTitle>
             Đã bỏ qua {detail.skippedInvalidQuestionCount} câu hỏi chưa có đáp án đúng
@@ -244,82 +248,83 @@ export default async function QuizFlashcardDetailPage({
             {detail.cards.map((card, index) => (
               <Card key={card.id}>
                 <CardHeader className="pb-2">
-                  <div className="flex flex-wrap items-center justify-between gap-2">
-                    <div className="flex flex-wrap items-center gap-2">
-                      <Badge variant="outline" className="font-mono text-xs tabular-nums">
-                        Thẻ {index + 1}
-                      </Badge>
-                      <Badge variant="secondary" className="text-xs">
-                        {getQuestionTypeShortLabel(card.questionType as SupportedQuestionType)}
-                      </Badge>
-                      <Badge
-                        variant={card.progress.status === 'MASTERED' ? 'secondary' : 'outline'}
-                        className={
-                          card.progress.status === 'MASTERED' ? 'text-success text-xs' : 'text-xs'
-                        }
-                      >
-                        {STATUS_LABELS[card.progress.status]}
-                      </Badge>
-                      {card.progress.isDue ? (
-                        <Badge variant="secondary" className="text-warning text-xs">
-                          Đến hạn
-                        </Badge>
-                      ) : card.progress.dueAt ? (
-                        <span className="text-muted-foreground text-xs">
-                          Ôn lại: {dateFormatter.format(new Date(card.progress.dueAt))}
-                        </span>
-                      ) : null}
-                    </div>
+                  <div className="flex flex-wrap items-center gap-2">
+                    <Badge variant="outline" className="font-mono tabular-nums">
+                      Thẻ {index + 1}
+                    </Badge>
+                    <Badge
+                      variant={getQuestionTypeBadgeVariant(
+                        card.questionType as SupportedQuestionType,
+                      )}
+                    >
+                      {getQuestionTypeShortLabel(card.questionType as SupportedQuestionType)}
+                    </Badge>
+                    <Badge variant={getFlashcardStatusBadgeVariant(card.progress.status)}>
+                      {STATUS_LABELS[card.progress.status]}
+                    </Badge>
+                    {card.progress.isDue ? (
+                      <Badge variant="warning">Đến hạn</Badge>
+                    ) : card.progress.dueAt ? (
+                      <span className="text-muted-foreground text-xs">
+                        Ôn lại: {dateFormatter.format(new Date(card.progress.dueAt))}
+                      </span>
+                    ) : null}
+                  </div>
 
-                    <div className="flex items-center gap-1.5">
+                  {card.choiceCount > 0 || card.hint || card.frontImageUrl || card.backImageUrl ? (
+                    <CardAction className="flex flex-wrap items-center gap-1.5">
                       {card.choiceCount > 0 ? (
-                        <Badge variant="outline" className="gap-1 text-xs">
-                          <ListIcon className="size-3" aria-hidden="true" />
+                        <Badge variant="outline">
+                          <ListIcon data-icon="inline-start" aria-hidden="true" />
                           {card.choiceCount} phương án (ẩn mặt trước)
                         </Badge>
                       ) : null}
                       {card.hint ? (
-                        <Badge variant="outline" className="gap-1 text-xs">
-                          <LightbulbIcon className="size-3" aria-hidden="true" />
+                        <Badge variant="outline">
+                          <LightbulbIcon data-icon="inline-start" aria-hidden="true" />
                           Gợi ý
                         </Badge>
                       ) : null}
                       {card.frontImageUrl || card.backImageUrl ? (
-                        <Badge variant="outline" className="gap-1 text-xs">
-                          <ImageIcon className="size-3" aria-hidden="true" />
+                        <Badge variant="outline">
+                          <ImageIcon data-icon="inline-start" aria-hidden="true" />
                           Ảnh
                         </Badge>
                       ) : null}
-                    </div>
-                  </div>
+                    </CardAction>
+                  ) : null}
                 </CardHeader>
                 <CardContent className="grid gap-4 sm:grid-cols-2">
-                  <div className="border-border bg-muted/20 flex flex-col gap-2 rounded-xl border p-3.5">
-                    <span className="text-muted-foreground text-[11px] font-medium uppercase">
-                      Mặt trước (Ẩn đáp án)
-                    </span>
-                    <MarkdownContent content={card.front} compact />
-                    {card.frontImageUrl ? (
-                      <ZoomableImage
-                        src={card.frontImageUrl}
-                        alt={`Ảnh mặt trước thẻ ${index + 1}`}
-                        size="thumbnail"
-                      />
-                    ) : null}
-                  </div>
-                  <div className="border-border bg-muted/20 flex flex-col gap-2 rounded-xl border p-3.5">
-                    <span className="text-muted-foreground text-[11px] font-medium uppercase">
-                      Mặt sau (Đáp án & Giải thích)
-                    </span>
-                    <MarkdownContent content={card.back} compact />
-                    {card.backImageUrl ? (
-                      <ZoomableImage
-                        src={card.backImageUrl}
-                        alt={`Ảnh mặt sau thẻ ${index + 1}`}
-                        size="thumbnail"
-                      />
-                    ) : null}
-                  </div>
+                  <Item variant="muted" size="sm" className="border-border items-start border">
+                    <ItemContent className="gap-2">
+                      <ItemTitle className="text-muted-foreground text-[11px] uppercase">
+                        Mặt trước (Ẩn đáp án)
+                      </ItemTitle>
+                      <MarkdownContent content={card.front} compact />
+                      {card.frontImageUrl ? (
+                        <ZoomableImage
+                          src={card.frontImageUrl}
+                          alt={`Ảnh mặt trước thẻ ${index + 1}`}
+                          size="thumbnail"
+                        />
+                      ) : null}
+                    </ItemContent>
+                  </Item>
+                  <Item variant="muted" size="sm" className="border-border items-start border">
+                    <ItemContent className="gap-2">
+                      <ItemTitle className="text-muted-foreground text-[11px] uppercase">
+                        Mặt sau (Đáp án &amp; Giải thích)
+                      </ItemTitle>
+                      <MarkdownContent content={card.back} compact />
+                      {card.backImageUrl ? (
+                        <ZoomableImage
+                          src={card.backImageUrl}
+                          alt={`Ảnh mặt sau thẻ ${index + 1}`}
+                          size="thumbnail"
+                        />
+                      ) : null}
+                    </ItemContent>
+                  </Item>
                 </CardContent>
               </Card>
             ))}

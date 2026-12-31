@@ -1,10 +1,12 @@
 'use client'
 
 import * as React from 'react'
-import { EyeIcon, PencilIcon } from 'lucide-react'
+import { EyeIcon, LightbulbIcon, PencilIcon } from 'lucide-react'
 import { ImageUploadField } from '@/components/image-upload-field'
 import { MarkdownContent } from '@/components/markdown-content'
+import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
+import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import {
   Dialog,
   DialogContent,
@@ -14,9 +16,12 @@ import {
   DialogTitle,
 } from '@/components/ui/dialog'
 import { Field, FieldDescription, FieldError, FieldGroup, FieldLabel } from '@/components/ui/field'
+import { ScrollArea } from '@/components/ui/scroll-area'
+import { Separator } from '@/components/ui/separator'
 import { Spinner } from '@/components/ui/spinner'
 import { Textarea } from '@/components/ui/textarea'
 import { toast } from '@/components/ui/toast'
+import { Toggle } from '@/components/ui/toggle'
 import { deleteTemporaryUpload, extractPastedImageFile, uploadManagedImage } from '@/lib/image-upload-client'
 import { createFlashcardAction, updateFlashcardAction } from '../actions'
 import {
@@ -181,11 +186,11 @@ function FlashcardCardFormBody({
           <DialogTitle>
             {mode === 'edit' ? 'Chỉnh sửa thẻ Flashcard' : 'Thêm thẻ Flashcard mới'}
           </DialogTitle>
-          <Button
-            type="button"
-            variant={showPreview ? 'secondary' : 'outline'}
-            size="xs"
-            onClick={() => setShowPreview((prev) => !prev)}
+          <Toggle
+            variant="outline"
+            size="sm"
+            pressed={showPreview}
+            onPressedChange={setShowPreview}
           >
             {showPreview ? (
               <PencilIcon data-icon="inline-start" aria-hidden="true" />
@@ -193,7 +198,7 @@ function FlashcardCardFormBody({
               <EyeIcon data-icon="inline-start" aria-hidden="true" />
             )}
             {showPreview ? 'Quay lại nhập liệu' : 'Xem trước Markdown'}
-          </Button>
+          </Toggle>
         </div>
         <DialogDescription>
           {mode === 'edit'
@@ -202,104 +207,129 @@ function FlashcardCardFormBody({
         </DialogDescription>
       </DialogHeader>
 
-      <div className="flex flex-1 flex-col gap-5 overflow-y-auto pr-1">
-        {showPreview ? (
-          <div className="flex flex-col gap-4">
-            <div className="border-border bg-card flex flex-col gap-2 rounded-2xl border p-4">
-              <span className="text-muted-foreground text-xs font-medium uppercase">Mặt trước</span>
-              <MarkdownContent content={front.trim() || '*Trống*'} />
+      <ScrollArea className="min-h-0 flex-1 pr-3">
+        <div className="flex flex-col gap-5 pb-1">
+          {showPreview ? (
+            <div className="flex flex-col gap-4">
+              <Card size="sm">
+                <CardHeader>
+                  <CardTitle className="text-muted-foreground text-xs font-medium uppercase">
+                    Mặt trước
+                  </CardTitle>
+                </CardHeader>
+                <CardContent>
+                  <MarkdownContent content={front.trim() || '*Trống*'} />
+                </CardContent>
+              </Card>
+              {hint.trim().length > 0 ? (
+                <Alert variant="warning">
+                  <LightbulbIcon aria-hidden="true" />
+                  <AlertTitle className="text-xs uppercase">Gợi ý</AlertTitle>
+                  <AlertDescription>
+                    <MarkdownContent content={hint.trim()} compact />
+                  </AlertDescription>
+                </Alert>
+              ) : null}
+              <Card size="sm" className="bg-muted/30">
+                <CardHeader>
+                  <CardTitle className="text-muted-foreground text-xs font-medium uppercase">
+                    Mặt sau
+                  </CardTitle>
+                </CardHeader>
+                <CardContent>
+                  <MarkdownContent content={back.trim() || '*Trống*'} />
+                </CardContent>
+              </Card>
             </div>
-            {hint.trim().length > 0 ? (
-              <div className="border-warning/40 bg-warning/10 flex flex-col gap-1.5 rounded-2xl border p-3.5">
-                <span className="text-warning text-xs font-medium uppercase">Gợi ý</span>
-                <MarkdownContent content={hint.trim()} compact />
-              </div>
-            ) : null}
-            <div className="border-border bg-muted/30 flex flex-col gap-2 rounded-2xl border p-4">
-              <span className="text-muted-foreground text-xs font-medium uppercase">Mặt sau</span>
-              <MarkdownContent content={back.trim() || '*Trống*'} />
-            </div>
-          </div>
-        ) : (
-          <FieldGroup>
-            <Field data-invalid={Boolean(errorMessage && front.trim().length === 0)}>
-              <FieldLabel htmlFor={frontId}>Mặt trước (Câu hỏi / Từ vựng / Kanji)</FieldLabel>
-              <Textarea
-                id={frontId}
-                value={front}
-                onChange={(event) => {
-                  setFront(event.target.value)
-                  if (errorMessage) setErrorMessage(null)
-                }}
-                onPaste={(event) => handleTextareaImagePaste(event, setFrontImageUrl)}
-                maxLength={CARD_TEXT_MAX_LENGTH}
-                rows={3}
-                placeholder="Ví dụ: **出発** — Đọc và nêu nghĩa tiếng Việt?"
+          ) : (
+            <FieldGroup>
+              <Field
+                data-invalid={Boolean(errorMessage && front.trim().length === 0) || undefined}
+                data-disabled={isPending || undefined}
+              >
+                <FieldLabel htmlFor={frontId}>Mặt trước (Câu hỏi / Từ vựng / Kanji)</FieldLabel>
+                <Textarea
+                  id={frontId}
+                  value={front}
+                  onChange={(event) => {
+                    setFront(event.target.value)
+                    if (errorMessage) setErrorMessage(null)
+                  }}
+                  onPaste={(event) => handleTextareaImagePaste(event, setFrontImageUrl)}
+                  maxLength={CARD_TEXT_MAX_LENGTH}
+                  rows={3}
+                  placeholder="Ví dụ: **出発** — Đọc và nêu nghĩa tiếng Việt?"
+                  disabled={isPending}
+                />
+              </Field>
+
+              <ImageUploadField
+                label="Hình ảnh mặt trước (tùy chọn)"
+                imageAlt="Hình ảnh minh họa mặt trước thẻ"
+                saveHintText="Bấm Lưu để gắn vào thẻ Flashcard."
+                value={frontImageUrl}
                 disabled={isPending}
+                onChange={setFrontImageUrl}
+                onUploadedNewUrl={(url) => uploadedTempUrlsRef.current.add(url)}
+                onUploadingChange={handleUploadingChange}
               />
-            </Field>
 
-            <ImageUploadField
-              label="Hình ảnh mặt trước (tùy chọn)"
-              imageAlt="Hình ảnh minh họa mặt trước thẻ"
-              saveHintText="Bấm Lưu để gắn vào thẻ Flashcard."
-              value={frontImageUrl}
-              disabled={isPending}
-              onChange={setFrontImageUrl}
-              onUploadedNewUrl={(url) => uploadedTempUrlsRef.current.add(url)}
-              onUploadingChange={handleUploadingChange}
-            />
+              <Field data-disabled={isPending || undefined}>
+                <FieldLabel htmlFor={hintId}>Gợi ý trước khi lật (tùy chọn)</FieldLabel>
+                <Textarea
+                  id={hintId}
+                  value={hint}
+                  onChange={(event) => setHint(event.target.value)}
+                  maxLength={CARD_HINT_MAX_LENGTH}
+                  rows={2}
+                  placeholder="Gợi ý ngắn không làm lộ đáp án (ví dụ: âm Hán-Việt, từ khóa...)"
+                  disabled={isPending}
+                />
+                <FieldDescription>
+                  Nút Gợi ý chỉ hiển thị khi thẻ có nội dung gợi ý.
+                </FieldDescription>
+              </Field>
 
-            <Field>
-              <FieldLabel htmlFor={hintId}>Gợi ý trước khi lật (tùy chọn)</FieldLabel>
-              <Textarea
-                id={hintId}
-                value={hint}
-                onChange={(event) => setHint(event.target.value)}
-                maxLength={CARD_HINT_MAX_LENGTH}
-                rows={2}
-                placeholder="Gợi ý ngắn không làm lộ đáp án (ví dụ: âm Hán-Việt, từ khóa...)"
+              <Field
+                data-invalid={Boolean(errorMessage && back.trim().length === 0) || undefined}
+                data-disabled={isPending || undefined}
+              >
+                <FieldLabel htmlFor={backId}>Mặt sau (Đáp án / Nghĩa / Giải thích)</FieldLabel>
+                <Textarea
+                  id={backId}
+                  value={back}
+                  onChange={(event) => {
+                    setBack(event.target.value)
+                    if (errorMessage) setErrorMessage(null)
+                  }}
+                  onPaste={(event) => handleTextareaImagePaste(event, setBackImageUrl)}
+                  maxLength={CARD_TEXT_MAX_LENGTH}
+                  rows={4}
+                  placeholder="Ví dụ: **しゅっぱつ** — Khởi hành, xuất phát..."
+                  disabled={isPending}
+                />
+              </Field>
+
+              <ImageUploadField
+                label="Hình ảnh mặt sau (tùy chọn)"
+                imageAlt="Hình ảnh minh họa mặt sau thẻ"
+                saveHintText="Bấm Lưu để gắn vào thẻ Flashcard."
+                value={backImageUrl}
                 disabled={isPending}
+                onChange={setBackImageUrl}
+                onUploadedNewUrl={(url) => uploadedTempUrlsRef.current.add(url)}
+                onUploadingChange={handleUploadingChange}
               />
-              <FieldDescription>
-                Nút Gợi ý chỉ hiển thị khi thẻ có nội dung gợi ý.
-              </FieldDescription>
-            </Field>
+            </FieldGroup>
+          )}
 
-            <Field data-invalid={Boolean(errorMessage && back.trim().length === 0)}>
-              <FieldLabel htmlFor={backId}>Mặt sau (Đáp án / Nghĩa / Giải thích)</FieldLabel>
-              <Textarea
-                id={backId}
-                value={back}
-                onChange={(event) => {
-                  setBack(event.target.value)
-                  if (errorMessage) setErrorMessage(null)
-                }}
-                onPaste={(event) => handleTextareaImagePaste(event, setBackImageUrl)}
-                maxLength={CARD_TEXT_MAX_LENGTH}
-                rows={4}
-                placeholder="Ví dụ: **しゅっぱつ** — Khởi hành, xuất phát..."
-                disabled={isPending}
-              />
-            </Field>
+          {errorMessage ? <FieldError>{errorMessage}</FieldError> : null}
+        </div>
+      </ScrollArea>
 
-            <ImageUploadField
-              label="Hình ảnh mặt sau (tùy chọn)"
-              imageAlt="Hình ảnh minh họa mặt sau thẻ"
-              saveHintText="Bấm Lưu để gắn vào thẻ Flashcard."
-              value={backImageUrl}
-              disabled={isPending}
-              onChange={setBackImageUrl}
-              onUploadedNewUrl={(url) => uploadedTempUrlsRef.current.add(url)}
-              onUploadingChange={handleUploadingChange}
-            />
-          </FieldGroup>
-        )}
+      <Separator />
 
-        {errorMessage ? <FieldError>{errorMessage}</FieldError> : null}
-      </div>
-
-      <DialogFooter className="border-t pt-3">
+      <DialogFooter>
         <Button type="button" variant="outline" onClick={onClose} disabled={isBusy}>
           Hủy
         </Button>

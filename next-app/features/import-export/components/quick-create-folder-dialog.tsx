@@ -111,7 +111,7 @@ function QuickCreateFolderBody({
       </DialogHeader>
 
       <FieldGroup>
-        <Field data-invalid={Boolean(errorMessage)}>
+        <Field data-invalid={Boolean(errorMessage)} data-disabled={isPending}>
           <FieldLabel htmlFor={nameId}>Tên thư mục</FieldLabel>
           <Input
             id={nameId}
@@ -130,7 +130,7 @@ function QuickCreateFolderBody({
           {errorMessage ? <FieldError>{errorMessage}</FieldError> : null}
         </Field>
 
-        <Field>
+        <Field data-disabled={isPending}>
           <FieldLabel htmlFor={parentId}>Đặt trong thư mục</FieldLabel>
           <Select
             items={parentItems}

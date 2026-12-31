@@ -21,6 +21,7 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu'
+import { Kbd, KbdGroup } from '@/components/ui/kbd'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
 import { DEFAULT_BACK_LABEL, type PracticePhase, type QuizSessionMode } from '../schemas'
 
@@ -177,14 +178,35 @@ export function QuizFocusHeader({
                   <KeyboardIcon />
                 </TooltipTrigger>
                 <TooltipContent side="bottom" align="end" className="max-w-xs">
-                  <div className="flex flex-col gap-1">
+                  <div className="flex flex-col gap-1.5">
                     <p className="font-medium">Phím tắt tự học</p>
-                    <div className="flex flex-col gap-0.5 text-[11px] opacity-90">
-                      <span>1–8 / A–G: Chọn phương án</span>
-                      <span>H: Mở / đóng gợi ý</span>
-                      <span>E: Sửa nhanh câu hiện tại (≤ 4 phương án hoặc đã trả lời)</span>
-                      <span>Enter / →: Câu tiếp theo</span>
-                      <span>←: Quay lại câu trước</span>
+                    <div className="flex flex-col gap-1 text-[11px] opacity-90">
+                      <span className="flex items-center gap-1.5">
+                        <KbdGroup>
+                          <Kbd>1–8</Kbd>
+                          <Kbd>A–G</Kbd>
+                        </KbdGroup>
+                        <span>Chọn phương án</span>
+                      </span>
+                      <span className="flex items-center gap-1.5">
+                        <Kbd>H</Kbd>
+                        <span>Mở / đóng gợi ý</span>
+                      </span>
+                      <span className="flex items-center gap-1.5">
+                        <Kbd>E</Kbd>
+                        <span>Sửa nhanh câu hiện tại (≤ 4 PA hoặc đã trả lời)</span>
+                      </span>
+                      <span className="flex items-center gap-1.5">
+                        <KbdGroup>
+                          <Kbd>Enter</Kbd>
+                          <Kbd>→</Kbd>
+                        </KbdGroup>
+                        <span>Câu tiếp theo</span>
+                      </span>
+                      <span className="flex items-center gap-1.5">
+                        <Kbd>←</Kbd>
+                        <span>Quay lại câu trước</span>
+                      </span>
                     </div>
                   </div>
                 </TooltipContent>

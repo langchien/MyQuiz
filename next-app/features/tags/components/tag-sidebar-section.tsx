@@ -5,7 +5,6 @@ import Link from 'next/link'
 import { usePathname, useRouter } from 'next/navigation'
 import {
   AlertCircleIcon,
-  ChevronRightIcon,
   HashIcon,
   MoreHorizontalIcon,
   PencilIcon,
@@ -13,9 +12,9 @@ import {
   TagIcon,
   Trash2Icon,
 } from 'lucide-react'
+import { CollapsibleSidebarGroup } from '@/components/collapsible-sidebar-group'
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
-import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/components/ui/collapsible'
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -32,6 +31,13 @@ import {
   EmptyMedia,
   EmptyTitle,
 } from '@/components/ui/empty'
+import {
+  SidebarMenu,
+  SidebarMenuAction,
+  SidebarMenuBadge,
+  SidebarMenuButton,
+  SidebarMenuItem,
+} from '@/components/ui/sidebar'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
 import { cn } from '@/lib/utils'
 import type { SidebarTagData, SidebarTagItem } from '../schemas'
@@ -53,49 +59,41 @@ function parseActiveTagId(pathname: string | null, mode: 'quiz' | 'flashcards'):
   return match?.[1] ?? null
 }
 
+function formatBadgeCount(count: number): string {
+  return count > 99 ? '99+' : String(count)
+}
+
 export interface TagSidebarSectionProps {
   data: SidebarTagData
   mode?: 'quiz' | 'flashcards'
+  isCollapsed?: boolean
+  onToggleCollapse?: () => void
   onNavigate?: () => void
 }
 
-export function TagSidebarSection({ data, mode = 'quiz', onNavigate }: TagSidebarSectionProps) {
+export function TagSidebarSection({
+  data,
+  mode = 'quiz',
+  isCollapsed = false,
+  onToggleCollapse,
+  onNavigate,
+}: TagSidebarSectionProps) {
   const pathname = usePathname()
   const router = useRouter()
   const activeTagId = parseActiveTagId(pathname, mode)
 
-  const [sectionOpen, setSectionOpen] = React.useState(true)
   const [dialogState, setDialogState] = React.useState<TagDialogState>(null)
 
   return (
-    <Collapsible open={sectionOpen} onOpenChange={setSectionOpen}>
-      <section aria-label="Danh sách Tag" className="flex flex-col gap-2">
-        <div className="flex items-center justify-between gap-1">
-          <CollapsibleTrigger
-            render={
-              <Button
-                type="button"
-                variant="ghost"
-                size="xs"
-                className="text-muted-foreground hover:text-foreground -ml-1.5 h-6 gap-1 px-1.5 text-xs font-medium tracking-wide uppercase"
-              />
-            }
-          >
-            <ChevronRightIcon
-              className={cn(
-                'size-3.5 transition-transform duration-150',
-                sectionOpen && 'rotate-90',
-              )}
-              aria-hidden="true"
-            />
-            <span>Thẻ (Tag)</span>
-            {data.ok && data.totalTags > 0 ? (
-              <span className="text-muted-foreground/80 ml-0.5 font-normal tabular-nums">
-                ({data.totalTags})
-              </span>
-            ) : null}
-          </CollapsibleTrigger>
-
+    <>
+      <CollapsibleSidebarGroup
+        label="Thẻ (Tag)"
+        ariaLabel="Danh sách Tag"
+        count={data.ok ? data.totalTags : null}
+        isCollapsed={isCollapsed}
+        onToggleCollapse={() => onToggleCollapse?.()}
+        scrollClassName="sidebar-scrollbar max-h-[30vh] overflow-y-auto pr-0.5"
+        actions={
           <Tooltip>
             <TooltipTrigger
               render={
@@ -104,8 +102,9 @@ export function TagSidebarSection({ data, mode = 'quiz', onNavigate }: TagSideba
                   variant="ghost"
                   size="icon-xs"
                   aria-label="Tạo Tag mới"
-                  onClick={() => setDialogState({ kind: 'create' })}
                   disabled={!data.ok}
+                  onClick={() => setDialogState({ kind: 'create' })}
+                  className="text-muted-foreground hover:bg-sidebar-accent hover:text-sidebar-accent-foreground"
                 />
               }
             >
@@ -113,151 +112,145 @@ export function TagSidebarSection({ data, mode = 'quiz', onNavigate }: TagSideba
             </TooltipTrigger>
             <TooltipContent side="right">Tạo Tag mới</TooltipContent>
           </Tooltip>
-        </div>
+        }
+      >
+        {!data.ok ? (
+          <Alert variant="destructive">
+            <AlertCircleIcon />
+            <AlertTitle>Chưa kết nối DB</AlertTitle>
+            <AlertDescription className="text-xs">
+              Không tải được danh sách Tag từ PostgreSQL.
+            </AlertDescription>
+          </Alert>
+        ) : data.tags.length === 0 ? (
+          <Empty className="border-sidebar-border bg-background/50 border p-4">
+            <EmptyHeader>
+              <EmptyMedia variant="icon">
+                <TagIcon />
+              </EmptyMedia>
+              <EmptyTitle className="text-sm">Chưa có Tag</EmptyTitle>
+              <EmptyDescription className="text-xs">
+                Tạo Tag như #kanji-n4 hoặc #on-thi để phân loại chéo các bộ đề.
+              </EmptyDescription>
+            </EmptyHeader>
+            <EmptyContent>
+              <Button
+                type="button"
+                size="sm"
+                variant="outline"
+                onClick={() => setDialogState({ kind: 'create' })}
+              >
+                <PlusIcon data-icon="inline-start" aria-hidden="true" />
+                Tạo Tag
+              </Button>
+            </EmptyContent>
+          </Empty>
+        ) : (
+          <SidebarMenu>
+            {data.tags.map((tag) => {
+              const isActive = activeTagId === tag.id
+              const itemCount = mode === 'flashcards' ? tag.flashcardDeckCount : tag.quizSetCount
+              const tagHref =
+                mode === 'flashcards' ? `/flashcards/tags/${tag.id}` : `/tags/${tag.id}`
+              const itemLabel = mode === 'flashcards' ? 'bộ thẻ' : 'bộ đề'
+              const tooltipText = `#${tag.name} (${itemCount} ${itemLabel})`
 
-        <CollapsibleContent>
-          {!data.ok ? (
-            <Alert variant="destructive">
-              <AlertCircleIcon />
-              <AlertTitle>Chưa kết nối DB</AlertTitle>
-              <AlertDescription className="text-xs">
-                Không tải được danh sách Tag từ PostgreSQL.
-              </AlertDescription>
-            </Alert>
-          ) : data.tags.length === 0 ? (
-            <Empty className="border-sidebar-border bg-background/50 border border-dashed p-4">
-              <EmptyHeader>
-                <EmptyMedia variant="icon">
-                  <TagIcon />
-                </EmptyMedia>
-                <EmptyTitle className="text-sm">Chưa có Tag</EmptyTitle>
-                <EmptyDescription className="text-xs">
-                  Tạo Tag như #kanji-n4 hoặc #on-thi để phân loại chéo các bộ đề.
-                </EmptyDescription>
-              </EmptyHeader>
-              <EmptyContent>
-                <Button
-                  type="button"
-                  size="sm"
-                  variant="outline"
-                  onClick={() => setDialogState({ kind: 'create' })}
-                >
-                  <PlusIcon data-icon="inline-start" aria-hidden="true" />
-                  Tạo Tag
-                </Button>
-              </EmptyContent>
-            </Empty>
-          ) : (
-            <nav aria-label="Danh sách thẻ Tag">
-              <ul className="flex flex-col gap-0.5">
-                {data.tags.map((tag) => {
-                  const isActive = activeTagId === tag.id
-                  const itemCount =
-                    mode === 'flashcards' ? tag.flashcardDeckCount : tag.quizSetCount
-                  const tagHref =
-                    mode === 'flashcards' ? `/flashcards/tags/${tag.id}` : `/tags/${tag.id}`
-                  const itemLabel = mode === 'flashcards' ? 'bộ thẻ' : 'bộ đề'
-                  return (
-                    <li key={tag.id}>
-                      <div
-                        className={cn(
-                          'group/tag flex items-center gap-0.5 rounded-xl pr-1 pl-2 transition-colors',
-                          isActive
-                            ? 'bg-sidebar-accent text-sidebar-accent-foreground font-medium'
-                            : 'text-sidebar-foreground hover:bg-sidebar-accent/60',
-                        )}
-                      >
-                        <Link
-                          href={tagHref}
-                          onClick={onNavigate}
-                          title={`#${tag.name} (${itemCount} ${itemLabel})`}
-                          className="focus-visible:ring-sidebar-ring flex min-w-0 flex-1 items-center justify-between gap-2 rounded-lg py-1.5 pr-1 text-sm outline-none focus-visible:ring-2"
+              return (
+                <SidebarMenuItem key={tag.id}>
+                  <Tooltip>
+                    <TooltipTrigger
+                      delay={250}
+                      render={
+                        <SidebarMenuButton
+                          isActive={isActive}
+                          render={<Link href={tagHref} onClick={onNavigate} />}
+                          className="pr-12 md:pr-10 md:group-has-data-[sidebar=menu-action]/menu-item:pr-10"
+                        />
+                      }
+                    >
+                      <HashIcon
+                        className={cn(isActive ? 'text-brand' : 'text-note')}
+                        aria-hidden="true"
+                      />
+                      <span className="truncate">{tag.name}</span>
+                    </TooltipTrigger>
+                    <TooltipContent side="right" align="center">
+                      {tooltipText}
+                    </TooltipContent>
+                  </Tooltip>
+
+                  <SidebarMenuBadge className="text-muted-foreground right-7 md:right-1.5 md:transition-opacity md:group-focus-within/menu-item:opacity-0 md:group-hover/menu-item:opacity-0">
+                    {formatBadgeCount(itemCount)}
+                  </SidebarMenuBadge>
+
+                  <DropdownMenu>
+                    <DropdownMenuTrigger
+                      render={
+                        <SidebarMenuAction
+                          type="button"
+                          showOnHover
+                          aria-label={`Thao tác với Tag #${tag.name}`}
+                        />
+                      }
+                    >
+                      <MoreHorizontalIcon aria-hidden="true" />
+                    </DropdownMenuTrigger>
+                    <DropdownMenuContent
+                      side="right"
+                      align="start"
+                      sideOffset={4}
+                      className="min-w-40"
+                    >
+                      <DropdownMenuGroup>
+                        <DropdownMenuItem onClick={() => setDialogState({ kind: 'rename', tag })}>
+                          <PencilIcon aria-hidden="true" />
+                          Đổi tên Tag
+                        </DropdownMenuItem>
+                      </DropdownMenuGroup>
+                      <DropdownMenuSeparator />
+                      <DropdownMenuGroup>
+                        <DropdownMenuItem
+                          variant="destructive"
+                          onClick={() => setDialogState({ kind: 'delete', tag })}
                         >
-                          <span className="flex min-w-0 items-center gap-1.5">
-                            <HashIcon
-                              className={cn(
-                                'size-3.5 shrink-0',
-                                isActive ? 'text-brand' : 'text-note',
-                              )}
-                              aria-hidden="true"
-                            />
-                            <span className="truncate">{tag.name}</span>
-                          </span>
-                          <span className="text-muted-foreground shrink-0 text-xs tabular-nums">
-                            {itemCount}
-                          </span>
-                        </Link>
+                          <Trash2Icon aria-hidden="true" />
+                          Xóa Tag
+                        </DropdownMenuItem>
+                      </DropdownMenuGroup>
+                    </DropdownMenuContent>
+                  </DropdownMenu>
+                </SidebarMenuItem>
+              )
+            })}
+          </SidebarMenu>
+        )}
+      </CollapsibleSidebarGroup>
 
-                        <DropdownMenu>
-                          <DropdownMenuTrigger
-                            render={
-                              <Button
-                                type="button"
-                                variant="ghost"
-                                size="icon-xs"
-                                aria-label={`Thao tác với Tag #${tag.name}`}
-                                className="text-muted-foreground hover:text-foreground shrink-0 opacity-100 transition-opacity lg:opacity-0 lg:group-hover/tag:opacity-100 lg:focus-visible:opacity-100 lg:aria-expanded:opacity-100"
-                              />
-                            }
-                          >
-                            <MoreHorizontalIcon aria-hidden="true" />
-                          </DropdownMenuTrigger>
-                          <DropdownMenuContent align="end" sideOffset={4} className="min-w-40">
-                            <DropdownMenuGroup>
-                              <DropdownMenuItem
-                                onClick={() => setDialogState({ kind: 'rename', tag })}
-                              >
-                                <PencilIcon aria-hidden="true" />
-                                Đổi tên Tag
-                              </DropdownMenuItem>
-                            </DropdownMenuGroup>
-                            <DropdownMenuSeparator />
-                            <DropdownMenuGroup>
-                              <DropdownMenuItem
-                                variant="destructive"
-                                onClick={() => setDialogState({ kind: 'delete', tag })}
-                              >
-                                <Trash2Icon aria-hidden="true" />
-                                Xóa Tag
-                              </DropdownMenuItem>
-                            </DropdownMenuGroup>
-                          </DropdownMenuContent>
-                        </DropdownMenu>
-                      </div>
-                    </li>
-                  )
-                })}
-              </ul>
-            </nav>
-          )}
-        </CollapsibleContent>
+      <TagFormDialog
+        open={dialogState?.kind === 'create' || dialogState?.kind === 'rename'}
+        onOpenChange={(open) => {
+          if (!open) setDialogState(null)
+        }}
+        mode={dialogState?.kind === 'rename' ? 'rename' : 'create'}
+        tag={dialogState?.kind === 'rename' ? dialogState.tag : null}
+        onSuccess={() => {
+          router.refresh()
+        }}
+      />
 
-        <TagFormDialog
-          open={dialogState?.kind === 'create' || dialogState?.kind === 'rename'}
-          onOpenChange={(open) => {
-            if (!open) setDialogState(null)
-          }}
-          mode={dialogState?.kind === 'rename' ? 'rename' : 'create'}
-          tag={dialogState?.kind === 'rename' ? dialogState.tag : null}
-          onSuccess={() => {
-            router.refresh()
-          }}
-        />
-
-        <DeleteTagDialog
-          open={dialogState?.kind === 'delete'}
-          onOpenChange={(open) => {
-            if (!open) setDialogState(null)
-          }}
-          target={dialogState?.kind === 'delete' ? dialogState.tag : null}
-          onDeleted={(deleted) => {
-            if (activeTagId === deleted.id) {
-              router.push(mode === 'flashcards' ? '/flashcards' : '/')
-            }
-            router.refresh()
-          }}
-        />
-      </section>
-    </Collapsible>
+      <DeleteTagDialog
+        open={dialogState?.kind === 'delete'}
+        onOpenChange={(open) => {
+          if (!open) setDialogState(null)
+        }}
+        target={dialogState?.kind === 'delete' ? dialogState.tag : null}
+        onDeleted={(deleted) => {
+          if (activeTagId === deleted.id) {
+            router.push(mode === 'flashcards' ? '/flashcards' : '/')
+          }
+          router.refresh()
+        }}
+      />
+    </>
   )
 }

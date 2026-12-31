@@ -4,21 +4,18 @@ import Link from 'next/link'
 import {
   ChevronRightIcon,
   DownloadIcon,
-  FileTextIcon,
   FileUpIcon,
   FolderIcon,
   FolderInputIcon,
   FolderOpenIcon,
   FolderPlusIcon,
-  LayersIcon,
   MoreHorizontalIcon,
   PencilIcon,
-  PlayIcon,
   PlusIcon,
-  PowerOffIcon,
   Trash2Icon,
 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
+import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/components/ui/collapsible'
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -27,8 +24,17 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu'
+import {
+  SidebarMenuAction,
+  SidebarMenuBadge,
+  SidebarMenuButton,
+  SidebarMenuItem,
+} from '@/components/ui/sidebar'
+import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
+import { SIDEBAR_TREE_MAX_INDENT_DEPTH } from '@/lib/sidebar-layout'
 import { cn } from '@/lib/utils'
-import type { FolderTreeNode, SidebarFlashcardDeckItem, SidebarQuizSetItem } from '../schemas'
+import type { FolderTreeNode } from '../schemas'
+import { countSubtreeItemsForMode } from '../tree'
 
 export type FolderSidebarMode = 'quiz' | 'flashcards'
 
@@ -41,18 +47,6 @@ export interface FolderTreeNodeCallbacks {
   onRenameFolder: (folder: FolderTreeNode) => void
   onMoveFolder: (folder: FolderTreeNode) => void
   onDeleteFolder: (folder: FolderTreeNode) => void
-  onPracticeQuizSet: (quizSet: SidebarQuizSetItem) => void
-  onEditQuizSet: (quizSet: SidebarQuizSetItem) => void
-  onExportQuizSet: (quizSet: SidebarQuizSetItem) => void
-  onMoveQuizSet: (quizSet: SidebarQuizSetItem) => void
-  onDeleteQuizSet: (quizSet: SidebarQuizSetItem) => void
-  onStudyFlashcardDeck?: (deck: SidebarFlashcardDeckItem) => void
-  onEditFlashcardDeck?: (deck: SidebarFlashcardDeckItem) => void
-  onExportFlashcardDeck?: (deck: SidebarFlashcardDeckItem) => void
-  onMoveFlashcardDeck?: (deck: SidebarFlashcardDeckItem) => void
-  onDeleteFlashcardDeck?: (deck: SidebarFlashcardDeckItem) => void
-  onOpenQuizSetFromFlashcard?: (deck: SidebarFlashcardDeckItem) => void
-  onDisableQuizFlashcard?: (deck: SidebarFlashcardDeckItem) => void
   onNavigate?: () => void
 }
 
@@ -62,13 +56,12 @@ export interface FolderTreeNodeProps {
   depth: number
   expandedIds: ReadonlySet<string>
   activeFolderId: string | null
-  activeQuizSetId: string | null
-  activeFlashcardDeckId: string | null
   callbacks: FolderTreeNodeCallbacks
 }
 
-const MAX_INDENT_DEPTH = 6
-const INDENT_STEP_PX = 12
+function formatBadgeCount(count: number): string {
+  return count > 99 ? '99+' : String(count)
+}
 
 export function FolderTreeNodeItem({
   mode,
@@ -76,76 +69,107 @@ export function FolderTreeNodeItem({
   depth,
   expandedIds,
   activeFolderId,
-  activeQuizSetId,
-  activeFlashcardDeckId,
   callbacks,
 }: FolderTreeNodeProps) {
   const isExpanded = expandedIds.has(node.id)
   const isActiveFolder = activeFolderId === node.id
-  const leafItems = mode === 'flashcards' ? node.flashcardDecks : node.quizSets
-  const hasContent = node.children.length > 0 || leafItems.length > 0
-  const paddingLeftPx = Math.min(depth, MAX_INDENT_DEPTH) * INDENT_STEP_PX
+  const hasSubfolders = node.children.length > 0
+  const itemCount = countSubtreeItemsForMode(node, mode)
+  const hasBadge = itemCount > 0
+  const itemLabel = mode === 'flashcards' ? 'bộ thẻ' : 'bộ đề'
   const folderHref =
     mode === 'flashcards' ? `/flashcards/folders/${node.id}` : `/folders/${node.id}`
+  const tooltipText = hasBadge ? `${node.name} (${itemCount} ${itemLabel})` : node.name
+  const shouldIndentChildren = depth < SIDEBAR_TREE_MAX_INDENT_DEPTH
 
   return (
-    <li className="flex flex-col gap-0.5">
-      <div
-        className={cn(
-          'group/row flex items-center gap-0.5 rounded-xl pr-1 transition-colors',
-          isActiveFolder
-            ? 'bg-sidebar-accent text-sidebar-accent-foreground font-medium'
-            : 'text-sidebar-foreground hover:bg-sidebar-accent/60',
-        )}
-        style={{ paddingLeft: `${paddingLeftPx}px` }}
-      >
-        <Button
-          type="button"
-          variant="ghost"
-          size="icon-xs"
-          className={cn(
-            'text-muted-foreground hover:text-foreground shrink-0',
-            !hasContent && 'opacity-35',
-          )}
-          onClick={() => callbacks.onToggleExpand(node.id)}
-          aria-label={isExpanded ? `Thu gọn thư mục ${node.name}` : `Mở rộng thư mục ${node.name}`}
-          aria-expanded={isExpanded}
+    <Collapsible
+      open={isExpanded && hasSubfolders}
+      onOpenChange={() => {
+        if (hasSubfolders) {
+          callbacks.onToggleExpand(node.id)
+        }
+      }}
+      render={<SidebarMenuItem />}
+    >
+      <div className="group/folder-row relative flex items-center gap-0.5">
+        <CollapsibleTrigger
+          render={
+            <Button
+              type="button"
+              variant="ghost"
+              size="icon-xs"
+              disabled={!hasSubfolders}
+              className={cn(
+                'text-muted-foreground hover:text-foreground shrink-0',
+                !hasSubfolders && 'opacity-25',
+              )}
+              aria-label={
+                hasSubfolders
+                  ? isExpanded
+                    ? `Thu gọn thư mục ${node.name}`
+                    : `Mở rộng thư mục ${node.name}`
+                  : `Thư mục ${node.name} chưa có thư mục con`
+              }
+            />
+          }
         >
           <ChevronRightIcon
-            className={cn('transition-transform duration-150', isExpanded && 'rotate-90')}
+            className={cn(
+              'transition-transform duration-150',
+              isExpanded && hasSubfolders && 'rotate-90',
+            )}
             aria-hidden="true"
           />
-        </Button>
+        </CollapsibleTrigger>
 
-        <Link
-          href={folderHref}
-          onClick={callbacks.onNavigate}
-          title={node.name}
-          className="focus-visible:ring-sidebar-ring flex min-w-0 flex-1 items-center gap-2 rounded-lg py-1.5 pr-1 text-sm outline-none focus-visible:ring-2"
-        >
-          {isExpanded ? (
-            <FolderOpenIcon className="text-folder size-4 shrink-0" aria-hidden="true" />
-          ) : (
-            <FolderIcon className="text-folder size-4 shrink-0" aria-hidden="true" />
-          )}
-          <span className="truncate">{node.name}</span>
-        </Link>
+        <Tooltip>
+          <TooltipTrigger
+            delay={250}
+            render={
+              <SidebarMenuButton
+                isActive={isActiveFolder}
+                render={<Link href={folderHref} onClick={callbacks.onNavigate} />}
+                className={cn(
+                  'h-8 min-w-0 flex-1',
+                  hasBadge
+                    ? 'pr-12 md:pr-10 md:group-has-data-[sidebar=menu-action]/menu-item:pr-10'
+                    : 'pr-8',
+                )}
+              />
+            }
+          >
+            {isExpanded && hasSubfolders ? (
+              <FolderOpenIcon aria-hidden="true" className="text-info" />
+            ) : (
+              <FolderIcon aria-hidden="true" className="text-info" />
+            )}
+            <span className="truncate">{node.name}</span>
+          </TooltipTrigger>
+          <TooltipContent side="right" align="center">
+            {tooltipText}
+          </TooltipContent>
+        </Tooltip>
+
+        {hasBadge ? (
+          <SidebarMenuBadge className="text-muted-foreground top-1.5 right-7 md:right-1.5 md:transition-opacity md:group-focus-within/folder-row:opacity-0 md:group-hover/folder-row:opacity-0">
+            {formatBadgeCount(itemCount)}
+          </SidebarMenuBadge>
+        ) : null}
 
         <DropdownMenu>
           <DropdownMenuTrigger
             render={
-              <Button
+              <SidebarMenuAction
                 type="button"
-                variant="ghost"
-                size="icon-xs"
                 aria-label={`Thao tác với thư mục ${node.name}`}
-                className="text-muted-foreground hover:text-foreground shrink-0 opacity-100 transition-opacity lg:opacity-0 lg:group-hover/row:opacity-100 lg:focus-visible:opacity-100 lg:aria-expanded:opacity-100"
+                className="top-1.5 right-1 aria-expanded:bg-sidebar-accent aria-expanded:opacity-100 md:opacity-0 md:group-focus-within/folder-row:opacity-100 md:group-hover/folder-row:opacity-100"
               />
             }
           >
             <MoreHorizontalIcon aria-hidden="true" />
           </DropdownMenuTrigger>
-          <DropdownMenuContent align="end" sideOffset={4} className="min-w-44">
+          <DropdownMenuContent side="right" align="start" sideOffset={4} className="min-w-44">
             <DropdownMenuGroup>
               {mode === 'flashcards' && callbacks.onCreateFlashcardDeck ? (
                 <DropdownMenuItem onClick={() => callbacks.onCreateFlashcardDeck?.(node)}>
@@ -176,10 +200,7 @@ export function FolderTreeNodeItem({
             </DropdownMenuGroup>
             <DropdownMenuSeparator />
             <DropdownMenuGroup>
-              <DropdownMenuItem
-                variant="destructive"
-                onClick={() => callbacks.onDeleteFolder(node)}
-              >
+              <DropdownMenuItem variant="destructive" onClick={() => callbacks.onDeleteFolder(node)}>
                 <Trash2Icon aria-hidden="true" />
                 Xóa thư mục
               </DropdownMenuItem>
@@ -188,211 +209,31 @@ export function FolderTreeNodeItem({
         </DropdownMenu>
       </div>
 
-      {isExpanded && hasContent ? (
-        <ul className="flex flex-col gap-0.5">
-          {node.children.map((child) => (
-            <FolderTreeNodeItem
-              key={child.id}
-              mode={mode}
-              node={child}
-              depth={depth + 1}
-              expandedIds={expandedIds}
-              activeFolderId={activeFolderId}
-              activeQuizSetId={activeQuizSetId}
-              activeFlashcardDeckId={activeFlashcardDeckId}
-              callbacks={callbacks}
-            />
-          ))}
-
-          {mode === 'quiz'
-            ? node.quizSets.map((quizSet) => {
-                const isActiveSet = activeQuizSetId === quizSet.id
-                const setIndentPx = Math.min(depth + 1, MAX_INDENT_DEPTH) * INDENT_STEP_PX + 24
-                const setIconCls = isActiveSet
-                  ? 'text-brand size-3.5 shrink-0'
-                  : 'text-muted-foreground size-3.5 shrink-0'
-
-                return (
-                  <li key={quizSet.id}>
-                    <div
-                      className={cn(
-                        'group/set flex items-center gap-0.5 rounded-xl pr-1 transition-colors',
-                        isActiveSet
-                          ? 'bg-sidebar-accent text-sidebar-accent-foreground font-medium'
-                          : 'text-sidebar-foreground/90 hover:bg-sidebar-accent/60',
-                      )}
-                      style={{ paddingLeft: `${setIndentPx}px` }}
-                    >
-                      <Link
-                        href={`/sets/${quizSet.id}`}
-                        onClick={callbacks.onNavigate}
-                        title={quizSet.title}
-                        className="focus-visible:ring-sidebar-ring flex min-w-0 flex-1 items-center gap-2 rounded-lg py-1.5 pr-1 text-sm outline-none focus-visible:ring-2"
-                      >
-                        <FileTextIcon className={setIconCls} aria-hidden="true" />
-                        <span className="truncate">{quizSet.title}</span>
-                      </Link>
-
-                      <DropdownMenu>
-                        <DropdownMenuTrigger
-                          render={
-                            <Button
-                              type="button"
-                              variant="ghost"
-                              size="icon-xs"
-                              aria-label={`Thao tác với bộ đề ${quizSet.title}`}
-                              className="text-muted-foreground hover:text-foreground shrink-0 opacity-100 transition-opacity lg:opacity-0 lg:group-hover/set:opacity-100 lg:focus-visible:opacity-100 lg:aria-expanded:opacity-100"
-                            />
-                          }
-                        >
-                          <MoreHorizontalIcon aria-hidden="true" />
-                        </DropdownMenuTrigger>
-                        <DropdownMenuContent align="end" sideOffset={4} className="min-w-44">
-                          <DropdownMenuGroup>
-                            <DropdownMenuItem onClick={() => callbacks.onPracticeQuizSet(quizSet)}>
-                              <PlayIcon aria-hidden="true" />
-                              Bắt đầu làm bài
-                            </DropdownMenuItem>
-                            <DropdownMenuItem onClick={() => callbacks.onEditQuizSet(quizSet)}>
-                              <PencilIcon aria-hidden="true" />
-                              Chỉnh sửa bộ đề
-                            </DropdownMenuItem>
-                            <DropdownMenuItem onClick={() => callbacks.onExportQuizSet(quizSet)}>
-                              <DownloadIcon aria-hidden="true" />
-                              Xuất JSON (.json)
-                            </DropdownMenuItem>
-                            <DropdownMenuItem onClick={() => callbacks.onMoveQuizSet(quizSet)}>
-                              <FolderInputIcon aria-hidden="true" />
-                              Di chuyển sang thư mục khác...
-                            </DropdownMenuItem>
-                          </DropdownMenuGroup>
-                          <DropdownMenuSeparator />
-                          <DropdownMenuGroup>
-                            <DropdownMenuItem
-                              variant="destructive"
-                              onClick={() => callbacks.onDeleteQuizSet(quizSet)}
-                            >
-                              <Trash2Icon aria-hidden="true" />
-                              Xóa bộ đề
-                            </DropdownMenuItem>
-                          </DropdownMenuGroup>
-                        </DropdownMenuContent>
-                      </DropdownMenu>
-                    </div>
-                  </li>
-                )
-              })
-            : node.flashcardDecks.map((deck) => {
-                const isQuizDeck = deck.sourceKind === 'quiz_set'
-                const isActiveDeck = activeFlashcardDeckId === deck.id
-                const deckIndentPx = Math.min(depth + 1, MAX_INDENT_DEPTH) * INDENT_STEP_PX + 24
-                const deckHref = isQuizDeck
-                  ? `/flashcards/quiz/${deck.id}`
-                  : `/flashcards/${deck.id}`
-                const deckIconCls = isActiveDeck
-                  ? 'text-brand size-3.5 shrink-0'
-                  : 'text-note size-3.5 shrink-0'
-
-                return (
-                  <li key={`${deck.sourceKind ?? 'standalone'}:${deck.id}`}>
-                    <div
-                      className={cn(
-                        'group/set flex items-center gap-0.5 rounded-xl pr-1 transition-colors',
-                        isActiveDeck
-                          ? 'bg-sidebar-accent text-sidebar-accent-foreground font-medium'
-                          : 'text-sidebar-foreground/90 hover:bg-sidebar-accent/60',
-                      )}
-                      style={{ paddingLeft: `${deckIndentPx}px` }}
-                    >
-                      <Link
-                        href={deckHref}
-                        onClick={callbacks.onNavigate}
-                        title={isQuizDeck ? `${deck.title} (Từ Trắc nghiệm)` : deck.title}
-                        className="focus-visible:ring-sidebar-ring flex min-w-0 flex-1 items-center gap-2 rounded-lg py-1.5 pr-1 text-sm outline-none focus-visible:ring-2"
-                      >
-                        <LayersIcon className={deckIconCls} aria-hidden="true" />
-                        <span className="truncate">{deck.title}</span>
-                      </Link>
-
-                      <DropdownMenu>
-                        <DropdownMenuTrigger
-                          render={
-                            <Button
-                              type="button"
-                              variant="ghost"
-                              size="icon-xs"
-                              aria-label={`Thao tác với bộ thẻ ${deck.title}`}
-                              className="text-muted-foreground hover:text-foreground shrink-0 opacity-100 transition-opacity lg:opacity-0 lg:group-hover/set:opacity-100 lg:focus-visible:opacity-100 lg:aria-expanded:opacity-100"
-                            />
-                          }
-                        >
-                          <MoreHorizontalIcon aria-hidden="true" />
-                        </DropdownMenuTrigger>
-                        <DropdownMenuContent align="end" sideOffset={4} className="min-w-48">
-                          <DropdownMenuGroup>
-                            <DropdownMenuItem
-                              onClick={() => callbacks.onStudyFlashcardDeck?.(deck)}
-                            >
-                              <PlayIcon aria-hidden="true" />
-                              Học ngay
-                            </DropdownMenuItem>
-                            {isQuizDeck ? (
-                              <DropdownMenuItem
-                                onClick={() => callbacks.onOpenQuizSetFromFlashcard?.(deck)}
-                              >
-                                <FileTextIcon aria-hidden="true" />
-                                Mở bộ đề Trắc nghiệm
-                              </DropdownMenuItem>
-                            ) : (
-                              <>
-                                <DropdownMenuItem
-                                  onClick={() => callbacks.onEditFlashcardDeck?.(deck)}
-                                >
-                                  <PencilIcon aria-hidden="true" />
-                                  Chỉnh sửa bộ thẻ
-                                </DropdownMenuItem>
-                                <DropdownMenuItem
-                                  onClick={() => callbacks.onExportFlashcardDeck?.(deck)}
-                                >
-                                  <DownloadIcon aria-hidden="true" />
-                                  Xuất JSON (.json)
-                                </DropdownMenuItem>
-                                <DropdownMenuItem
-                                  onClick={() => callbacks.onMoveFlashcardDeck?.(deck)}
-                                >
-                                  <FolderInputIcon aria-hidden="true" />
-                                  Di chuyển sang thư mục khác...
-                                </DropdownMenuItem>
-                              </>
-                            )}
-                          </DropdownMenuGroup>
-                          <DropdownMenuSeparator />
-                          <DropdownMenuGroup>
-                            {isQuizDeck ? (
-                              <DropdownMenuItem
-                                onClick={() => callbacks.onDisableQuizFlashcard?.(deck)}
-                              >
-                                <PowerOffIcon aria-hidden="true" />
-                                Tắt Flashcard cho bộ đề này
-                              </DropdownMenuItem>
-                            ) : (
-                              <DropdownMenuItem
-                                variant="destructive"
-                                onClick={() => callbacks.onDeleteFlashcardDeck?.(deck)}
-                              >
-                                <Trash2Icon aria-hidden="true" />
-                                Xóa bộ thẻ
-                              </DropdownMenuItem>
-                            )}
-                          </DropdownMenuGroup>
-                        </DropdownMenuContent>
-                      </DropdownMenu>
-                    </div>
-                  </li>
-                )
-              })}
-        </ul>
+      {hasSubfolders ? (
+        <CollapsibleContent>
+          <ul
+            data-slot="sidebar-menu-sub"
+            data-sidebar="menu-sub"
+            className={cn(
+              'flex min-w-0 flex-col gap-0.5 py-0.5',
+              // Thụt đúng 12px/cấp (ml-3) và dừng tại cấp 5 (depth = 4) để tránh cắt cụt tên
+              shouldIndentChildren && 'border-sidebar-border ml-3 border-l',
+            )}
+          >
+            {node.children.map((child) => (
+              <FolderTreeNodeItem
+                key={child.id}
+                mode={mode}
+                node={child}
+                depth={depth + 1}
+                expandedIds={expandedIds}
+                activeFolderId={activeFolderId}
+                callbacks={callbacks}
+              />
+            ))}
+          </ul>
+        </CollapsibleContent>
       ) : null}
-    </li>
+    </Collapsible>
   )
 }

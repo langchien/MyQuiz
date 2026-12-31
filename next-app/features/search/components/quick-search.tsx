@@ -3,6 +3,7 @@
 import { SearchIcon } from 'lucide-react'
 import * as React from 'react'
 import { Button } from '@/components/ui/button'
+import { Kbd, KbdGroup } from '@/components/ui/kbd'
 import type { SidebarFolderData } from '@/features/folders/schemas'
 import type { SidebarTagData } from '@/features/tags/schemas'
 import { buildSearchableItems } from '../search-filter'
@@ -47,9 +48,10 @@ export function QuickSearch({ sidebarData, tagData }: QuickSearchProps) {
       >
         <SearchIcon data-icon="inline-start" aria-hidden="true" />
         <span className="hidden flex-1 text-left sm:inline">Tìm bộ đề, Tag…</span>
-        <kbd className="border-border bg-muted hidden rounded-md border px-1.5 py-0.5 font-mono text-[10px] sm:inline">
-          Ctrl K
-        </kbd>
+        <KbdGroup className="hidden sm:inline-flex">
+          <Kbd>Ctrl</Kbd>
+          <Kbd>K</Kbd>
+        </KbdGroup>
       </Button>
 
       <QuickSearchPalette open={open} onOpenChange={setOpen} items={items} />

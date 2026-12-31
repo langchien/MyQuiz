@@ -21,6 +21,12 @@ describe('check-rules (R1–R10)', () => {
       `export function Nav() { return <Button render={<Link href="/" />} nativeButton={false}>Home</Button> }`,
     )
     assert.equal(goodRender.length, 0)
+
+    const goodUseRenderPrimitives = analyzeSourceFile(
+      'components/nav.tsx',
+      `export function Nav() { return <><BreadcrumbLink render={<Link href="/" />}>Home</BreadcrumbLink><Badge render={<Link href="/tags/1" />}>Tag</Badge><Item render={<Link href="/sets/1" />}>Set</Item><TooltipTrigger render={<SidebarMenuButton render={<Link href="/folders/1" />} />}>Folder</TooltipTrigger></> }`,
+    )
+    assert.equal(goodUseRenderPrimitives.length, 0)
   })
 
   it('R2: blocks space-x-* and space-y-* utilities', () => {

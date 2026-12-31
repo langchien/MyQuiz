@@ -172,8 +172,8 @@ export function FolderBranchPreviewStep({
             <ArrowLeftIcon data-icon="inline-start" aria-hidden="true" />
             Quay lại chỉnh JSON
           </Button>
-          <Badge variant="secondary" className="gap-1">
-            <FolderTreeIcon className="size-3.5" aria-hidden="true" />
+          <Badge variant="secondary">
+            <FolderTreeIcon data-icon="inline-start" aria-hidden="true" />
             Nhánh thư mục (Cấp 2)
           </Badge>
           {sourceFileName ? <Badge variant="outline">{sourceFileName}</Badge> : null}
@@ -211,7 +211,7 @@ export function FolderBranchPreviewStep({
         </CardHeader>
         <CardContent>
           <FieldGroup>
-            <Field>
+            <Field data-disabled={isSubmitting || !validation.valid}>
               <FieldLabel htmlFor={parentSelectId}>Đặt nhánh này bên trong</FieldLabel>
               <Select
                 items={parentSelectItems}
@@ -240,7 +240,10 @@ export function FolderBranchPreviewStep({
               </FieldDescription>
             </Field>
 
-            <Field data-invalid={validation.valid && trimmedRootName.length === 0}>
+            <Field
+              data-invalid={validation.valid && trimmedRootName.length === 0}
+              data-disabled={isSubmitting || !validation.valid}
+            >
               <FieldLabel htmlFor={rootNameInputId}>Tên thư mục gốc khi nhập</FieldLabel>
               <Input
                 id={rootNameInputId}

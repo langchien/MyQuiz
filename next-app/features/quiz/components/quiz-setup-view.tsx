@@ -20,6 +20,8 @@ import {
   FieldGroup,
   FieldLabel,
 } from '@/components/ui/field'
+import { Item, ItemContent, ItemTitle } from '@/components/ui/item'
+import { Kbd, KbdGroup } from '@/components/ui/kbd'
 import { Switch } from '@/components/ui/switch'
 import {
   SUPPORTED_QUESTION_TYPES,
@@ -36,9 +38,6 @@ export interface QuizSetupViewProps {
   onShuffleQuestionsChange: (next: boolean) => void
   onStart: () => void
 }
-
-const KBD_CLASS =
-  'border-border bg-muted text-muted-foreground rounded-md border px-1.5 py-0.5 font-mono text-xs'
 
 export function QuizSetupView({
   data,
@@ -68,7 +67,7 @@ export function QuizSetupView({
         <div className="flex flex-wrap items-center gap-2">
           <Badge variant="brand">{data.questions.length} câu hỏi</Badge>
           <Badge variant={hintCount > 0 ? 'warning' : 'outline'}>
-            <LightbulbIcon data-icon="inline-start" />
+            <LightbulbIcon data-icon="inline-start" aria-hidden="true" />
             {hintCount} câu có gợi ý
           </Badge>
           {typeCounts.length > 1 ||
@@ -88,8 +87,8 @@ export function QuizSetupView({
 
       <CardContent className="flex flex-col gap-5">
         {data.skippedInvalidQuestionCount > 0 ? (
-          <Alert className="border-warning/40 bg-warning/10">
-            <AlertTriangleIcon className="text-warning" />
+          <Alert variant="warning">
+            <AlertTriangleIcon />
             <AlertTitle>Một số câu hỏi được tạm bỏ qua</AlertTitle>
             <AlertDescription>
               Có {data.skippedInvalidQuestionCount} câu hỏi chưa đủ điều kiện hợp lệ theo dạng bài
@@ -118,35 +117,37 @@ export function QuizSetupView({
           </Field>
         </FieldGroup>
 
-        <div className="border-border bg-muted/15 flex flex-col gap-2.5 rounded-2xl border p-4">
-          <p className="text-sm font-medium">Phím tắt tự học nhanh</p>
-          <div className="grid grid-cols-1 gap-2 text-xs sm:grid-cols-2">
-            <div className="flex items-center gap-2">
-              <div className="flex shrink-0 items-center gap-1">
-                <kbd className={KBD_CLASS}>1–8</kbd>
-                <span className="text-muted-foreground">/</span>
-                <kbd className={KBD_CLASS}>A–G</kbd>
+        <Item variant="muted" className="border-border flex-col items-stretch gap-2.5 border p-4">
+          <ItemContent className="gap-2.5">
+            <ItemTitle>Phím tắt tự học nhanh</ItemTitle>
+            <div className="grid grid-cols-1 gap-2 text-xs sm:grid-cols-2">
+              <div className="flex items-center gap-2">
+                <KbdGroup className="shrink-0">
+                  <Kbd>1–8</Kbd>
+                  <span className="text-muted-foreground">/</span>
+                  <Kbd>A–G</Kbd>
+                </KbdGroup>
+                <span className="text-muted-foreground">Chọn / bật-tắt phương án</span>
               </div>
-              <span className="text-muted-foreground">Chọn / bật-tắt phương án</span>
-            </div>
-            <div className="flex items-center gap-2">
-              <kbd className={KBD_CLASS}>H</kbd>
-              <span className="text-muted-foreground">Mở / đóng gợi ý</span>
-            </div>
-            <div className="flex items-center gap-2">
-              <div className="flex shrink-0 items-center gap-1">
-                <kbd className={KBD_CLASS}>Enter</kbd>
-                <span className="text-muted-foreground">/</span>
-                <kbd className={KBD_CLASS}>→</kbd>
+              <div className="flex items-center gap-2">
+                <Kbd>H</Kbd>
+                <span className="text-muted-foreground">Mở / đóng gợi ý</span>
               </div>
-              <span className="text-muted-foreground">Kiểm tra đáp án / sang câu tiếp</span>
+              <div className="flex items-center gap-2">
+                <KbdGroup className="shrink-0">
+                  <Kbd>Enter</Kbd>
+                  <span className="text-muted-foreground">/</span>
+                  <Kbd>→</Kbd>
+                </KbdGroup>
+                <span className="text-muted-foreground">Kiểm tra đáp án / sang câu tiếp</span>
+              </div>
+              <div className="flex items-center gap-2">
+                <Kbd>←</Kbd>
+                <span className="text-muted-foreground">Xem lại câu trước</span>
+              </div>
             </div>
-            <div className="flex items-center gap-2">
-              <kbd className={KBD_CLASS}>←</kbd>
-              <span className="text-muted-foreground">Xem lại câu trước</span>
-            </div>
-          </div>
-        </div>
+          </ItemContent>
+        </Item>
       </CardContent>
 
       <CardFooter className="border-border flex flex-wrap items-center justify-between gap-3 border-t">
@@ -154,7 +155,7 @@ export function QuizSetupView({
           {data.backLabel ?? DEFAULT_BACK_LABEL}
         </Button>
         <Button type="button" size="lg" onClick={onStart}>
-          <PlayIcon data-icon="inline-start" />
+          <PlayIcon data-icon="inline-start" aria-hidden="true" />
           Bắt đầu làm bài
         </Button>
       </CardFooter>

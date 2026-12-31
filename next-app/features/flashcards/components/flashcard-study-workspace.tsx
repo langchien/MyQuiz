@@ -14,6 +14,7 @@ import {
   EmptyMedia,
   EmptyTitle,
 } from '@/components/ui/empty'
+import { Progress } from '@/components/ui/progress'
 import { toast } from '@/components/ui/toast'
 import { recordFlashcardReviewAction } from '../actions'
 import type { FlashcardRating, FlashcardStudyCard, FlashcardStudySessionData } from '../schemas'
@@ -257,19 +258,7 @@ export function FlashcardStudyWorkspace({ session }: FlashcardStudyWorkspaceProp
                   <span className="text-muted-foreground tabular-nums">{progressPercent}%</span>
                 </div>
               </div>
-              <div
-                className="bg-muted h-2 w-full overflow-hidden rounded-full"
-                role="progressbar"
-                aria-valuenow={progressPercent}
-                aria-valuemin={0}
-                aria-valuemax={100}
-                aria-label="Tiến độ phiên học Flashcard"
-              >
-                <div
-                  className="bg-primary h-full rounded-full transition-all duration-200"
-                  style={{ width: `${progressPercent}%` }}
-                />
-              </div>
+              <Progress value={progressPercent} aria-label="Tiến độ phiên học Flashcard" />
             </div>
 
             <FlashcardFlipCard

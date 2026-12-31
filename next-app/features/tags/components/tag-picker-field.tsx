@@ -1,12 +1,32 @@
 'use client'
 
 import * as React from 'react'
-import { XIcon } from 'lucide-react'
+import { HashIcon, PlusIcon } from 'lucide-react'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
-import { MAX_TAGS_PER_QUIZ_SET, compareTags, normalizeTagNameForCompare } from '@/lib/tag-utils'
+import {
+  Combobox,
+  ComboboxChip,
+  ComboboxChips,
+  ComboboxChipsInput,
+  ComboboxContent,
+  ComboboxEmpty,
+  ComboboxItem,
+  ComboboxList,
+  ComboboxValue,
+  useComboboxAnchor,
+} from '@/components/ui/combobox'
+import { FieldError } from '@/components/ui/field'
+import {
+  MAX_TAGS_PER_QUIZ_SET,
+  TAG_NAME_MAX_LENGTH,
+  compareTags,
+  normalizeTagNameForCompare,
+  sanitizeTagName,
+  validateTagName,
+} from '@/lib/tag-utils'
+import { cn } from '@/lib/utils'
 import type { SidebarTagItem } from '../schemas'
-import { TagPickerPopover } from './tag-picker-popover'
 
 export interface TagPickerFieldProps {
   availableTags: readonly SidebarTagItem[]
@@ -17,6 +37,22 @@ export interface TagPickerFieldProps {
   disabled?: boolean
 }
 
+type TagComboboxOption =
+  | {
+      key: string
+      kind: 'existing'
+      id: string
+      name: string
+      normalizedName: string
+      quizSetCount: number
+    }
+  | {
+      key: string
+      kind: 'pending'
+      name: string
+      normalizedName: string
+    }
+
 export function TagPickerField({
   availableTags,
   selectedTagIds,
@@ -25,109 +61,227 @@ export function TagPickerField({
   onPendingNewTagNamesChange,
   disabled = false,
 }: TagPickerFieldProps) {
-  const selectedExistingTags = React.useMemo(() => {
-    const idSet = new Set(selectedTagIds)
-    return availableTags.filter((tag) => idSet.has(tag.id)).sort(compareTags)
-  }, [availableTags, selectedTagIds])
+  const anchorRef = useComboboxAnchor()
+  const [query, setQuery] = React.useState('')
 
-  const totalCount = selectedExistingTags.length + pendingNewTagNames.length
+  const existingOptions = React.useMemo<TagComboboxOption[]>(
+    () =>
+      [...availableTags].sort(compareTags).map((tag) => ({
+        key: `existing:${tag.id}`,
+        kind: 'existing' as const,
+        id: tag.id,
+        name: tag.name,
+        normalizedName: tag.normalizedName,
+        quizSetCount: tag.quizSetCount,
+      })),
+    [availableTags],
+  )
 
-  const handleToggleExisting = (tag: SidebarTagItem, nextSelected: boolean) => {
-    if (nextSelected) {
-      if (selectedTagIds.includes(tag.id) || totalCount >= MAX_TAGS_PER_QUIZ_SET) {
-        return
-      }
-      onSelectedTagIdsChange([...selectedTagIds, tag.id])
-    } else {
-      onSelectedTagIdsChange(selectedTagIds.filter((id) => id !== tag.id))
+  const pendingOptions = React.useMemo<TagComboboxOption[]>(
+    () =>
+      pendingNewTagNames.map((name) => {
+        const normalizedName = normalizeTagNameForCompare(name)
+        return {
+          key: `pending:${normalizedName}`,
+          kind: 'pending' as const,
+          name,
+          normalizedName,
+        }
+      }),
+    [pendingNewTagNames],
+  )
+
+  const allOptions = React.useMemo<TagComboboxOption[]>(
+    () => [...pendingOptions, ...existingOptions],
+    [existingOptions, pendingOptions],
+  )
+
+  const selectedIdSet = React.useMemo(() => new Set(selectedTagIds), [selectedTagIds])
+
+  const selectedOptions = React.useMemo<TagComboboxOption[]>(
+    () => [
+      ...existingOptions.filter((opt) => opt.kind === 'existing' && selectedIdSet.has(opt.id)),
+      ...pendingOptions,
+    ],
+    [existingOptions, pendingOptions, selectedIdSet],
+  )
+
+  const existingNormalizedSet = React.useMemo(
+    () => new Set(availableTags.map((tag) => tag.normalizedName)),
+    [availableTags],
+  )
+
+  const pendingNormalizedSet = React.useMemo(
+    () => new Set(pendingOptions.map((opt) => opt.normalizedName)),
+    [pendingOptions],
+  )
+
+  const totalCount = selectedOptions.length
+  const isAtLimit = totalCount >= MAX_TAGS_PER_QUIZ_SET
+
+  const sanitizedQuery = sanitizeTagName(query)
+  const normalizedQuery = normalizeTagNameForCompare(query)
+  const validatedQuery = sanitizedQuery.length > 0 ? validateTagName(query) : null
+
+  const filteredOptions = React.useMemo(() => {
+    if (normalizedQuery.length === 0) {
+      return allOptions
     }
+    return allOptions.filter(
+      (opt) =>
+        opt.normalizedName.includes(normalizedQuery) ||
+        opt.name.toLocaleLowerCase('vi').includes(normalizedQuery),
+    )
+  }, [allOptions, normalizedQuery])
+
+  const canCreateNewFromQuery = Boolean(
+    validatedQuery?.ok &&
+    !existingNormalizedSet.has(validatedQuery.normalizedName) &&
+    !pendingNormalizedSet.has(validatedQuery.normalizedName),
+  )
+
+  const handleValueChange = (nextValues: TagComboboxOption[]) => {
+    if (disabled) return
+    const capped = nextValues.slice(0, MAX_TAGS_PER_QUIZ_SET)
+    const nextIds: string[] = []
+    const nextPending: string[] = []
+    for (const item of capped) {
+      if (item.kind === 'existing') {
+        nextIds.push(item.id)
+      } else {
+        nextPending.push(item.name)
+      }
+    }
+    onSelectedTagIdsChange(nextIds)
+    onPendingNewTagNamesChange(nextPending)
   }
 
-  const handleCreatePending = (name: string) => {
-    if (totalCount >= MAX_TAGS_PER_QUIZ_SET) {
+  const handleCreatePending = () => {
+    if (disabled || isAtLimit || !validatedQuery?.ok || !canCreateNewFromQuery) {
       return
     }
-    const targetNorm = normalizeTagNameForCompare(name)
-    const matchedExisting = availableTags.find((tag) => tag.normalizedName === targetNorm)
-    if (matchedExisting) {
-      if (!selectedTagIds.includes(matchedExisting.id)) {
-        onSelectedTagIdsChange([...selectedTagIds, matchedExisting.id])
-      }
-      return
-    }
-
-    const alreadyPending = pendingNewTagNames.some(
-      (item) => normalizeTagNameForCompare(item) === targetNorm,
-    )
-    if (!alreadyPending) {
-      onPendingNewTagNamesChange([...pendingNewTagNames, name])
-    }
-  }
-
-  const handleRemovePending = (normalizedName: string) => {
-    onPendingNewTagNamesChange(
-      pendingNewTagNames.filter((item) => normalizeTagNameForCompare(item) !== normalizedName),
-    )
+    onPendingNewTagNamesChange([...pendingNewTagNames, validatedQuery.name])
+    setQuery('')
   }
 
   return (
-    <div className="border-input bg-background/50 flex flex-wrap items-center gap-1.5 rounded-xl border p-2.5">
-      {selectedExistingTags.map((tag) => (
-        <div
-          key={tag.id}
-          className="bg-secondary text-secondary-foreground inline-flex h-6 max-w-48 items-center gap-0.5 rounded-2xl pr-1 pl-2.5 text-xs font-medium"
-        >
-          <span className="truncate">#{tag.name}</span>
-          <Button
-            type="button"
-            variant="ghost"
-            size="icon-xs"
-            className="size-4 shrink-0 rounded-full"
-            aria-label={`Bỏ chọn Tag #${tag.name}`}
-            disabled={disabled}
-            onClick={() => handleToggleExisting(tag, false)}
-          >
-            <XIcon className="size-3" aria-hidden="true" />
-          </Button>
-        </div>
-      ))}
+    <Combobox<TagComboboxOption, true>
+      multiple
+      items={allOptions}
+      filteredItems={filteredOptions}
+      value={selectedOptions}
+      onValueChange={handleValueChange}
+      inputValue={query}
+      onInputValueChange={(nextValue) => setQuery(nextValue)}
+      itemToStringLabel={(item) => item.name}
+      itemToStringValue={(item) => item.key}
+      isItemEqualToValue={(a, b) => a.key === b.key}
+      disabled={disabled}
+    >
+      <ComboboxChips ref={anchorRef} className="min-h-10 rounded-xl border border-input bg-background/50 p-2">
+        <ComboboxValue>
+          {(values: TagComboboxOption[]) => (
+            <>
+              {values.map((item) => (
+                <ComboboxChip
+                  key={item.key}
+                  className={cn(
+                    'max-w-52',
+                    item.kind === 'pending' && 'border-border bg-background border border-dashed',
+                  )}
+                >
+                  <span className="truncate">#{item.name}</span>
+                  {item.kind === 'pending' ? (
+                    <Badge variant="outline" className="h-4 px-1 text-[10px]">
+                      mới
+                    </Badge>
+                  ) : null}
+                </ComboboxChip>
+              ))}
+              <ComboboxChipsInput
+                placeholder={
+                  values.length === 0 ? 'Chọn hoặc gõ tên Tag mới...' : 'Tìm hoặc thêm Tag...'
+                }
+                disabled={disabled}
+                maxLength={TAG_NAME_MAX_LENGTH + 10}
+                aria-label="Tìm hoặc nhập tên Tag mới"
+                onKeyDown={(event) => {
+                  if (event.key === 'Enter' && canCreateNewFromQuery) {
+                    event.preventDefault()
+                    handleCreatePending()
+                  }
+                }}
+              />
+            </>
+          )}
+        </ComboboxValue>
+      </ComboboxChips>
 
-      {pendingNewTagNames.map((name) => {
-        const normalized = normalizeTagNameForCompare(name)
-        return (
-          <div
-            key={`pending-${normalized}`}
-            className="border-border bg-background text-foreground inline-flex h-6 max-w-56 items-center gap-1 rounded-2xl border border-dashed pr-1 pl-2.5 text-xs font-medium"
-          >
-            <span className="truncate">#{name}</span>
-            <Badge variant="outline" className="h-4 px-1 text-[10px]">
-              mới
-            </Badge>
+      <ComboboxContent anchor={anchorRef} className="p-1.5">
+        <div className="text-muted-foreground flex items-center justify-between px-2 py-1 text-xs">
+          <span>Chọn nhiều Tag</span>
+          <span className={cn('tabular-nums', isAtLimit && 'text-warning font-medium')}>
+            {totalCount} / {MAX_TAGS_PER_QUIZ_SET}
+          </span>
+        </div>
+
+        {validatedQuery && !validatedQuery.ok ? (
+          <FieldError className="px-2 pb-1.5 text-xs">{validatedQuery.error}</FieldError>
+        ) : null}
+
+        {canCreateNewFromQuery && validatedQuery?.ok ? (
+          <div className="px-1 pb-1.5">
             <Button
               type="button"
-              variant="ghost"
-              size="icon-xs"
-              className="size-4 shrink-0 rounded-full"
-              aria-label={`Bỏ Tag mới #${name}`}
-              disabled={disabled}
-              onClick={() => handleRemovePending(normalized)}
+              variant="secondary"
+              size="sm"
+              className="w-full justify-start"
+              disabled={disabled || isAtLimit}
+              onClick={handleCreatePending}
             >
-              <XIcon className="size-3" aria-hidden="true" />
+              <PlusIcon data-icon="inline-start" aria-hidden="true" />
+              <span className="truncate">
+                Tạo &amp; gắn <span className="font-semibold">#{validatedQuery.name}</span>
+              </span>
             </Button>
           </div>
-        )
-      })}
+        ) : null}
 
-      <TagPickerPopover
-        availableTags={availableTags}
-        selectedTagIds={selectedTagIds}
-        pendingNewTagNames={pendingNewTagNames}
-        disabled={disabled}
-        triggerLabel={totalCount === 0 ? 'Chọn hoặc tạo Tag' : 'Thêm Tag'}
-        onToggleExistingTag={handleToggleExisting}
-        onCreateTagName={handleCreatePending}
-        onRemovePendingName={handleRemovePending}
-      />
-    </div>
+        <ComboboxEmpty className="py-3 text-xs">
+          {sanitizedQuery.length > 0
+            ? 'Không tìm thấy Tag khớp. Nhấn nút phía trên để tạo Tag mới.'
+            : 'Chưa có Tag nào. Gõ tên vào ô để tạo ngay.'}
+        </ComboboxEmpty>
+
+        <ComboboxList>
+          {(item: TagComboboxOption) => {
+            const isSelected = selectedOptions.some((sel) => sel.key === item.key)
+            const isItemDisabled = disabled || (!isSelected && isAtLimit)
+            return (
+              <ComboboxItem
+                key={item.key}
+                value={item}
+                disabled={isItemDisabled}
+                className="justify-between"
+              >
+                <span className="flex min-w-0 items-center gap-2">
+                  <HashIcon className="text-muted-foreground shrink-0" aria-hidden="true" />
+                  <span className="truncate">{item.name}</span>
+                </span>
+                {item.kind === 'pending' ? (
+                  <Badge variant="outline" className="mr-5 h-4 shrink-0 px-1.5 text-[10px]">
+                    mới
+                  </Badge>
+                ) : (
+                  <span className="text-muted-foreground mr-5 shrink-0 text-xs tabular-nums">
+                    {item.quizSetCount}
+                  </span>
+                )}
+              </ComboboxItem>
+            )
+          }}
+        </ComboboxList>
+      </ComboboxContent>
+    </Combobox>
   )
 }

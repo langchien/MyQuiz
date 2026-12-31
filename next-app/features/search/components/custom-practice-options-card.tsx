@@ -9,6 +9,7 @@ import {
   FieldError,
   FieldGroup,
   FieldLabel,
+  FieldTitle,
 } from '@/components/ui/field'
 import { Input } from '@/components/ui/input'
 import { Switch } from '@/components/ui/switch'
@@ -37,6 +38,7 @@ export function CustomPracticeOptionsCard({
 }: CustomPracticeOptionsCardProps) {
   const customInputId = React.useId()
   const shuffleId = React.useId()
+  const limitLabelId = React.useId()
 
   return (
     <Card>
@@ -49,7 +51,7 @@ export function CustomPracticeOptionsCard({
       <CardContent>
         <FieldGroup>
           <Field>
-            <FieldLabel>Số câu muốn luyện</FieldLabel>
+            <FieldTitle id={limitLabelId}>Số câu muốn luyện</FieldTitle>
             <ToggleGroup
               value={[limitChoice]}
               onValueChange={(values) => {
@@ -59,7 +61,7 @@ export function CustomPracticeOptionsCard({
               variant="outline"
               size="sm"
               className="flex-wrap"
-              aria-label="Số câu muốn luyện"
+              aria-labelledby={limitLabelId}
             >
               {CUSTOM_PRACTICE_LIMIT_PRESETS.map((preset) => (
                 <ToggleGroupItem key={preset} value={String(preset)}>

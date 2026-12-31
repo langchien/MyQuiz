@@ -21,7 +21,14 @@ import {
   DialogHeader,
   DialogTitle,
 } from '@/components/ui/dialog'
-import { Field, FieldDescription, FieldError, FieldGroup, FieldLabel } from '@/components/ui/field'
+import {
+  Field,
+  FieldDescription,
+  FieldError,
+  FieldGroup,
+  FieldLabel,
+  FieldTitle,
+} from '@/components/ui/field'
 import { Input } from '@/components/ui/input'
 import { Spinner } from '@/components/ui/spinner'
 import { Textarea } from '@/components/ui/textarea'
@@ -208,7 +215,7 @@ function CreateQuizSetFormBody({
       </DialogHeader>
 
       <FieldGroup>
-        <Field data-invalid={Boolean(titleError)}>
+        <Field data-invalid={Boolean(titleError)} data-disabled={isPending}>
           <FieldLabel htmlFor={titleId}>Tiêu đề bộ đề</FieldLabel>
           <Input
             id={titleId}
@@ -223,7 +230,7 @@ function CreateQuizSetFormBody({
           {titleError ? <FieldError>{titleError}</FieldError> : null}
         </Field>
 
-        <Field data-invalid={Boolean(descriptionError)}>
+        <Field data-invalid={Boolean(descriptionError)} data-disabled={isPending}>
           <FieldLabel htmlFor={descriptionId}>Mô tả (tùy chọn)</FieldLabel>
           <Textarea
             id={descriptionId}
@@ -239,8 +246,8 @@ function CreateQuizSetFormBody({
           {descriptionError ? <FieldError>{descriptionError}</FieldError> : null}
         </Field>
 
-        <Field>
-          <FieldLabel>Thẻ phân loại (Tag — tùy chọn)</FieldLabel>
+        <Field data-disabled={isPending}>
+          <FieldTitle>Thẻ phân loại (Tag — tùy chọn)</FieldTitle>
           <TagPickerField
             availableTags={availableTags}
             selectedTagIds={effectiveSelectedTagIds}

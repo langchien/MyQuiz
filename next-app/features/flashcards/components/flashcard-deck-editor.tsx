@@ -27,7 +27,8 @@ import {
 } from '@/components/ui/alert-dialog'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
-import { Card, CardContent, CardHeader } from '@/components/ui/card'
+import { ButtonGroup } from '@/components/ui/button-group'
+import { Card, CardAction, CardContent, CardHeader } from '@/components/ui/card'
 import {
   Empty,
   EmptyContent,
@@ -36,6 +37,7 @@ import {
   EmptyMedia,
   EmptyTitle,
 } from '@/components/ui/empty'
+import { Item, ItemContent, ItemTitle } from '@/components/ui/item'
 import { Spinner } from '@/components/ui/spinner'
 import { toast } from '@/components/ui/toast'
 import type { FolderTreeNode } from '@/features/folders/schemas'
@@ -209,32 +211,30 @@ export function FlashcardDeckEditor({ detail, tree, availableTags }: FlashcardDe
             {cards.map((card, index) => (
               <Card key={card.id}>
                 <CardHeader className="pb-2">
-                  <div className="flex flex-wrap items-center justify-between gap-2">
-                    <div className="flex flex-wrap items-center gap-2">
-                      <Badge variant="outline" className="font-mono tabular-nums">
-                        Thẻ {index + 1}
+                  <div className="flex flex-wrap items-center gap-2">
+                    <Badge variant="outline" className="font-mono tabular-nums">
+                      Thẻ {index + 1}
+                    </Badge>
+                    <Badge variant="secondary">{STATUS_LABEL[card.progress.status]}</Badge>
+                    {card.hint ? (
+                      <Badge variant="outline">
+                        <LightbulbIcon data-icon="inline-start" aria-hidden="true" />
+                        Có gợi ý
                       </Badge>
-                      <Badge variant="secondary" className="text-xs">
-                        {STATUS_LABEL[card.progress.status]}
+                    ) : null}
+                    {card.frontImageUrl || card.backImageUrl ? (
+                      <Badge variant="outline">
+                        <ImageIcon data-icon="inline-start" aria-hidden="true" />
+                        Có ảnh
                       </Badge>
-                      {card.hint ? (
-                        <Badge variant="outline" className="gap-1 text-xs">
-                          <LightbulbIcon className="size-3" aria-hidden="true" />
-                          Có gợi ý
-                        </Badge>
-                      ) : null}
-                      {card.frontImageUrl || card.backImageUrl ? (
-                        <Badge variant="outline" className="gap-1 text-xs">
-                          <ImageIcon className="size-3" aria-hidden="true" />
-                          Có ảnh
-                        </Badge>
-                      ) : null}
-                    </div>
+                    ) : null}
+                  </div>
 
-                    <div className="flex items-center gap-1">
+                  <CardAction className="flex items-center gap-1.5">
+                    <ButtonGroup>
                       <Button
                         type="button"
-                        variant="ghost"
+                        variant="outline"
                         size="icon-xs"
                         aria-label={`Đưa thẻ ${index + 1} lên trên`}
                         disabled={index === 0 || isReordering}
@@ -244,7 +244,7 @@ export function FlashcardDeckEditor({ detail, tree, availableTags }: FlashcardDe
                       </Button>
                       <Button
                         type="button"
-                        variant="ghost"
+                        variant="outline"
                         size="icon-xs"
                         aria-label={`Đưa thẻ ${index + 1} xuống dưới`}
                         disabled={index === cards.length - 1 || isReordering}
@@ -252,42 +252,46 @@ export function FlashcardDeckEditor({ detail, tree, availableTags }: FlashcardDe
                       >
                         <ArrowDownIcon aria-hidden="true" />
                       </Button>
-                      <Button
-                        type="button"
-                        variant="outline"
-                        size="xs"
-                        onClick={() => setCardDialog({ mode: 'edit', card })}
-                      >
-                        <PencilIcon data-icon="inline-start" aria-hidden="true" />
-                        Sửa
-                      </Button>
-                      <Button
-                        type="button"
-                        variant="ghost"
-                        size="icon-xs"
-                        aria-label={`Xóa thẻ ${index + 1}`}
-                        className="text-muted-foreground hover:bg-destructive/10 hover:text-destructive"
-                        onClick={() => setDeleteTarget(card)}
-                      >
-                        <Trash2Icon aria-hidden="true" />
-                      </Button>
-                    </div>
-                  </div>
+                    </ButtonGroup>
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="xs"
+                      onClick={() => setCardDialog({ mode: 'edit', card })}
+                    >
+                      <PencilIcon data-icon="inline-start" aria-hidden="true" />
+                      Sửa
+                    </Button>
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="icon-xs"
+                      aria-label={`Xóa thẻ ${index + 1}`}
+                      className="text-muted-foreground hover:bg-destructive/10 hover:text-destructive"
+                      onClick={() => setDeleteTarget(card)}
+                    >
+                      <Trash2Icon aria-hidden="true" />
+                    </Button>
+                  </CardAction>
                 </CardHeader>
 
                 <CardContent className="grid gap-3 sm:grid-cols-2">
-                  <div className="border-border bg-muted/20 flex flex-col gap-1.5 rounded-xl border p-3">
-                    <span className="text-muted-foreground text-[11px] font-medium uppercase">
-                      Mặt trước
-                    </span>
-                    <MarkdownContent content={card.front} compact />
-                  </div>
-                  <div className="border-border bg-muted/20 flex flex-col gap-1.5 rounded-xl border p-3">
-                    <span className="text-muted-foreground text-[11px] font-medium uppercase">
-                      Mặt sau
-                    </span>
-                    <MarkdownContent content={card.back} compact />
-                  </div>
+                  <Item variant="muted" size="sm" className="border-border items-start border">
+                    <ItemContent>
+                      <ItemTitle className="text-muted-foreground text-[11px] uppercase">
+                        Mặt trước
+                      </ItemTitle>
+                      <MarkdownContent content={card.front} compact />
+                    </ItemContent>
+                  </Item>
+                  <Item variant="muted" size="sm" className="border-border items-start border">
+                    <ItemContent>
+                      <ItemTitle className="text-muted-foreground text-[11px] uppercase">
+                        Mặt sau
+                      </ItemTitle>
+                      <MarkdownContent content={card.back} compact />
+                    </ItemContent>
+                  </Item>
                 </CardContent>
               </Card>
             ))}

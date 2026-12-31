@@ -15,6 +15,7 @@ import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/components/ui/collapsible'
+import { Separator } from '@/components/ui/separator'
 import type {
   FolderBranchIssue,
   FolderBranchValidationSummary,
@@ -95,8 +96,8 @@ export function FolderBranchIssuesAlert({
       ) : null}
 
       {warnings.length > 0 ? (
-        <Alert className="border-warning/40 bg-warning/10">
-          <TriangleAlertIcon className="text-warning" />
+        <Alert variant="warning">
+          <TriangleAlertIcon />
           <AlertTitle>{warnings.length} cảnh báo tùy chọn (vẫn cho phép lưu)</AlertTitle>
           <AlertDescription className="mt-1 flex flex-col gap-2">
             <ul className="flex flex-col gap-1 text-xs">
@@ -106,8 +107,9 @@ export function FolderBranchIssuesAlert({
             </ul>
             {overflowWarnings.length > 0 ? (
               <Collapsible open={showAllWarnings} onOpenChange={setShowAllWarnings}>
-                <CollapsibleContent>
-                  <ul className="border-border mt-1 flex flex-col gap-1 border-t pt-1 text-xs">
+                <CollapsibleContent className="flex flex-col gap-1 pt-1">
+                  <Separator />
+                  <ul className="flex flex-col gap-1 pt-1 text-xs">
                     {overflowWarnings.map((issue, idx) => (
                       <li key={`${issue.code}-more-${idx}`}>{issue.message}</li>
                     ))}
@@ -175,8 +177,8 @@ function BranchTreePreviewNode({
                 {set.questions.length} câu
               </Badge>
               {set.tags.map((tag) => (
-                <Badge key={tag} variant="outline" className="gap-1 text-xs font-normal">
-                  <TagIcon className="size-2.5" aria-hidden="true" />
+                <Badge key={tag} variant="outline" className="font-normal">
+                  <TagIcon data-icon="inline-start" aria-hidden="true" />
                   {tag}
                 </Badge>
               ))}
@@ -199,8 +201,8 @@ function BranchTreePreviewNode({
                 {deck.cards.length} thẻ
               </Badge>
               {deck.tags.map((tag) => (
-                <Badge key={tag} variant="outline" className="gap-1 text-xs font-normal">
-                  <TagIcon className="size-2.5" aria-hidden="true" />
+                <Badge key={tag} variant="outline" className="font-normal">
+                  <TagIcon data-icon="inline-start" aria-hidden="true" />
                   {tag}
                 </Badge>
               ))}

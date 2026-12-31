@@ -6,8 +6,8 @@ import { useRouter } from 'next/navigation'
 import { ArrowRightIcon, ClockIcon, LayersIcon, PlayIcon } from 'lucide-react'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
-import { Card, CardContent } from '@/components/ui/card'
-import { Field, FieldDescription, FieldLabel } from '@/components/ui/field'
+import { Field, FieldContent, FieldDescription, FieldLabel } from '@/components/ui/field'
+import { Item, ItemActions, ItemContent, ItemMedia } from '@/components/ui/item'
 import { Switch } from '@/components/ui/switch'
 import { toast } from '@/components/ui/toast'
 import { cn } from '@/lib/utils'
@@ -69,82 +69,95 @@ export function QuizSetFlashcardBar({
   }
 
   return (
-    <Card className={cn(enabled && 'border-brand-border bg-brand-soft/35 transition-colors')}>
-      <CardContent className="flex flex-col gap-3 py-4 sm:flex-row sm:items-center sm:justify-between">
-        <div className="flex min-w-0 items-start gap-3">
-          <div
-            className={cn(
-              'mt-0.5 flex size-9 shrink-0 items-center justify-center rounded-xl transition-colors',
-              enabled ? 'bg-brand-soft text-brand' : 'bg-muted text-muted-foreground',
-            )}
-          >
-            <LayersIcon className="size-4" aria-hidden="true" />
-          </div>
-          <div className="flex min-w-0 flex-1 flex-col gap-1">
-            <Field orientation="horizontal" className="w-fit items-center gap-2.5">
-              <Switch
-                id={switchId}
-                checked={enabled}
-                disabled={isPending}
-                onCheckedChange={handleCheckedChange}
-                aria-label="Học dạng Flashcard (SRS)"
-              />
+    <Item
+      variant="outline"
+      className={cn(
+        'bg-card flex-col items-stretch sm:flex-row sm:items-center',
+        enabled && 'border-brand-border bg-brand-soft/35 transition-colors',
+      )}
+    >
+      <ItemMedia
+        variant="icon"
+        className={cn(
+          'size-9 rounded-xl transition-colors',
+          enabled ? 'bg-brand-soft text-brand' : 'bg-muted text-muted-foreground',
+        )}
+      >
+        <LayersIcon aria-hidden="true" />
+      </ItemMedia>
+
+      <ItemContent>
+        <Field
+          orientation="horizontal"
+          data-disabled={isPending || undefined}
+          className="items-start gap-2.5"
+        >
+          <Switch
+            id={switchId}
+            checked={enabled}
+            disabled={isPending}
+            onCheckedChange={handleCheckedChange}
+            aria-label="Học dạng Flashcard (SRS)"
+            className="mt-0.5"
+          />
+          <FieldContent>
+            <div className="flex flex-wrap items-center gap-2">
               <FieldLabel htmlFor={switchId} className="cursor-pointer text-sm font-medium">
                 Học dạng Flashcard (SRS)
               </FieldLabel>
               {enabled ? (
                 <Badge
                   variant={dueCount > 0 ? 'warning' : 'success'}
-                  className="text-xs tabular-nums"
+                  className="tabular-nums"
                 >
                   {dueCount > 0 ? `${dueCount} đến hạn` : 'Đã xong hôm nay'}
                 </Badge>
               ) : null}
-            </Field>
+            </div>
             <FieldDescription className="text-xs">
-              Dùng chung nội dung câu hỏi, đáp án, ảnh, Thư mục & Tag; lịch ôn SRS độc lập với Lịch
-              sử và Kho câu sai.
+              Dùng chung nội dung câu hỏi, đáp án, ảnh, Thư mục &amp; Tag; lịch ôn SRS độc lập với
+              Lịch sử và Kho câu sai.
             </FieldDescription>
-          </div>
-        </div>
+          </FieldContent>
+        </Field>
+      </ItemContent>
 
-        {enabled ? (
-          <div className="flex shrink-0 flex-wrap items-center gap-2">
-            {eligibleCardCount > 0 ? (
-              <Button
-                size="sm"
-                variant={dueCount > 0 ? 'default' : 'secondary'}
-                render={
-                  <Link
-                    href={
-                      dueCount > 0
-                        ? `/flashcards/quiz/${quizSetId}/study?mode=due`
-                        : `/flashcards/quiz/${quizSetId}/study?mode=free`
-                    }
-                  />
-                }
-                nativeButton={false}
-              >
-                {dueCount > 0 ? (
-                  <ClockIcon data-icon="inline-start" aria-hidden="true" />
-                ) : (
-                  <PlayIcon data-icon="inline-start" aria-hidden="true" />
-                )}
-                {dueCount > 0 ? `Học Flashcard (${dueCount})` : 'Ôn tự do Flashcard'}
-              </Button>
-            ) : null}
+      {enabled ? (
+        <ItemActions className="shrink-0 flex-wrap">
+          {eligibleCardCount > 0 ? (
             <Button
               size="sm"
-              variant="outline"
-              render={<Link href={`/flashcards/quiz/${quizSetId}`} />}
+              variant={dueCount > 0 ? 'default' : 'secondary'}
+              render={
+                <Link
+                  href={
+                    dueCount > 0
+                      ? `/flashcards/quiz/${quizSetId}/study?mode=due`
+                      : `/flashcards/quiz/${quizSetId}/study?mode=free`
+                  }
+                />
+              }
               nativeButton={false}
             >
-              Xem kho thẻ
-              <ArrowRightIcon data-icon="inline-end" aria-hidden="true" />
+              {dueCount > 0 ? (
+                <ClockIcon data-icon="inline-start" aria-hidden="true" />
+              ) : (
+                <PlayIcon data-icon="inline-start" aria-hidden="true" />
+              )}
+              {dueCount > 0 ? `Học Flashcard (${dueCount})` : 'Ôn tự do Flashcard'}
             </Button>
-          </div>
-        ) : null}
-      </CardContent>
-    </Card>
+          ) : null}
+          <Button
+            size="sm"
+            variant="outline"
+            render={<Link href={`/flashcards/quiz/${quizSetId}`} />}
+            nativeButton={false}
+          >
+            Xem kho thẻ
+            <ArrowRightIcon data-icon="inline-end" aria-hidden="true" />
+          </Button>
+        </ItemActions>
+      ) : null}
+    </Item>
   )
 }

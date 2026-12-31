@@ -4,6 +4,7 @@ import { PencilIcon } from 'lucide-react'
 import {
   Breadcrumb,
   BreadcrumbItem,
+  BreadcrumbLink,
   BreadcrumbList,
   BreadcrumbPage,
   BreadcrumbSeparator,
@@ -38,18 +39,13 @@ export default async function FlashcardDeckEditPage({
         <Breadcrumb>
           <BreadcrumbList>
             <BreadcrumbItem>
-              <Link href="/flashcards" className="hover:text-foreground transition-colors">
-                Flashcard
-              </Link>
+              <BreadcrumbLink render={<Link href="/flashcards" />}>Flashcard</BreadcrumbLink>
             </BreadcrumbItem>
             <BreadcrumbSeparator />
             <BreadcrumbItem>
-              <Link
-                href={`/flashcards/${detail.deck.id}`}
-                className="hover:text-foreground transition-colors"
-              >
+              <BreadcrumbLink render={<Link href={`/flashcards/${detail.deck.id}`} />}>
                 {detail.deck.title}
-              </Link>
+              </BreadcrumbLink>
             </BreadcrumbItem>
             <BreadcrumbSeparator />
             <BreadcrumbItem>

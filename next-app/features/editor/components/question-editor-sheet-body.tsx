@@ -3,6 +3,8 @@
 import * as React from 'react'
 import { SaveIcon } from 'lucide-react'
 import { Button } from '@/components/ui/button'
+import { ScrollArea } from '@/components/ui/scroll-area'
+import { Separator } from '@/components/ui/separator'
 import { SheetDescription, SheetFooter, SheetHeader, SheetTitle } from '@/components/ui/sheet'
 import { Spinner } from '@/components/ui/spinner'
 import { toast } from '@/components/ui/toast'
@@ -316,13 +318,15 @@ export function QuestionEditorSheetBody({
 
   return (
     <div className="flex min-h-0 flex-1 flex-col">
-      <SheetHeader className="border-border shrink-0 border-b px-6 py-4 pr-14">
+      <SheetHeader className="shrink-0 px-6 py-4 pr-14">
         <SheetTitle>{title}</SheetTitle>
         <SheetDescription>{description}</SheetDescription>
       </SheetHeader>
 
-      <div className="min-h-0 flex-1 overflow-y-auto px-6 py-5">
-        <div className="flex flex-col gap-5">
+      <Separator />
+
+      <ScrollArea className="min-h-0 flex-1">
+        <div className="flex flex-col gap-5 px-6 py-5">
           {contextNotice}
           <QuestionEditorForm
             formId={formId}
@@ -344,9 +348,11 @@ export function QuestionEditorSheetBody({
             onSubmit={handleSubmit}
           />
         </div>
-      </div>
+      </ScrollArea>
 
-      <SheetFooter className="border-border bg-popover mt-0 shrink-0 flex-row items-center justify-between gap-3 border-t px-6 py-4">
+      <Separator />
+
+      <SheetFooter className="bg-popover mt-0 shrink-0 flex-row items-center justify-between gap-3 px-6 py-4">
         <span className="text-muted-foreground text-xs">
           {isUploading
             ? 'Đang tải hình ảnh lên...'

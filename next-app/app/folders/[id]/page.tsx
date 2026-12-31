@@ -13,12 +13,21 @@ import { Badge } from '@/components/ui/badge'
 import {
   Breadcrumb,
   BreadcrumbItem,
+  BreadcrumbLink,
   BreadcrumbList,
   BreadcrumbPage,
   BreadcrumbSeparator,
 } from '@/components/ui/breadcrumb'
 import { Button } from '@/components/ui/button'
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
+import {
+  Card,
+  CardAction,
+  CardContent,
+  CardDescription,
+  CardFooter,
+  CardHeader,
+  CardTitle,
+} from '@/components/ui/card'
 import {
   Empty,
   EmptyContent,
@@ -66,9 +75,7 @@ export default async function FolderDetailPage({ params }: { params: Promise<{ i
         <Breadcrumb>
           <BreadcrumbList>
             <BreadcrumbItem>
-              <Link href="/" className="hover:text-foreground transition-colors">
-                Kho đề
-              </Link>
+              <BreadcrumbLink render={<Link href="/" />}>Kho đề</BreadcrumbLink>
             </BreadcrumbItem>
             {detail.ancestors.map((item, index) => {
               const isCurrent = index === detail.ancestors.length - 1
@@ -79,12 +86,9 @@ export default async function FolderDetailPage({ params }: { params: Promise<{ i
                     {isCurrent ? (
                       <BreadcrumbPage>{item.name}</BreadcrumbPage>
                     ) : (
-                      <Link
-                        href={`/folders/${item.id}`}
-                        className="hover:text-foreground transition-colors"
-                      >
+                      <BreadcrumbLink render={<Link href={`/folders/${item.id}`} />}>
                         {item.name}
-                      </Link>
+                      </BreadcrumbLink>
                     )}
                   </BreadcrumbItem>
                 </React.Fragment>
@@ -185,24 +189,26 @@ export default async function FolderDetailPage({ params }: { params: Promise<{ i
               <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
                 {detail.children.map((child) => (
                   <Card key={child.id} className="hover:border-brand-border transition-colors">
-                    <CardHeader className="flex flex-row items-start justify-between gap-2">
-                      <Link
-                        href={`/folders/${child.id}`}
-                        className="focus-visible:ring-ring flex min-w-0 flex-1 flex-col gap-1 rounded-lg outline-none focus-visible:ring-2"
-                      >
-                        <CardTitle className="flex items-center gap-2 text-base">
+                    <CardHeader>
+                      <CardTitle className="min-w-0 text-base">
+                        <Link
+                          href={`/folders/${child.id}`}
+                          className="focus-visible:ring-ring flex items-center gap-2 rounded-lg outline-none focus-visible:ring-2"
+                        >
                           <FolderIcon className="text-folder size-4 shrink-0" aria-hidden="true" />
                           <span className="truncate">{child.name}</span>
-                        </CardTitle>
-                        <CardDescription className="text-xs">
-                          {child.totalSubfolderCount} thư mục con · {child.totalQuizSetCount} bộ đề
-                        </CardDescription>
-                      </Link>
-                      <SubfolderCardActions
-                        subfolder={child}
-                        parentName={detail.folder.name}
-                        tree={sidebarData.tree}
-                      />
+                        </Link>
+                      </CardTitle>
+                      <CardDescription className="text-xs">
+                        {child.totalSubfolderCount} thư mục con · {child.totalQuizSetCount} bộ đề
+                      </CardDescription>
+                      <CardAction>
+                        <SubfolderCardActions
+                          subfolder={child}
+                          parentName={detail.folder.name}
+                          tree={sidebarData.tree}
+                        />
+                      </CardAction>
                     </CardHeader>
                   </Card>
                 ))}
@@ -219,29 +225,25 @@ export default async function FolderDetailPage({ params }: { params: Promise<{ i
               <div className="flex flex-col gap-3">
                 {detail.quizSets.map((quizSet) => (
                   <Card key={quizSet.id} className="hover:border-brand-border transition-colors">
-                    <CardHeader className="flex flex-row items-start justify-between gap-3">
-                      <div className="flex min-w-0 flex-1 flex-col gap-2">
+                    <CardHeader>
+                      <CardTitle className="min-w-0 text-base">
                         <Link
                           href={`/sets/${quizSet.id}`}
-                          className="focus-visible:ring-ring flex min-w-0 flex-col gap-1 rounded-lg outline-none focus-visible:ring-2"
+                          className="focus-visible:ring-ring flex items-center gap-2 rounded-lg outline-none focus-visible:ring-2"
                         >
-                          <CardTitle className="flex items-center gap-2 text-base">
-                            <FileTextIcon
-                              className="text-brand size-4 shrink-0"
-                              aria-hidden="true"
-                            />
-                            <span className="truncate">{quizSet.title}</span>
-                          </CardTitle>
-                          {quizSet.description ? (
-                            <CardDescription className="line-clamp-2">
-                              {quizSet.description}
-                            </CardDescription>
-                          ) : null}
+                          <FileTextIcon
+                            className="text-brand size-4 shrink-0"
+                            aria-hidden="true"
+                          />
+                          <span className="truncate">{quizSet.title}</span>
                         </Link>
-                        <TagBadgeList tags={quizSet.tags} maxVisible={4} />
-                      </div>
-
-                      <div className="flex shrink-0 items-center gap-2">
+                      </CardTitle>
+                      {quizSet.description ? (
+                        <CardDescription className="line-clamp-2">
+                          {quizSet.description}
+                        </CardDescription>
+                      ) : null}
+                      <CardAction className="flex items-center gap-2">
                         <Badge variant="outline">{quizSet.questionCount} câu</Badge>
                         {quizSet.questionCount > 0 ? (
                           <Button
@@ -255,11 +257,16 @@ export default async function FolderDetailPage({ params }: { params: Promise<{ i
                           </Button>
                         ) : null}
                         <QuizSetRowActions quizSet={quizSet} tree={sidebarData.tree} />
-                      </div>
+                      </CardAction>
                     </CardHeader>
-                    <CardContent className="text-muted-foreground pt-0 text-xs">
+                    {quizSet.tags.length > 0 ? (
+                      <CardContent className="pt-0">
+                        <TagBadgeList tags={quizSet.tags} maxVisible={4} />
+                      </CardContent>
+                    ) : null}
+                    <CardFooter className="text-muted-foreground text-xs">
                       Cập nhật lần cuối: {dateTimeFormatter.format(new Date(quizSet.updatedAt))}
-                    </CardContent>
+                    </CardFooter>
                   </Card>
                 ))}
               </div>

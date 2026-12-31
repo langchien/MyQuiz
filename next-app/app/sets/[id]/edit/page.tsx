@@ -4,6 +4,7 @@ import { notFound } from 'next/navigation'
 import {
   Breadcrumb,
   BreadcrumbItem,
+  BreadcrumbLink,
   BreadcrumbList,
   BreadcrumbPage,
   BreadcrumbSeparator,
@@ -27,31 +28,23 @@ export default async function QuizSetEditPage({ params }: { params: Promise<{ id
       <Breadcrumb>
         <BreadcrumbList>
           <BreadcrumbItem>
-            <Link href="/" className="hover:text-foreground transition-colors">
-              Kho đề
-            </Link>
+            <BreadcrumbLink render={<Link href="/" />}>Kho đề</BreadcrumbLink>
           </BreadcrumbItem>
           {data.ancestors.map((item) => (
             <React.Fragment key={item.id}>
               <BreadcrumbSeparator />
               <BreadcrumbItem>
-                <Link
-                  href={`/folders/${item.id}`}
-                  className="hover:text-foreground transition-colors"
-                >
+                <BreadcrumbLink render={<Link href={`/folders/${item.id}`} />}>
                   {item.name}
-                </Link>
+                </BreadcrumbLink>
               </BreadcrumbItem>
             </React.Fragment>
           ))}
           <BreadcrumbSeparator />
           <BreadcrumbItem>
-            <Link
-              href={`/sets/${data.quizSet.id}`}
-              className="hover:text-foreground transition-colors"
-            >
+            <BreadcrumbLink render={<Link href={`/sets/${data.quizSet.id}`} />}>
               {data.quizSet.title}
-            </Link>
+            </BreadcrumbLink>
           </BreadcrumbItem>
           <BreadcrumbSeparator />
           <BreadcrumbItem>

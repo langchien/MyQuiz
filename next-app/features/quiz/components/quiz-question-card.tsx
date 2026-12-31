@@ -13,8 +13,12 @@ import { MarkdownContent } from '@/components/markdown-content'
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
-import { Card, CardContent, CardFooter, CardHeader } from '@/components/ui/card'
+import { Card, CardAction, CardContent, CardFooter, CardHeader, CardTitle } from '@/components/ui/card'
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/components/ui/collapsible'
+import { Item, ItemContent, ItemGroup, ItemMedia } from '@/components/ui/item'
+import { Kbd } from '@/components/ui/kbd'
+import { Separator } from '@/components/ui/separator'
+import { Toggle } from '@/components/ui/toggle'
 import { getQuestionTypeShortLabel, type SupportedQuestionType } from '@/lib/question-types'
 import { getQuestionTypeBadgeVariant } from '@/lib/semantic-badges'
 import { cn } from '@/lib/utils'
@@ -96,27 +100,38 @@ function OtherOptionsCollapsible({ items }: { items: readonly OtherOptionExplana
         }
       >
         <span>Xem giải thích các phương án còn lại ({items.length})</span>
-        <ChevronDownIcon className={cn('transition-transform', open && 'rotate-180')} />
+        <ChevronDownIcon
+          data-icon="inline-end"
+          className={cn('transition-transform', open && 'rotate-180')}
+          aria-hidden="true"
+        />
       </CollapsibleTrigger>
-      <CollapsibleContent className="flex flex-col gap-2 px-2.5 pt-2 pb-1">
-        {items.map((item) => (
-          <div
-            key={item.option.id}
-            className="border-border bg-background/80 flex flex-col gap-1.5 rounded-xl border p-3"
-          >
-            <div className="flex items-start gap-2">
-              <span className="border-border bg-muted text-muted-foreground flex size-6 shrink-0 items-center justify-center rounded-md border font-mono text-xs font-semibold">
-                {item.letter}
-              </span>
-              <div className="text-muted-foreground min-w-0 flex-1 text-xs font-medium">
-                <MarkdownContent content={item.option.text} compact />
+      <CollapsibleContent className="px-2.5 pt-2 pb-1">
+        <ItemGroup className="gap-2">
+          {items.map((item) => (
+            <Item
+              key={item.option.id}
+              variant="outline"
+              size="xs"
+              className="bg-background/80 flex-col items-stretch gap-1.5 rounded-xl p-3"
+            >
+              <div className="flex items-start gap-2">
+                <ItemMedia>
+                  <Badge variant="outline" className="size-6 justify-center rounded-md px-0 font-mono">
+                    {item.letter}
+                  </Badge>
+                </ItemMedia>
+                <ItemContent className="text-muted-foreground min-w-0 text-xs font-medium">
+                  <MarkdownContent content={item.option.text} compact />
+                </ItemContent>
               </div>
-            </div>
-            <div className="border-border border-t pt-1.5 pl-8">
-              <MarkdownContent content={item.explanation} compact />
-            </div>
-          </div>
-        ))}
+              <Separator />
+              <div className="pl-8">
+                <MarkdownContent content={item.explanation} compact />
+              </div>
+            </Item>
+          ))}
+        </ItemGroup>
       </CollapsibleContent>
     </Collapsible>
   )
@@ -151,12 +166,10 @@ export function QuizQuestionCard({
 
   return (
     <Card className="mx-auto w-full max-w-3xl">
-      <CardHeader className="flex flex-row flex-wrap items-center justify-between gap-2 pb-0">
-        <div className="flex flex-wrap items-center gap-2">
-          <span className="text-muted-foreground text-sm font-semibold tabular-nums">
-            Câu {questionNumber}
-          </span>
-          <Badge variant={getQuestionTypeBadgeVariant(question.type)} className="text-xs">
+      <CardHeader className="pb-0">
+        <CardTitle className="flex flex-wrap items-center gap-2 text-sm font-semibold">
+          <span className="text-muted-foreground tabular-nums">Câu {questionNumber}</span>
+          <Badge variant={getQuestionTypeBadgeVariant(question.type)}>
             {getQuestionTypeShortLabel(question.type)}
           </Badge>
           {question.sourceQuizSetTitle ? (
@@ -173,25 +186,23 @@ export function QuizQuestionCard({
             <Badge variant="warning">Đúng có dùng gợi ý</Badge>
           ) : null}
           {outcome === 'wrong' ? <Badge variant="destructive">Chưa chính xác</Badge> : null}
-        </div>
+        </CardTitle>
 
         {hasHint || onQuickEdit || showHintBadge ? (
-          <div className="flex flex-wrap items-center gap-2">
+          <CardAction className="flex flex-wrap items-center justify-end gap-2">
             {showHintBadge ? <Badge variant="warning">Đã dùng gợi ý</Badge> : null}
             {hasHint ? (
-              <Button
-                type="button"
-                variant={isHintOpen ? 'secondary' : 'outline'}
+              <Toggle
+                variant="outline"
                 size="sm"
+                pressed={isHintOpen}
+                onPressedChange={onToggleHint}
                 aria-expanded={isHintOpen}
-                onClick={onToggleHint}
               >
-                <LightbulbIcon data-icon="inline-start" className="text-warning" />
+                <LightbulbIcon data-icon="inline-start" className="text-warning" aria-hidden="true" />
                 <span>Gợi ý</span>
-                <kbd className="border-border bg-muted text-muted-foreground ml-0.5 hidden rounded border px-1 font-mono text-[10px] sm:inline">
-                  H
-                </kbd>
-              </Button>
+                <Kbd className="ml-0.5 hidden h-4 min-w-4 text-[10px] sm:inline-flex">H</Kbd>
+              </Toggle>
             ) : null}
             {onQuickEdit ? (
               <Button
@@ -201,16 +212,14 @@ export function QuizQuestionCard({
                 aria-label="Sửa nhanh câu này"
                 onClick={onQuickEdit}
               >
-                <PencilIcon data-icon="inline-start" />
+                <PencilIcon data-icon="inline-start" aria-hidden="true" />
                 <span>Sửa nhanh</span>
                 {canUseQuickEditShortcut ? (
-                  <kbd className="border-border bg-muted text-muted-foreground ml-0.5 hidden rounded border px-1 font-mono text-[10px] sm:inline">
-                    E
-                  </kbd>
+                  <Kbd className="ml-0.5 hidden h-4 min-w-4 text-[10px] sm:inline-flex">E</Kbd>
                 ) : null}
               </Button>
             ) : null}
-          </div>
+          </CardAction>
         ) : null}
       </CardHeader>
 
@@ -220,19 +229,23 @@ export function QuizQuestionCard({
           <QuestionImageSlot src={question.imageUrl} alt="Hình ảnh minh họa câu hỏi" />
         </div>
 
-        {isHintOpen && hasHint && question.hint ? (
-          <Alert className="border-warning/40 bg-warning/10">
-            <LightbulbIcon className="text-warning" />
-            <AlertTitle>Gợi ý</AlertTitle>
-            <AlertDescription className="text-foreground flex flex-col gap-2">
-              <MarkdownContent content={question.hint} compact />
-              {!answer ? (
-                <p className="text-muted-foreground text-xs">
-                  Câu này đã được đánh dấu là có dùng gợi ý.
-                </p>
-              ) : null}
-            </AlertDescription>
-          </Alert>
+        {hasHint && question.hint ? (
+          <Collapsible open={isHintOpen}>
+            <CollapsibleContent>
+              <Alert variant="warning">
+                <LightbulbIcon />
+                <AlertTitle>Gợi ý</AlertTitle>
+                <AlertDescription className="text-foreground flex flex-col gap-2">
+                  <MarkdownContent content={question.hint} compact />
+                  {!answer ? (
+                    <p className="text-muted-foreground text-xs">
+                      Câu này đã được đánh dấu là có dùng gợi ý.
+                    </p>
+                  ) : null}
+                </AlertDescription>
+              </Alert>
+            </CollapsibleContent>
+          </Collapsible>
         ) : null}
 
         {question.type === 'MULTIPLE_CHOICE' ? (
@@ -254,7 +267,7 @@ export function QuizQuestionCard({
             onSubmit={onSubmitFillBlank}
           />
         ) : (
-          <div className="flex flex-col gap-2.5">
+          <ItemGroup className="gap-2.5">
             {question.options.map((option, index) => (
               <QuizOptionItem
                 key={option.id}
@@ -265,7 +278,7 @@ export function QuizQuestionCard({
                 onSelect={onSelectOption}
               />
             ))}
-          </div>
+          </ItemGroup>
         )}
 
         {answer && feedback ? (
@@ -298,7 +311,7 @@ export function QuizQuestionCard({
 
       <CardFooter className="border-border flex items-center justify-between gap-3 border-t">
         <Button type="button" variant="outline" disabled={!canGoPrev} onClick={onPrev}>
-          <ArrowLeftIcon data-icon="inline-start" />
+          <ArrowLeftIcon data-icon="inline-start" aria-hidden="true" />
           Câu trước
         </Button>
 
@@ -314,7 +327,7 @@ export function QuizQuestionCard({
 
         <Button type="button" disabled={!answer} onClick={onNext}>
           {isLastQuestion ? 'Hoàn thành' : 'Câu tiếp theo'}
-          <ArrowRightIcon data-icon="inline-end" />
+          <ArrowRightIcon data-icon="inline-end" aria-hidden="true" />
         </Button>
       </CardFooter>
     </Card>

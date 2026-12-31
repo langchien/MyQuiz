@@ -239,6 +239,7 @@ export function MistakesTable({
         canPreviousPage={table.getCanPreviousPage()}
         canNextPage={table.getCanNextPage()}
         onPageSizeChange={(size) => table.setPageSize(size)}
+        onPageIndexChange={(idx) => table.setPageIndex(idx)}
         onPreviousPage={() => table.previousPage()}
         onNextPage={() => table.nextPage()}
       />

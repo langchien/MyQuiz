@@ -14,6 +14,7 @@ import {
 import {
   buildFolderTree,
   computeSubtreeStats,
+  countSubtreeItemsForMode,
   detectFolderCycle,
   findFolderNodeInTree,
   flattenFolderOptions,
@@ -151,6 +152,33 @@ describe('buildFolderTree & tree queries', () => {
       flashcardDeckCount: 0,
       directFlashcardDeckCount: 0,
     })
+  })
+
+  it('counts recursive subtree items accurately for quiz and flashcards modes', () => {
+    const tree = buildFolderTree(SAMPLE_FOLDERS, SAMPLE_SETS, [
+      {
+        id: '01950000-0000-7000-8000-000000000201',
+        folderId: ID_KANJI,
+        title: 'Quiz opt-in',
+        updatedAt: '2026-12-30T10:00:00.000Z',
+        sourceKind: 'quiz_set',
+      },
+      {
+        id: '01950000-0000-7000-8000-000000000202',
+        folderId: ID_COMPOUND,
+        title: 'Bộ thẻ độc lập',
+        updatedAt: '2026-12-30T11:00:00.000Z',
+        sourceKind: 'standalone',
+      },
+    ])
+
+    const jpNode = findFolderNodeInTree(tree, ID_JP)!
+    const itNode = findFolderNodeInTree(tree, ID_IT)!
+
+    assert.equal(countSubtreeItemsForMode(jpNode, 'quiz'), 2)
+    assert.equal(countSubtreeItemsForMode(jpNode, 'flashcards'), 2)
+    assert.equal(countSubtreeItemsForMode(itNode, 'quiz'), 1)
+    assert.equal(countSubtreeItemsForMode(itNode, 'flashcards'), 0)
   })
 
   it('flattens folder options with path labels and disables excluded subtrees', () => {

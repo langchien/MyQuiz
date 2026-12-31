@@ -8,12 +8,13 @@ import { Badge } from '@/components/ui/badge'
 import {
   Breadcrumb,
   BreadcrumbItem,
+  BreadcrumbLink,
   BreadcrumbList,
   BreadcrumbPage,
   BreadcrumbSeparator,
 } from '@/components/ui/breadcrumb'
 import { Button } from '@/components/ui/button'
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
+import { Card, CardAction, CardContent, CardFooter, CardHeader, CardTitle } from '@/components/ui/card'
 import {
   Empty,
   EmptyContent,
@@ -58,20 +59,15 @@ export default async function QuizSetDetailPage({ params }: { params: Promise<{ 
         <Breadcrumb>
           <BreadcrumbList>
             <BreadcrumbItem>
-              <Link href="/" className="hover:text-foreground transition-colors">
-                Kho đề
-              </Link>
+              <BreadcrumbLink render={<Link href="/" />}>Kho đề</BreadcrumbLink>
             </BreadcrumbItem>
             {detail.ancestors.map((item) => (
               <React.Fragment key={item.id}>
                 <BreadcrumbSeparator />
                 <BreadcrumbItem>
-                  <Link
-                    href={`/folders/${item.id}`}
-                    className="hover:text-foreground transition-colors"
-                  >
+                  <BreadcrumbLink render={<Link href={`/folders/${item.id}`} />}>
                     {item.name}
-                  </Link>
+                  </BreadcrumbLink>
                 </BreadcrumbItem>
               </React.Fragment>
             ))}
@@ -167,54 +163,53 @@ export default async function QuizSetDetailPage({ params }: { params: Promise<{ 
             {detail.questions.map((question, index) => (
               <Card key={question.id}>
                 <CardHeader className="pb-2">
-                  <div className="flex flex-wrap items-center justify-between gap-2">
-                    <div className="flex flex-wrap items-center gap-2">
-                      <CardTitle className="text-sm font-medium">Câu {index + 1}</CardTitle>
-                      <Badge
-                        variant={getQuestionTypeBadgeVariant(question.type)}
-                        className="text-xs"
-                      >
-                        {getQuestionTypeShortLabel(question.type)}
+                  <CardTitle className="flex flex-wrap items-center gap-2 text-sm font-medium">
+                    <span>Câu {index + 1}</span>
+                    <Badge variant={getQuestionTypeBadgeVariant(question.type)}>
+                      {getQuestionTypeShortLabel(question.type)}
+                    </Badge>
+                  </CardTitle>
+                  <CardAction className="flex flex-wrap items-center gap-1.5">
+                    <Badge variant="outline">
+                      {question.type === 'FILL_BLANK'
+                        ? `${question.optionCount} đáp án chấp nhận`
+                        : `${question.optionCount} phương án`}
+                    </Badge>
+                    {question.hasHint ? (
+                      <Badge variant="warning">
+                        <LightbulbIcon data-icon="inline-start" aria-hidden="true" />
+                        Có gợi ý
                       </Badge>
-                    </div>
-                    <div className="flex items-center gap-1.5">
-                      <Badge variant="outline">
-                        {question.type === 'FILL_BLANK'
-                          ? `${question.optionCount} đáp án chấp nhận`
-                          : `${question.optionCount} phương án`}
+                    ) : null}
+                    {question.hasImage ? (
+                      <Badge variant="info">
+                        <ImageIcon data-icon="inline-start" aria-hidden="true" />
+                        Có ảnh
                       </Badge>
-                      {question.hasHint ? (
-                        <Badge variant="warning" className="gap-1">
-                          <LightbulbIcon className="size-3" aria-hidden="true" />
-                          Có gợi ý
-                        </Badge>
-                      ) : null}
-                      {question.hasImage ? (
-                        <Badge variant="info" className="gap-1">
-                          <ImageIcon className="size-3" aria-hidden="true" />
-                          Có ảnh
-                        </Badge>
-                      ) : null}
-                    </div>
-                  </div>
+                    ) : null}
+                  </CardAction>
+                </CardHeader>
+                <CardContent className="flex flex-col gap-2">
                   <MarkdownContent
                     content={question.content}
                     compact
-                    className="text-foreground/90 pt-1"
+                    className="text-foreground/90"
                   />
                   {question.imageUrl ? (
                     <ZoomableImage
                       src={question.imageUrl}
                       alt={`Hình ảnh minh họa câu ${index + 1}`}
                       size="thumbnail"
-                      className="mt-2"
                     />
                   ) : null}
-                </CardHeader>
-                <CardContent className="text-muted-foreground pt-0 text-xs">
-                  Loại: <span className="font-medium">{getQuestionTypeLabel(question.type)}</span> (
-                  <span className="font-mono">{question.type}</span>)
                 </CardContent>
+                <CardFooter className="text-muted-foreground gap-1 text-xs">
+                  <span>Loại:</span>
+                  <span className="font-medium">{getQuestionTypeLabel(question.type)}</span>
+                  <span>
+                    (<span className="font-mono">{question.type}</span>)
+                  </span>
+                </CardFooter>
               </Card>
             ))}
           </div>

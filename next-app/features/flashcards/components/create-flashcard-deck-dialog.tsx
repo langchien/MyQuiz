@@ -11,7 +11,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from '@/components/ui/dialog'
-import { Field, FieldDescription, FieldError, FieldGroup, FieldLabel } from '@/components/ui/field'
+import { Field, FieldError, FieldGroup, FieldLabel, FieldTitle } from '@/components/ui/field'
 import { Input } from '@/components/ui/input'
 import {
   Select,
@@ -136,7 +136,10 @@ function CreateFlashcardDeckBody({
       </DialogHeader>
 
       <FieldGroup>
-        <Field data-invalid={Boolean(errorMessage && title.trim().length === 0)}>
+        <Field
+          data-invalid={(Boolean(errorMessage && title.trim().length === 0)) || undefined}
+          data-disabled={isPending || undefined}
+        >
           <FieldLabel htmlFor={titleId}>Tên bộ thẻ</FieldLabel>
           <Input
             id={titleId}
@@ -152,7 +155,10 @@ function CreateFlashcardDeckBody({
           />
         </Field>
 
-        <Field>
+        <Field
+          data-invalid={folderOptions.length === 0 || undefined}
+          data-disabled={(isPending || folderOptions.length === 0) || undefined}
+        >
           <FieldLabel htmlFor={folderSelectId}>Thư mục lưu trữ</FieldLabel>
           <Select
             items={folderOptions}
@@ -177,13 +183,13 @@ function CreateFlashcardDeckBody({
             </SelectContent>
           </Select>
           {folderOptions.length === 0 ? (
-            <FieldDescription className="text-destructive">
+            <FieldError>
               Bạn cần tạo ít nhất một thư mục trước khi tạo bộ thẻ Flashcard.
-            </FieldDescription>
+            </FieldError>
           ) : null}
         </Field>
 
-        <Field>
+        <Field data-disabled={isPending || undefined}>
           <FieldLabel htmlFor={descId}>Mô tả ngắn (tùy chọn)</FieldLabel>
           <Textarea
             id={descId}
@@ -196,8 +202,8 @@ function CreateFlashcardDeckBody({
           />
         </Field>
 
-        <Field>
-          <FieldLabel>Thẻ phân loại (Tag)</FieldLabel>
+        <Field data-disabled={isPending || undefined}>
+          <FieldTitle>Thẻ phân loại (Tag)</FieldTitle>
           <TagPickerField
             availableTags={availableTags}
             selectedTagIds={selectedTagIds}

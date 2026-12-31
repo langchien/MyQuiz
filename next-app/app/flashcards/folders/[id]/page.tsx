@@ -1,3 +1,4 @@
+import * as React from 'react'
 import Link from 'next/link'
 import { notFound } from 'next/navigation'
 import {
@@ -12,12 +13,20 @@ import { Badge } from '@/components/ui/badge'
 import {
   Breadcrumb,
   BreadcrumbItem,
+  BreadcrumbLink,
   BreadcrumbList,
   BreadcrumbPage,
   BreadcrumbSeparator,
 } from '@/components/ui/breadcrumb'
 import { Button } from '@/components/ui/button'
-import { Card, CardDescription, CardFooter, CardHeader, CardTitle } from '@/components/ui/card'
+import {
+  Card,
+  CardAction,
+  CardDescription,
+  CardFooter,
+  CardHeader,
+  CardTitle,
+} from '@/components/ui/card'
 import {
   Empty,
   EmptyContent,
@@ -57,28 +66,23 @@ export default async function FlashcardFolderDetailPage({
         <Breadcrumb>
           <BreadcrumbList>
             <BreadcrumbItem>
-              <Link href="/flashcards" className="hover:text-foreground transition-colors">
-                Flashcard
-              </Link>
+              <BreadcrumbLink render={<Link href="/flashcards" />}>Flashcard</BreadcrumbLink>
             </BreadcrumbItem>
             {detail.ancestors.map((ancestor, idx) => {
               const isLast = idx === detail.ancestors.length - 1
               return (
-                <span key={ancestor.id} className="contents">
+                <React.Fragment key={ancestor.id}>
                   <BreadcrumbSeparator />
                   <BreadcrumbItem>
                     {isLast ? (
                       <BreadcrumbPage>{ancestor.name}</BreadcrumbPage>
                     ) : (
-                      <Link
-                        href={`/flashcards/folders/${ancestor.id}`}
-                        className="hover:text-foreground transition-colors"
-                      >
+                      <BreadcrumbLink render={<Link href={`/flashcards/folders/${ancestor.id}`} />}>
                         {ancestor.name}
-                      </Link>
+                      </BreadcrumbLink>
                     )}
                   </BreadcrumbItem>
-                </span>
+                </React.Fragment>
               )
             })}
           </BreadcrumbList>
@@ -145,17 +149,17 @@ export default async function FlashcardFolderDetailPage({
               >
                 <Card className="group-hover:border-brand-border group-hover:bg-brand-soft/35 h-full transition-colors">
                   <CardHeader>
-                    <div className="flex items-start justify-between gap-2">
-                      <CardTitle className="flex min-w-0 items-center gap-2 text-base">
-                        <FolderIcon className="text-folder size-4 shrink-0" aria-hidden="true" />
-                        <span className="truncate">{child.name}</span>
-                      </CardTitle>
-                      {child.totalDueCount > 0 ? (
+                    <CardTitle className="flex min-w-0 items-center gap-2 text-base">
+                      <FolderIcon className="text-folder size-4 shrink-0" aria-hidden="true" />
+                      <span className="truncate">{child.name}</span>
+                    </CardTitle>
+                    {child.totalDueCount > 0 ? (
+                      <CardAction>
                         <Badge variant="warning" className="shrink-0 tabular-nums">
                           {child.totalDueCount} đến hạn
                         </Badge>
-                      ) : null}
-                    </div>
+                      </CardAction>
+                    ) : null}
                     <CardDescription>
                       {child.totalSubfolderCount} thư mục con · {child.totalDeckCount} bộ thẻ
                     </CardDescription>

@@ -14,6 +14,7 @@ import { MarkdownContent } from '@/components/markdown-content'
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
+import { Separator } from '@/components/ui/separator'
 import { getQuestionTypeShortLabel } from '@/lib/question-types'
 import { cn } from '@/lib/utils'
 import { resolveQuestionFeedback } from '../engine'
@@ -33,65 +34,54 @@ export function QuizSummaryReviewDetail({ item, onEditQuestion }: QuizSummaryRev
 
   const renderAnswerComparison = () => {
     if (item.question.type === 'FILL_BLANK') {
+      const answerVariant = feedback.isCorrect
+        ? item.outcome === 'correct_with_hint'
+          ? 'warning'
+          : 'success'
+        : 'destructive'
+
       return (
         <div className="flex flex-col gap-2.5">
-          <div
+          <Alert
+            variant={answerVariant}
             className={cn(
-              'flex flex-col gap-1.5 rounded-xl border p-3',
-              feedback.isCorrect
-                ? item.outcome === 'correct_with_hint'
-                  ? 'border-warning/35 bg-warning/10'
-                  : 'border-success/35 bg-success/10'
-                : 'border-destructive/35 bg-destructive/10',
+              'py-3',
+              answerVariant === 'destructive' && 'border-destructive/35 bg-destructive/10',
             )}
           >
-            <div className="flex flex-wrap items-center gap-2 text-xs font-semibold">
-              {feedback.isCorrect ? (
-                item.outcome === 'correct_with_hint' ? (
-                  <LightbulbIcon className="text-warning size-4 shrink-0" aria-hidden="true" />
-                ) : (
-                  <CheckCircle2Icon className="text-success size-4 shrink-0" aria-hidden="true" />
-                )
+            {feedback.isCorrect ? (
+              item.outcome === 'correct_with_hint' ? (
+                <LightbulbIcon />
               ) : (
-                <XCircleIcon className="text-destructive size-4 shrink-0" aria-hidden="true" />
-              )}
-              <span
-                className={
-                  feedback.isCorrect
-                    ? item.outcome === 'correct_with_hint'
-                      ? 'text-warning'
-                      : 'text-success'
-                    : 'text-destructive'
-                }
-              >
-                Câu trả lời bạn đã điền
-              </span>
-            </div>
-            <p className="text-foreground font-mono text-sm font-medium break-words">
+                <CheckCircle2Icon />
+              )
+            ) : (
+              <XCircleIcon />
+            )}
+            <AlertTitle className="text-xs font-semibold">Câu trả lời bạn đã điền</AlertTitle>
+            <AlertDescription className="text-foreground pt-1 font-mono text-sm font-medium break-words">
               {feedback.submittedText ?? item.answer.submittedText ?? '—'}
-            </p>
-          </div>
+            </AlertDescription>
+          </Alert>
 
-          <div className="border-success/35 bg-success/10 flex flex-col gap-2 rounded-xl border p-3">
-            <div className="text-success flex flex-wrap items-center gap-2 text-xs font-semibold">
-              <CheckCircle2Icon className="size-4 shrink-0" aria-hidden="true" />
+          <Alert variant="success" className="py-3">
+            <CheckCircle2Icon />
+            <AlertTitle className="flex flex-wrap items-center gap-2 text-xs font-semibold">
               <span>
                 {feedback.acceptedAnswers.length > 1 ? 'Các đáp án chấp nhận' : 'Đáp án đúng'}
               </span>
               {item.question.caseSensitive ? (
-                <Badge variant="outline" className="text-[11px]">
-                  Phân biệt HOA/thường
-                </Badge>
+                <Badge variant="outline">Phân biệt HOA/thường</Badge>
               ) : null}
-            </div>
-            <div className="flex flex-wrap items-center gap-1.5">
+            </AlertTitle>
+            <AlertDescription className="flex flex-wrap items-center gap-1.5 pt-1.5">
               {feedback.acceptedAnswers.map((opt) => (
-                <Badge key={opt.id} variant="secondary" className="font-mono text-xs">
+                <Badge key={opt.id} variant="secondary" className="font-mono">
                   {opt.text}
                 </Badge>
               ))}
-            </div>
-          </div>
+            </AlertDescription>
+          </Alert>
         </div>
       )
     }
@@ -109,44 +99,41 @@ export function QuizSummaryReviewDetail({ item, onEditQuestion }: QuizSummaryRev
             const isMissed = opt.status === 'missed_correct'
 
             return (
-              <div
+              <Alert
                 key={opt.option.id}
+                variant={
+                  isCorrectSelected ? 'success' : isWrongSelected ? 'destructive' : 'warning'
+                }
                 className={cn(
-                  'flex flex-col gap-2 rounded-xl border p-3',
-                  isCorrectSelected && 'border-success/35 bg-success/10',
+                  'py-3',
                   isWrongSelected && 'border-destructive/35 bg-destructive/10',
-                  isMissed && 'border-warning/40 bg-warning/10 border-dashed',
+                  isMissed && 'border-dashed',
                 )}
               >
-                <div className="flex flex-wrap items-center gap-2 text-xs font-semibold">
-                  {isCorrectSelected ? (
-                    <CheckCircle2Icon className="text-success size-4 shrink-0" aria-hidden="true" />
-                  ) : isWrongSelected ? (
-                    <XCircleIcon className="text-destructive size-4 shrink-0" aria-hidden="true" />
-                  ) : (
-                    <AlertCircleIcon className="text-warning size-4 shrink-0" aria-hidden="true" />
-                  )}
-                  <span
-                    className={cn(
-                      isCorrectSelected && 'text-success',
-                      isWrongSelected && 'text-destructive',
-                      isMissed && 'text-warning',
-                    )}
-                  >
-                    {isCorrectSelected
-                      ? `Đã chọn đúng (${opt.letter})`
-                      : isWrongSelected
-                        ? `Chọn nhầm (${opt.letter})`
-                        : `Đáp án đúng bị bỏ sót (${opt.letter})`}
-                  </span>
-                </div>
-                <MarkdownContent content={opt.option.text} compact />
-                {opt.explanationText ? (
-                  <div className="border-border/70 border-t pt-2">
-                    <MarkdownContent content={opt.explanationText} compact />
-                  </div>
-                ) : null}
-              </div>
+                {isCorrectSelected ? (
+                  <CheckCircle2Icon />
+                ) : isWrongSelected ? (
+                  <XCircleIcon />
+                ) : (
+                  <AlertCircleIcon />
+                )}
+                <AlertTitle className="text-xs font-semibold">
+                  {isCorrectSelected
+                    ? `Đã chọn đúng (${opt.letter})`
+                    : isWrongSelected
+                      ? `Chọn nhầm (${opt.letter})`
+                      : `Đáp án đúng bị bỏ sót (${opt.letter})`}
+                </AlertTitle>
+                <AlertDescription className="text-foreground flex flex-col gap-2 pt-1">
+                  <MarkdownContent content={opt.option.text} compact />
+                  {opt.explanationText ? (
+                    <>
+                      <Separator />
+                      <MarkdownContent content={opt.explanationText} compact />
+                    </>
+                  ) : null}
+                </AlertDescription>
+              </Alert>
             )
           })}
         </div>
@@ -160,48 +147,44 @@ export function QuizSummaryReviewDetail({ item, onEditQuestion }: QuizSummaryRev
         feedback.selectedOption === null ||
         feedback.selectedOption.id !== feedback.correctOption.id)
 
+    const selectedVariant = feedback.isCorrect
+      ? item.outcome === 'correct_with_hint'
+        ? 'warning'
+        : 'success'
+      : 'destructive'
+
     return (
       <div className="flex flex-col gap-2.5">
         {feedback.selectedOption ? (
-          <div
+          <Alert
+            variant={selectedVariant}
             className={cn(
-              'flex flex-col gap-2 rounded-xl border p-3',
-              feedback.isCorrect
-                ? item.outcome === 'correct_with_hint'
-                  ? 'border-warning/35 bg-warning/10'
-                  : 'border-success/35 bg-success/10'
-                : 'border-destructive/35 bg-destructive/10',
+              'py-3',
+              selectedVariant === 'destructive' && 'border-destructive/35 bg-destructive/10',
             )}
           >
-            <div className="flex flex-wrap items-center gap-2 text-xs font-semibold">
-              {feedback.isCorrect ? (
-                item.outcome === 'correct_with_hint' ? (
-                  <LightbulbIcon className="text-warning size-4 shrink-0" aria-hidden="true" />
-                ) : (
-                  <CheckCircle2Icon className="text-success size-4 shrink-0" aria-hidden="true" />
-                )
+            {feedback.isCorrect ? (
+              item.outcome === 'correct_with_hint' ? (
+                <LightbulbIcon />
               ) : (
-                <XCircleIcon className="text-destructive size-4 shrink-0" aria-hidden="true" />
-              )}
-              <span
-                className={
-                  feedback.isCorrect
-                    ? item.outcome === 'correct_with_hint'
-                      ? 'text-warning'
-                      : 'text-success'
-                    : 'text-destructive'
-                }
-              >
-                Phương án bạn đã chọn ({feedback.selectedLetter})
-              </span>
-            </div>
-            <MarkdownContent content={feedback.selectedOption.text} compact />
-            {feedback.selectedExplanationText ? (
-              <div className="border-border/70 border-t pt-2">
-                <MarkdownContent content={feedback.selectedExplanationText} compact />
-              </div>
-            ) : null}
-          </div>
+                <CheckCircle2Icon />
+              )
+            ) : (
+              <XCircleIcon />
+            )}
+            <AlertTitle className="text-xs font-semibold">
+              Phương án bạn đã chọn ({feedback.selectedLetter})
+            </AlertTitle>
+            <AlertDescription className="text-foreground flex flex-col gap-2 pt-1">
+              <MarkdownContent content={feedback.selectedOption.text} compact />
+              {feedback.selectedExplanationText ? (
+                <>
+                  <Separator />
+                  <MarkdownContent content={feedback.selectedExplanationText} compact />
+                </>
+              ) : null}
+            </AlertDescription>
+          </Alert>
         ) : (
           <Alert className="border-border bg-muted/30">
             <InfoIcon className="text-muted-foreground" />
@@ -213,76 +196,80 @@ export function QuizSummaryReviewDetail({ item, onEditQuestion }: QuizSummaryRev
         )}
 
         {showCorrectOptionCard && feedback.correctOption ? (
-          <div className="border-success/35 bg-success/10 flex flex-col gap-2 rounded-xl border p-3">
-            <div className="text-success flex flex-wrap items-center gap-2 text-xs font-semibold">
-              <CheckCircle2Icon className="size-4 shrink-0" aria-hidden="true" />
-              <span>Đáp án đúng ({feedback.correctLetter})</span>
-            </div>
-            <MarkdownContent content={feedback.correctOption.text} compact />
-            {feedback.correctExplanationText ? (
-              <div className="border-border/70 border-t pt-2">
-                <MarkdownContent content={feedback.correctExplanationText} compact />
-              </div>
-            ) : null}
-          </div>
+          <Alert variant="success" className="py-3">
+            <CheckCircle2Icon />
+            <AlertTitle className="text-xs font-semibold">
+              Đáp án đúng ({feedback.correctLetter})
+            </AlertTitle>
+            <AlertDescription className="text-foreground flex flex-col gap-2 pt-1">
+              <MarkdownContent content={feedback.correctOption.text} compact />
+              {feedback.correctExplanationText ? (
+                <>
+                  <Separator />
+                  <MarkdownContent content={feedback.correctExplanationText} compact />
+                </>
+              ) : null}
+            </AlertDescription>
+          </Alert>
         ) : null}
       </div>
     )
   }
 
   return (
-    <div className="border-border flex flex-col gap-4 border-t px-4 pt-4 pb-4">
-      <div className="flex flex-col gap-2.5">
-        <div className="flex items-center justify-between gap-2">
-          <div className="flex items-center gap-2">
-            <span className="text-muted-foreground text-xs font-medium">Nội dung câu hỏi</span>
-            <Badge variant="outline" className="text-[11px]">
-              {getQuestionTypeShortLabel(item.question.type)}
-            </Badge>
-          </div>
-          {onEditQuestion ? (
-            <Button
-              type="button"
-              variant="outline"
-              size="sm"
-              onClick={() => onEditQuestion(item.question)}
-            >
-              <PencilIcon data-icon="inline-start" aria-hidden="true" />
-              <span>Sửa nhanh</span>
-            </Button>
-          ) : null}
-        </div>
-        <MarkdownContent content={item.question.content} compact />
-        <QuestionImageSlot src={item.question.imageUrl} alt="Hình ảnh minh họa câu hỏi" />
-      </div>
-
-      {renderAnswerComparison()}
-
-      {feedback.generalExplanationText || item.question.explanationImageUrl ? (
-        <Alert className="border-brand-border bg-brand-soft/55">
-          <BookOpenIcon className="text-brand" />
-          <AlertTitle>Kiến thức cốt lõi</AlertTitle>
-          <AlertDescription className="text-foreground flex flex-col gap-2.5 pt-1">
-            {feedback.generalExplanationText ? (
-              <MarkdownContent content={feedback.generalExplanationText} compact />
+    <div className="flex flex-col gap-4">
+      <Separator />
+      <div className="flex flex-col gap-4">
+        <div className="flex flex-col gap-2.5">
+          <div className="flex items-center justify-between gap-2">
+            <div className="flex items-center gap-2">
+              <span className="text-muted-foreground text-xs font-medium">Nội dung câu hỏi</span>
+              <Badge variant="outline">{getQuestionTypeShortLabel(item.question.type)}</Badge>
+            </div>
+            {onEditQuestion ? (
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                onClick={() => onEditQuestion(item.question)}
+              >
+                <PencilIcon data-icon="inline-start" aria-hidden="true" />
+                <span>Sửa nhanh</span>
+              </Button>
             ) : null}
-            <QuestionImageSlot
-              src={item.question.explanationImageUrl}
-              alt="Hình ảnh minh họa giải thích"
-            />
-          </AlertDescription>
-        </Alert>
-      ) : null}
+          </div>
+          <MarkdownContent content={item.question.content} compact />
+          <QuestionImageSlot src={item.question.imageUrl} alt="Hình ảnh minh họa câu hỏi" />
+        </div>
 
-      {item.answer.usedHint && item.question.hint ? (
-        <Alert className="border-warning/40 bg-warning/10">
-          <LightbulbIcon className="text-warning" />
-          <AlertTitle>Gợi ý đã xem</AlertTitle>
-          <AlertDescription className="text-foreground pt-1">
-            <MarkdownContent content={item.question.hint} compact />
-          </AlertDescription>
-        </Alert>
-      ) : null}
+        {renderAnswerComparison()}
+
+        {feedback.generalExplanationText || item.question.explanationImageUrl ? (
+          <Alert className="border-brand-border bg-brand-soft/55">
+            <BookOpenIcon className="text-brand" />
+            <AlertTitle>Kiến thức cốt lõi</AlertTitle>
+            <AlertDescription className="text-foreground flex flex-col gap-2.5 pt-1">
+              {feedback.generalExplanationText ? (
+                <MarkdownContent content={feedback.generalExplanationText} compact />
+              ) : null}
+              <QuestionImageSlot
+                src={item.question.explanationImageUrl}
+                alt="Hình ảnh minh họa giải thích"
+              />
+            </AlertDescription>
+          </Alert>
+        ) : null}
+
+        {item.answer.usedHint && item.question.hint ? (
+          <Alert variant="warning">
+            <LightbulbIcon />
+            <AlertTitle>Gợi ý đã xem</AlertTitle>
+            <AlertDescription className="text-foreground pt-1">
+              <MarkdownContent content={item.question.hint} compact />
+            </AlertDescription>
+          </Alert>
+        ) : null}
+      </div>
     </div>
   )
 }

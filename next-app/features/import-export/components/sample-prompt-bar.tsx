@@ -11,8 +11,17 @@ import {
   SparklesIcon,
 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
+import { ButtonGroup } from '@/components/ui/button-group'
+import {
+  Card,
+  CardAction,
+  CardContent,
+  CardDescription,
+  CardHeader,
+  CardTitle,
+} from '@/components/ui/card'
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/components/ui/collapsible'
+import { ScrollArea, ScrollBar } from '@/components/ui/scroll-area'
 import { toast } from '@/components/ui/toast'
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group'
 import {
@@ -117,38 +126,41 @@ export function SamplePromptBar({ initialDomain = 'quiz' }: SamplePromptBarProps
 
   return (
     <Card>
-      <CardHeader className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
-        <div className="flex flex-col gap-1">
-          <CardTitle className="flex items-center gap-2 text-base">
-            <SparklesIcon className="text-brand size-4 shrink-0" aria-hidden="true" />
-            <span>Prompt &amp; Cấu trúc JSON cho AI</span>
-          </CardTitle>
-          <CardDescription>{currentPreset.description}</CardDescription>
-        </div>
+      <CardHeader>
+        <CardTitle className="flex items-center gap-2 text-base">
+          <SparklesIcon className="text-brand size-4 shrink-0" aria-hidden="true" />
+          <span>Prompt &amp; Cấu trúc JSON cho AI</span>
+        </CardTitle>
+        <CardDescription>{currentPreset.description}</CardDescription>
 
-        <div className="flex shrink-0 flex-wrap items-center gap-2">
-          <Button
-            type="button"
-            variant="outline"
-            onClick={() => copyTextToClipboard('schema', currentStructurePrompt)}
-          >
-            {copiedTarget === 'schema' ? (
-              <CheckIcon data-icon="inline-start" aria-hidden="true" />
-            ) : (
-              <BracesIcon data-icon="inline-start" aria-hidden="true" />
-            )}
-            {copiedTarget === 'schema' ? 'Đã copy cấu trúc' : 'Copy cấu trúc JSON'}
-          </Button>
+        <CardAction>
+          <ButtonGroup className="flex-wrap">
+            <Button
+              type="button"
+              variant="outline"
+              onClick={() => copyTextToClipboard('schema', currentStructurePrompt)}
+            >
+              {copiedTarget === 'schema' ? (
+                <CheckIcon data-icon="inline-start" aria-hidden="true" />
+              ) : (
+                <BracesIcon data-icon="inline-start" aria-hidden="true" />
+              )}
+              {copiedTarget === 'schema' ? 'Đã copy cấu trúc' : 'Copy cấu trúc JSON'}
+            </Button>
 
-          <Button type="button" onClick={() => copyTextToClipboard('prompt', currentPreset.prompt)}>
-            {copiedTarget === 'prompt' ? (
-              <CheckIcon data-icon="inline-start" aria-hidden="true" />
-            ) : (
-              <CopyIcon data-icon="inline-start" aria-hidden="true" />
-            )}
-            {copiedTarget === 'prompt' ? 'Đã sao chép' : 'Copy Prompt mẫu'}
-          </Button>
-        </div>
+            <Button
+              type="button"
+              onClick={() => copyTextToClipboard('prompt', currentPreset.prompt)}
+            >
+              {copiedTarget === 'prompt' ? (
+                <CheckIcon data-icon="inline-start" aria-hidden="true" />
+              ) : (
+                <CopyIcon data-icon="inline-start" aria-hidden="true" />
+              )}
+              {copiedTarget === 'prompt' ? 'Đã sao chép' : 'Copy Prompt mẫu'}
+            </Button>
+          </ButtonGroup>
+        </CardAction>
       </CardHeader>
 
       <CardContent className="flex flex-col gap-3 pt-0">
@@ -167,12 +179,12 @@ export function SamplePromptBar({ initialDomain = 'quiz' }: SamplePromptBarProps
               size="sm"
               aria-label="Chọn loại dữ liệu"
             >
-              <ToggleGroupItem value="quiz" className="gap-1.5">
-                <BookOpenCheckIcon className="size-3.5" aria-hidden="true" />
+              <ToggleGroupItem value="quiz">
+                <BookOpenCheckIcon data-icon="inline-start" aria-hidden="true" />
                 Trắc nghiệm
               </ToggleGroupItem>
-              <ToggleGroupItem value="flashcards" className="gap-1.5">
-                <LayersIcon className="size-3.5" aria-hidden="true" />
+              <ToggleGroupItem value="flashcards">
+                <LayersIcon data-icon="inline-start" aria-hidden="true" />
                 Flashcard
               </ToggleGroupItem>
             </ToggleGroup>
@@ -235,9 +247,12 @@ export function SamplePromptBar({ initialDomain = 'quiz' }: SamplePromptBarProps
                 </span>
               </div>
 
-              <pre className="border-border bg-muted/60 text-foreground max-h-72 overflow-auto rounded-xl border p-3.5 font-mono text-xs leading-relaxed whitespace-pre-wrap select-all">
-                {previewContent}
-              </pre>
+              <ScrollArea className="border-border bg-muted/60 max-h-72 rounded-xl border">
+                <pre className="text-foreground p-3.5 font-mono text-xs leading-relaxed whitespace-pre-wrap select-all">
+                  {previewContent}
+                </pre>
+                <ScrollBar orientation="horizontal" />
+              </ScrollArea>
             </CollapsibleContent>
           </Collapsible>
         </div>

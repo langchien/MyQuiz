@@ -5,7 +5,7 @@ import * as React from 'react'
 import { AlertCircleIcon } from 'lucide-react'
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert'
 import { Spinner } from '@/components/ui/spinner'
-import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs'
+import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group'
 import type { LearningStatsData, StatsSourceFilter, StatsTimeRange } from '../schemas'
 import { buildStatsUrl } from '../stats-logic'
 import { StatsActivityChart } from './stats-activity-chart'
@@ -52,16 +52,23 @@ export function StatsWorkspace({ data, initialSourceFilter, initialQuery }: Stat
 
         {data.ok && data.hasAnyHistoryEver ? (
           <div className="flex items-center gap-2">
-            {isPending ? <Spinner className="text-muted-foreground size-4" /> : null}
-            <Tabs value={data.range} onValueChange={handleRangeChange}>
-              <TabsList>
-                {TIME_RANGE_OPTIONS.map((option) => (
-                  <TabsTrigger key={option.value} value={option.value}>
-                    {option.label}
-                  </TabsTrigger>
-                ))}
-              </TabsList>
-            </Tabs>
+            {isPending ? <Spinner className="text-muted-foreground" /> : null}
+            <ToggleGroup
+              value={[data.range]}
+              onValueChange={(values) => {
+                const next = values[0]
+                if (next) handleRangeChange(next)
+              }}
+              variant="outline"
+              size="sm"
+              aria-label="Khoảng thời gian thống kê"
+            >
+              {TIME_RANGE_OPTIONS.map((option) => (
+                <ToggleGroupItem key={option.value} value={option.value}>
+                  {option.label}
+                </ToggleGroupItem>
+              ))}
+            </ToggleGroup>
           </div>
         ) : null}
       </section>

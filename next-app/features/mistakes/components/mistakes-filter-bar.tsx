@@ -1,11 +1,33 @@
 'use client'
 
 import * as React from 'react'
-import { FilterXIcon, SearchIcon, TagIcon, XIcon } from 'lucide-react'
+import { FilterXIcon, HashIcon, SearchIcon, TagIcon, XIcon } from 'lucide-react'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
-import { Input } from '@/components/ui/input'
-import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
+import { Card, CardContent } from '@/components/ui/card'
+import { Checkbox } from '@/components/ui/checkbox'
+import {
+  Command,
+  CommandEmpty,
+  CommandGroup,
+  CommandInput,
+  CommandItem,
+  CommandList,
+} from '@/components/ui/command'
+import { Field, FieldTitle } from '@/components/ui/field'
+import {
+  InputGroup,
+  InputGroupAddon,
+  InputGroupButton,
+  InputGroupInput,
+} from '@/components/ui/input-group'
+import {
+  Popover,
+  PopoverContent,
+  PopoverHeader,
+  PopoverTitle,
+  PopoverTrigger,
+} from '@/components/ui/popover'
 import {
   Select,
   SelectContent,
@@ -58,6 +80,7 @@ export function MistakesFilterBar({
   onResetFilters,
 }: MistakesFilterBarProps) {
   const [tagSearch, setTagSearch] = React.useState('')
+  const matchModeLabelId = React.useId()
 
   const folderItems = React.useMemo(
     () => [
@@ -104,77 +127,89 @@ export function MistakesFilterBar({
   }
 
   return (
-    <div className="border-border bg-card flex flex-col gap-3 rounded-2xl border p-4">
-      <div className="grid gap-3 md:grid-cols-12">
-        <div className="relative md:col-span-4">
-          <SearchIcon
-            className="text-muted-foreground pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2"
-            aria-hidden="true"
-          />
-          <Input
-            type="search"
-            value={filter.query}
-            onChange={(event) => onFilterChange({ ...filter, query: event.target.value })}
-            placeholder="Tìm câu hỏi, bộ đề, thư mục, #tag…"
-            aria-label="Tìm kiếm trong Kho câu sai"
-            className="pl-9"
-            autoComplete="off"
-          />
-        </div>
+    <Card size="sm">
+      <CardContent className="flex flex-col gap-3">
+        <div className="grid gap-3 md:grid-cols-12">
+          <div className="md:col-span-4">
+            <InputGroup>
+              <InputGroupAddon align="inline-start">
+                <SearchIcon aria-hidden="true" />
+              </InputGroupAddon>
+              <InputGroupInput
+                type="search"
+                value={filter.query}
+                onChange={(event) => onFilterChange({ ...filter, query: event.target.value })}
+                placeholder="Tìm câu hỏi, bộ đề, thư mục, #tag…"
+                aria-label="Tìm kiếm trong Kho câu sai"
+                autoComplete="off"
+              />
+              {filter.query.length > 0 ? (
+                <InputGroupAddon align="inline-end">
+                  <InputGroupButton
+                    type="button"
+                    size="icon-xs"
+                    aria-label="Xóa từ khóa tìm kiếm"
+                    onClick={() => onFilterChange({ ...filter, query: '' })}
+                  >
+                    <XIcon aria-hidden="true" />
+                  </InputGroupButton>
+                </InputGroupAddon>
+              ) : null}
+            </InputGroup>
+          </div>
 
-        <div className="md:col-span-3">
-          <Select
-            items={folderItems}
-            value={filter.folderId ?? ALL_FOLDERS_VALUE}
-            onValueChange={(value) =>
-              onFilterChange({
-                ...filter,
-                folderId: !value || value === ALL_FOLDERS_VALUE ? null : value,
-              })
-            }
-          >
-            <SelectTrigger className="w-full" aria-label="Lọc theo thư mục">
-              <SelectValue />
-            </SelectTrigger>
-            <SelectContent alignItemWithTrigger={false}>
-              <SelectGroup>
-                {folderItems.map((item) => (
-                  <SelectItem key={item.value} value={item.value}>
-                    {item.label}
-                  </SelectItem>
-                ))}
-              </SelectGroup>
-            </SelectContent>
-          </Select>
-        </div>
-
-        <div className="md:col-span-2">
-          <Popover>
-            <PopoverTrigger
-              render={
-                <Button
-                  type="button"
-                  variant="outline"
-                  className="w-full justify-between font-normal"
-                />
+          <div className="md:col-span-3">
+            <Select
+              items={folderItems}
+              value={filter.folderId ?? ALL_FOLDERS_VALUE}
+              onValueChange={(value) =>
+                onFilterChange({
+                  ...filter,
+                  folderId: !value || value === ALL_FOLDERS_VALUE ? null : value,
+                })
               }
             >
-              <span className="flex items-center gap-1.5 truncate">
-                <TagIcon className="text-muted-foreground size-3.5 shrink-0" aria-hidden="true" />
-                <span className="truncate">
-                  {filter.tagIds.length > 0 ? `Tag (${filter.tagIds.length})` : 'Lọc theo Tag'}
+              <SelectTrigger className="w-full" aria-label="Lọc theo thư mục">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent alignItemWithTrigger={false}>
+                <SelectGroup>
+                  {folderItems.map((item) => (
+                    <SelectItem key={item.value} value={item.value}>
+                      {item.label}
+                    </SelectItem>
+                  ))}
+                </SelectGroup>
+              </SelectContent>
+            </Select>
+          </div>
+
+          <div className="md:col-span-2">
+            <Popover>
+              <PopoverTrigger
+                render={
+                  <Button
+                    type="button"
+                    variant="outline"
+                    className="w-full justify-between font-normal"
+                  />
+                }
+              >
+                <span className="flex items-center gap-1.5 truncate">
+                  <TagIcon className="text-muted-foreground shrink-0" aria-hidden="true" />
+                  <span className="truncate">
+                    {filter.tagIds.length > 0 ? `Tag (${filter.tagIds.length})` : 'Lọc theo Tag'}
+                  </span>
                 </span>
-              </span>
-              {filter.tagIds.length > 1 ? (
-                <Badge variant="secondary" className="px-1.5 text-[10px]">
-                  {filter.tagMatchMode === 'all' ? 'AND' : 'OR'}
-                </Badge>
-              ) : null}
-            </PopoverTrigger>
-            <PopoverContent className="w-80 p-3" align="start">
-              <div className="flex flex-col gap-3">
-                <div className="flex items-center justify-between gap-2">
-                  <span className="text-sm font-medium">Lọc theo Tag</span>
+                {filter.tagIds.length > 1 ? (
+                  <Badge variant="secondary" className="px-1.5 text-[10px]">
+                    {filter.tagMatchMode === 'all' ? 'AND' : 'OR'}
+                  </Badge>
+                ) : null}
+              </PopoverTrigger>
+              <PopoverContent className="w-80 gap-3 p-3" align="start">
+                <PopoverHeader className="flex-row items-center justify-between gap-2">
+                  <PopoverTitle className="text-sm font-medium">Lọc theo Tag</PopoverTitle>
                   {filter.tagIds.length > 0 ? (
                     <Button
                       type="button"
@@ -185,7 +220,7 @@ export function MistakesFilterBar({
                       Bỏ chọn
                     </Button>
                   ) : null}
-                </div>
+                </PopoverHeader>
 
                 {tags.length === 0 ? (
                   <p className="text-muted-foreground text-xs">
@@ -193,44 +228,55 @@ export function MistakesFilterBar({
                   </p>
                 ) : (
                   <>
-                    <Input
-                      type="search"
-                      value={tagSearch}
-                      onChange={(event) => setTagSearch(event.target.value)}
-                      placeholder="Tìm nhanh Tag…"
-                      aria-label="Tìm nhanh Tag"
-                      autoComplete="off"
-                    />
-
-                    <div className="flex max-h-48 flex-wrap gap-1.5 overflow-y-auto">
-                      {visibleTags.length === 0 ? (
-                        <span className="text-muted-foreground text-xs">
-                          Không tìm thấy Tag phù hợp.
-                        </span>
-                      ) : (
-                        visibleTags.map((tag) => {
-                          const isSelected = selectedTagSet.has(tag.id)
-                          return (
-                            <Button
-                              key={tag.id}
-                              type="button"
-                              size="xs"
-                              variant={isSelected ? 'default' : 'outline'}
-                              aria-pressed={isSelected}
-                              onClick={() => toggleTag(tag.id)}
-                            >
-                              #{tag.name}
-                            </Button>
-                          )
-                        })
-                      )}
-                    </div>
+                    <Command shouldFilter={false} className="bg-transparent p-0">
+                      <CommandInput
+                        value={tagSearch}
+                        onValueChange={setTagSearch}
+                        placeholder="Tìm nhanh Tag…"
+                        aria-label="Tìm nhanh Tag"
+                      />
+                      <CommandList className="mt-2 max-h-48">
+                        {visibleTags.length === 0 ? (
+                          <CommandEmpty className="text-muted-foreground py-3 text-xs">
+                            Không tìm thấy Tag phù hợp.
+                          </CommandEmpty>
+                        ) : (
+                          <CommandGroup className="p-0">
+                            {visibleTags.map((tag) => {
+                              const isSelected = selectedTagSet.has(tag.id)
+                              return (
+                                <CommandItem
+                                  key={tag.id}
+                                  value={tag.id}
+                                  onSelect={() => toggleTag(tag.id)}
+                                  className="justify-between"
+                                >
+                                  <span className="flex min-w-0 items-center gap-2">
+                                    <Checkbox checked={isSelected} className="pointer-events-none" />
+                                    <HashIcon
+                                      className="text-muted-foreground shrink-0"
+                                      aria-hidden="true"
+                                    />
+                                    <span className="truncate">{tag.name}</span>
+                                  </span>
+                                  <span className="text-muted-foreground shrink-0 text-xs tabular-nums">
+                                    {tag.quizSetCount}
+                                  </span>
+                                </CommandItem>
+                              )
+                            })}
+                          </CommandGroup>
+                        )}
+                      </CommandList>
+                    </Command>
 
                     {filter.tagIds.length >= 2 ? (
                       <>
                         <Separator />
-                        <div className="flex flex-col gap-1.5">
-                          <span className="text-muted-foreground text-xs">Cách ghép nhiều Tag</span>
+                        <Field className="gap-1.5">
+                          <FieldTitle id={matchModeLabelId} className="text-muted-foreground text-xs font-normal">
+                            Cách ghép nhiều Tag
+                          </FieldTitle>
                           <ToggleGroup
                             value={[filter.tagMatchMode]}
                             onValueChange={(values) => {
@@ -239,81 +285,81 @@ export function MistakesFilterBar({
                             }}
                             variant="outline"
                             size="sm"
-                            aria-label="Cách ghép nhiều Tag"
+                            aria-labelledby={matchModeLabelId}
                           >
                             <ToggleGroupItem value="any">Bất kỳ (OR)</ToggleGroupItem>
                             <ToggleGroupItem value="all">Tất cả (AND)</ToggleGroupItem>
                           </ToggleGroup>
-                        </div>
+                        </Field>
                       </>
                     ) : null}
                   </>
                 )}
-              </div>
-            </PopoverContent>
-          </Popover>
+              </PopoverContent>
+            </Popover>
+          </div>
+
+          <div className="md:col-span-3">
+            <Select
+              items={SORT_PRESET_ITEMS}
+              value={currentSortValue}
+              onValueChange={(value) => {
+                if (!value) return
+                const [field, dir] = value.split(':') as [MistakeSortField, MistakeSortDirection]
+                if (
+                  (field === 'lastWrongAt' || field === 'wrongCount' || field === 'quizSetTitle') &&
+                  (dir === 'asc' || dir === 'desc')
+                ) {
+                  onSortChange(field, dir)
+                }
+              }}
+            >
+              <SelectTrigger className="w-full" aria-label="Sắp xếp danh sách câu sai">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent alignItemWithTrigger={false}>
+                <SelectGroup>
+                  {SORT_PRESET_ITEMS.map((item) => (
+                    <SelectItem key={item.value} value={item.value}>
+                      {item.label}
+                    </SelectItem>
+                  ))}
+                </SelectGroup>
+              </SelectContent>
+            </Select>
+          </div>
         </div>
 
-        <div className="md:col-span-3">
-          <Select
-            items={SORT_PRESET_ITEMS}
-            value={currentSortValue}
-            onValueChange={(value) => {
-              if (!value) return
-              const [field, dir] = value.split(':') as [MistakeSortField, MistakeSortDirection]
-              if (
-                (field === 'lastWrongAt' || field === 'wrongCount' || field === 'quizSetTitle') &&
-                (dir === 'asc' || dir === 'desc')
-              ) {
-                onSortChange(field, dir)
-              }
-            }}
-          >
-            <SelectTrigger className="w-full" aria-label="Sắp xếp danh sách câu sai">
-              <SelectValue />
-            </SelectTrigger>
-            <SelectContent alignItemWithTrigger={false}>
-              <SelectGroup>
-                {SORT_PRESET_ITEMS.map((item) => (
-                  <SelectItem key={item.value} value={item.value}>
-                    {item.label}
-                  </SelectItem>
-                ))}
-              </SelectGroup>
-            </SelectContent>
-          </Select>
-        </div>
-      </div>
+        {hasActiveFilter ? (
+          <div className="flex flex-wrap items-center gap-2">
+            {selectedTags.map((tag) => (
+              <Badge key={tag.id} variant="secondary" className="pr-1">
+                <span>#{tag.name}</span>
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="icon-xs"
+                  aria-label={`Bỏ lọc Tag ${tag.name}`}
+                  onClick={() => toggleTag(tag.id)}
+                >
+                  <XIcon aria-hidden="true" />
+                </Button>
+              </Badge>
+            ))}
 
-      {hasActiveFilter ? (
-        <div className="flex flex-wrap items-center gap-2">
-          {selectedTags.map((tag) => (
-            <Badge key={tag.id} variant="secondary" className="gap-1 pr-1">
-              <span>#{tag.name}</span>
-              <Button
-                type="button"
-                variant="ghost"
-                size="icon-xs"
-                aria-label={`Bỏ lọc Tag ${tag.name}`}
-                onClick={() => toggleTag(tag.id)}
-              >
-                <XIcon className="size-3" aria-hidden="true" />
-              </Button>
-            </Badge>
-          ))}
-
-          <Button
-            type="button"
-            variant="ghost"
-            size="xs"
-            onClick={onResetFilters}
-            className="text-muted-foreground hover:text-foreground ml-auto"
-          >
-            <FilterXIcon data-icon="inline-start" aria-hidden="true" />
-            Xóa bộ lọc
-          </Button>
-        </div>
-      ) : null}
-    </div>
+            <Button
+              type="button"
+              variant="ghost"
+              size="xs"
+              onClick={onResetFilters}
+              className="text-muted-foreground hover:text-foreground ml-auto"
+            >
+              <FilterXIcon data-icon="inline-start" aria-hidden="true" />
+              Xóa bộ lọc
+            </Button>
+          </div>
+        ) : null}
+      </CardContent>
+    </Card>
   )
 }

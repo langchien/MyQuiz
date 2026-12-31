@@ -78,6 +78,24 @@ test.describe('E2E Giai đoạn 2 (M6–M9): Sửa bài, Tag, Tìm kiếm, Tổn
     await childFolderCardLink.click()
     await expect(page.getByRole('heading', { name: 'Nhánh Con P2' })).toBeVisible()
 
+    // Kiểm tra UX Sidebar mới: thanh kéo mặc định 304px, Dữ liệu & Hệ thống ghim footer, nút Thu gọn tất cả hoạt động
+    const resizeHandle = page.getByRole('separator', {
+      name: 'Kéo để thay đổi độ rộng thanh điều hướng',
+    })
+    await expect(resizeHandle).toHaveAttribute('aria-valuenow', '304')
+    await expect(
+      page
+        .locator('[data-slot="sidebar-footer"]')
+        .getByRole('link', { name: 'Sao lưu & Khôi phục' }),
+    ).toBeVisible()
+    const collapseAllBtn = page
+      .locator('aside')
+      .getByRole('button', { name: 'Thu gọn tất cả thư mục' })
+    await expect(collapseAllBtn).toBeEnabled()
+    await collapseAllBtn.click()
+    await expect(page.locator('aside').getByRole('link', { name: 'Nhánh Con P2' })).toBeHidden()
+    await expect(collapseAllBtn).toBeDisabled()
+
     await page.getByRole('button', { name: 'Import vào thư mục này' }).click()
     await expect(page).toHaveURL(/\/import\?folderId=/i)
 
@@ -126,7 +144,7 @@ test.describe('E2E Giai đoạn 2 (M6–M9): Sửa bài, Tag, Tìm kiếm, Tổn
     await expect(page).toHaveURL(/\/sets\/[0-9a-f-]+$/i)
 
     // 5. M8: Làm bài tổng hợp theo thư mục cha (gom đệ quy con)
-    await page.locator('aside').getByRole('button', { name: 'Làm bài tổng hợp' }).click()
+    await page.locator('aside').getByRole('link', { name: 'Làm bài tổng hợp' }).click()
     await expect(page).toHaveURL(/\/practice\/custom$/i)
     const startCustomBtn = page.getByRole('button', {
       name: /Bắt đầu làm bài tổng hợp \(2 câu\)/,
@@ -224,7 +242,7 @@ test.describe('E2E Giai đoạn 2 (M6–M9): Sửa bài, Tag, Tìm kiếm, Tổn
     await expect(page.locator('main').getByText('N4 M9')).toBeVisible()
 
     // 4. Cấp 3: Vào /backup từ chân Sidebar -> tải Full Backup
-    await page.locator('aside').getByRole('button', { name: 'Sao lưu & Khôi phục' }).click()
+    await page.locator('aside').getByRole('link', { name: 'Sao lưu & Khôi phục' }).click()
     await expect(page).toHaveURL(/\/backup$/i)
 
     const level3DownloadPromise = page.waitForEvent('download')

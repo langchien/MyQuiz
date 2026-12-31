@@ -10,10 +10,11 @@ import {
   AlertDialogDescription,
   AlertDialogFooter,
   AlertDialogHeader,
+  AlertDialogMedia,
   AlertDialogTitle,
 } from '@/components/ui/alert-dialog'
 import { Button } from '@/components/ui/button'
-import { Field, FieldDescription, FieldLabel } from '@/components/ui/field'
+import { Field, FieldDescription, FieldGroup, FieldLabel } from '@/components/ui/field'
 import { Input } from '@/components/ui/input'
 import { Spinner } from '@/components/ui/spinner'
 import { REPLACE_CONFIRM_PHRASE, type BackupOverviewStats } from '../export-schemas'
@@ -64,9 +65,11 @@ export function ReplaceRestoreConfirmDialog({
     <AlertDialog open={open} onOpenChange={onOpenChange}>
       <AlertDialogContent>
         <AlertDialogHeader>
-          <AlertDialogTitle className="text-destructive flex items-center gap-2">
-            <ShieldAlertIcon className="size-5 shrink-0" aria-hidden="true" />
-            <span>Xác nhận thay thế toàn bộ dữ liệu</span>
+          <AlertDialogMedia className="bg-destructive/10 text-destructive">
+            <ShieldAlertIcon aria-hidden="true" />
+          </AlertDialogMedia>
+          <AlertDialogTitle className="text-destructive">
+            Xác nhận thay thế toàn bộ dữ liệu
           </AlertDialogTitle>
           <AlertDialogDescription>
             Hành động này sẽ <strong>xóa toàn bộ dữ liệu hiện tại</strong> trong cơ sở dữ liệu (
@@ -94,25 +97,27 @@ export function ReplaceRestoreConfirmDialog({
             Tải bản sao lưu hiện tại trước khi thay thế
           </Button>
 
-          <Field>
-            <FieldLabel htmlFor={inputId}>
-              Nhập <span className="font-mono font-semibold">{REPLACE_CONFIRM_PHRASE}</span> để xác
-              nhận
-            </FieldLabel>
-            <Input
-              id={inputId}
-              value={confirmText}
-              onChange={(event) => setConfirmText(event.target.value)}
-              placeholder={REPLACE_CONFIRM_PHRASE}
-              autoComplete="off"
-              disabled={isSubmitting}
-              className="font-mono"
-            />
-            <FieldDescription>
-              Toàn bộ thao tác chạy trong một PostgreSQL transaction: nếu xảy ra lỗi, dữ liệu cũ sẽ
-              được hoàn tác an toàn.
-            </FieldDescription>
-          </Field>
+          <FieldGroup>
+            <Field data-disabled={isSubmitting}>
+              <FieldLabel htmlFor={inputId}>
+                Nhập <span className="font-mono font-semibold">{REPLACE_CONFIRM_PHRASE}</span> để xác
+                nhận
+              </FieldLabel>
+              <Input
+                id={inputId}
+                value={confirmText}
+                onChange={(event) => setConfirmText(event.target.value)}
+                placeholder={REPLACE_CONFIRM_PHRASE}
+                autoComplete="off"
+                disabled={isSubmitting}
+                className="font-mono"
+              />
+              <FieldDescription>
+                Toàn bộ thao tác chạy trong một PostgreSQL transaction: nếu xảy ra lỗi, dữ liệu cũ sẽ
+                được hoàn tác an toàn.
+              </FieldDescription>
+            </Field>
+          </FieldGroup>
         </div>
 
         <AlertDialogFooter>

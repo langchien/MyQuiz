@@ -13,6 +13,7 @@ import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import {
   Card,
+  CardAction,
   CardContent,
   CardDescription,
   CardFooter,
@@ -20,6 +21,15 @@ import {
   CardTitle,
 } from '@/components/ui/card'
 import { Empty, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from '@/components/ui/empty'
+import {
+  Item,
+  ItemActions,
+  ItemContent,
+  ItemDescription,
+  ItemGroup,
+  ItemMedia,
+  ItemTitle,
+} from '@/components/ui/item'
 import { Spinner } from '@/components/ui/spinner'
 import type { ResolvedLimit } from '../custom-practice'
 import { MAX_CUSTOM_PRACTICE_QUESTIONS, type CustomPracticePreviewData } from '../schemas'
@@ -37,10 +47,12 @@ export interface CustomPracticePreviewPanelProps {
 
 function StatCell({ label, value }: { label: string; value: number }) {
   return (
-    <div className="border-border bg-muted/20 flex flex-col gap-0.5 rounded-2xl border p-3 text-center">
-      <span className="text-muted-foreground text-xs">{label}</span>
-      <span className="text-2xl font-semibold tabular-nums">{value}</span>
-    </div>
+    <Item variant="muted" size="xs" className="border-border justify-center border p-3 text-center">
+      <ItemContent className="items-center gap-0.5">
+        <ItemDescription className="text-center text-xs">{label}</ItemDescription>
+        <ItemTitle className="text-2xl font-semibold tabular-nums">{value}</ItemTitle>
+      </ItemContent>
+    </Item>
   )
 }
 
@@ -59,16 +71,16 @@ export function CustomPracticePreviewPanel({
   return (
     <Card>
       <CardHeader>
-        <div className="flex items-center justify-between gap-2">
-          <CardTitle className="text-base">Kết quả khớp bộ lọc</CardTitle>
-          {loading ? (
+        <CardTitle className="text-base">Kết quả khớp bộ lọc</CardTitle>
+        <CardDescription className="truncate">{preview.sourceTitle}</CardDescription>
+        {loading ? (
+          <CardAction>
             <span className="text-muted-foreground flex items-center gap-1.5 text-xs">
-              <Spinner className="size-3.5" />
+              <Spinner />
               Đang tính…
             </span>
-          ) : null}
-        </div>
-        <CardDescription className="truncate">{preview.sourceTitle}</CardDescription>
+          </CardAction>
+        ) : null}
       </CardHeader>
 
       <CardContent className="flex flex-col gap-4" aria-busy={loading}>
@@ -89,8 +101,8 @@ export function CustomPracticePreviewPanel({
         ) : null}
 
         {preview.missingTagIds.length > 0 ? (
-          <Alert className="border-warning/40 bg-warning/10">
-            <AlertTriangleIcon className="text-warning" />
+          <Alert variant="warning">
+            <AlertTriangleIcon />
             <AlertTitle>Một số Tag đã bị xóa</AlertTitle>
             <AlertDescription>
               {preview.missingTagIds.length} Tag trong bộ lọc không còn tồn tại và đã được bỏ qua.
@@ -105,7 +117,7 @@ export function CustomPracticePreviewPanel({
         </div>
 
         {exceedsCap ? (
-          <Alert>
+          <Alert variant="info">
             <AlertTriangleIcon />
             <AlertTitle>Giới hạn {MAX_CUSTOM_PRACTICE_QUESTIONS} câu mỗi phiên</AlertTitle>
             <AlertDescription>
@@ -116,8 +128,8 @@ export function CustomPracticePreviewPanel({
         ) : null}
 
         {preview.skippedInvalidQuestionCount > 0 ? (
-          <Alert className="border-warning/40 bg-warning/10">
-            <AlertTriangleIcon className="text-warning" />
+          <Alert variant="warning">
+            <AlertTriangleIcon />
             <AlertTitle>Một số câu hỏi được tạm bỏ qua</AlertTitle>
             <AlertDescription>
               Có {preview.skippedInvalidQuestionCount} câu chưa đủ điều kiện hợp lệ theo dạng bài
@@ -127,7 +139,7 @@ export function CustomPracticePreviewPanel({
         ) : null}
 
         {preview.matchingQuizSetCount === 0 && !preview.folderMissing ? (
-          <Empty className="border-border border border-dashed py-8">
+          <Empty className="border-border border py-8">
             <EmptyHeader>
               <EmptyMedia variant="icon">
                 <FilterXIcon />
@@ -152,35 +164,35 @@ export function CustomPracticePreviewPanel({
         ) : null}
 
         {listedSets.length > 0 ? (
-          <ul className="flex flex-col gap-1.5" aria-label="Các bộ đề sẽ góp câu hỏi">
-            {listedSets.map((quizSet) => (
-              <li
-                key={quizSet.id}
-                className="border-border flex items-center justify-between gap-3 rounded-xl border px-3 py-2"
-              >
-                <div className="flex min-w-0 flex-col">
-                  <span className="flex items-center gap-1.5 text-sm font-medium">
-                    <FileTextIcon
-                      className="text-muted-foreground size-3.5 shrink-0"
-                      aria-hidden="true"
-                    />
-                    <span className="truncate">{quizSet.title}</span>
-                  </span>
-                  <span className="text-muted-foreground truncate text-xs">
-                    {quizSet.folderPath}
-                  </span>
-                </div>
-                <Badge variant="outline" className="shrink-0 tabular-nums">
-                  {quizSet.validQuestionCount} câu
-                </Badge>
-              </li>
-            ))}
+          <div className="flex flex-col gap-1.5">
+            <ItemGroup className="gap-1.5" aria-label="Các bộ đề sẽ góp câu hỏi">
+              {listedSets.map((quizSet) => (
+                <Item key={quizSet.id} variant="outline" size="xs" className="rounded-xl px-3 py-2">
+                  <ItemMedia variant="icon" className="text-muted-foreground">
+                    <FileTextIcon aria-hidden="true" />
+                  </ItemMedia>
+                  <ItemContent className="min-w-0 gap-0">
+                    <ItemTitle className="w-full">
+                      <span className="truncate">{quizSet.title}</span>
+                    </ItemTitle>
+                    <ItemDescription className="line-clamp-1 text-xs">
+                      {quizSet.folderPath}
+                    </ItemDescription>
+                  </ItemContent>
+                  <ItemActions className="shrink-0">
+                    <Badge variant="outline" className="tabular-nums">
+                      {quizSet.validQuestionCount} câu
+                    </Badge>
+                  </ItemActions>
+                </Item>
+              ))}
+            </ItemGroup>
             {hiddenSetCount > 0 ? (
-              <li className="text-muted-foreground px-1 text-xs">
+              <p className="text-muted-foreground px-1 text-xs">
                 và {hiddenSetCount} bộ đề khác…
-              </li>
+              </p>
             ) : null}
-          </ul>
+          </div>
         ) : null}
       </CardContent>
 

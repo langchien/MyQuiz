@@ -5,7 +5,7 @@ import { useRouter } from 'next/navigation'
 import { SaveIcon } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
-import { Field, FieldError, FieldGroup, FieldLabel } from '@/components/ui/field'
+import { Field, FieldError, FieldGroup, FieldLabel, FieldTitle } from '@/components/ui/field'
 import { Input } from '@/components/ui/input'
 import {
   Select,
@@ -168,10 +168,10 @@ export function FlashcardDeckMetaCard({
 
         <Separator />
 
-        <div className="flex flex-col gap-2">
-          <span className="text-sm font-medium">Tag phân loại</span>
+        <Field>
+          <FieldTitle>Tag phân loại</FieldTitle>
           <FlashcardDeckTagBar deckId={deck.id} tags={tags} availableTags={availableTags} />
-        </div>
+        </Field>
       </CardContent>
     </Card>
   )

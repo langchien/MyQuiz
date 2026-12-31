@@ -12,8 +12,25 @@ import {
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
+import { ButtonGroup } from '@/components/ui/button-group'
+import { Collapsible, CollapsibleContent } from '@/components/ui/collapsible'
+import {
+  Empty,
+  EmptyContent,
+  EmptyDescription,
+  EmptyHeader,
+  EmptyMedia,
+  EmptyTitle,
+} from '@/components/ui/empty'
 import { Field, FieldDescription, FieldError, FieldLabel } from '@/components/ui/field'
 import { Input } from '@/components/ui/input'
+import {
+  InputGroup,
+  InputGroupAddon,
+  InputGroupButton,
+  InputGroupInput,
+} from '@/components/ui/input-group'
+import { Kbd, KbdGroup } from '@/components/ui/kbd'
 import { Spinner } from '@/components/ui/spinner'
 import { toast } from '@/components/ui/toast'
 import { ZoomableImage } from '@/components/zoomable-image'
@@ -161,12 +178,12 @@ export function ImageUploadField({
   }
 
   return (
-    <Field data-invalid={Boolean(error || uploadError)}>
+    <Field data-invalid={Boolean(error || uploadError)} data-disabled={isDisabled}>
       <div className="flex flex-wrap items-center justify-between gap-2">
         <FieldLabel htmlFor={fileInputId}>{label}</FieldLabel>
         <div className="flex flex-wrap items-center gap-1.5">
           {hasImage ? (
-            <Badge variant="outline" className="text-[11px]">
+            <Badge variant="outline">
               {isManagedLocal ? 'Ảnh tải lên cục bộ' : 'Liên kết ngoài'}
             </Badge>
           ) : null}
@@ -214,7 +231,7 @@ export function ImageUploadField({
               {value}
             </span>
 
-            <div className="flex shrink-0 items-center gap-1.5">
+            <ButtonGroup className="shrink-0">
               <Button
                 type="button"
                 variant="outline"
@@ -232,7 +249,7 @@ export function ImageUploadField({
 
               <Button
                 type="button"
-                variant="ghost"
+                variant="outline"
                 size="xs"
                 disabled={isDisabled}
                 onClick={() => {
@@ -245,11 +262,11 @@ export function ImageUploadField({
                 <Trash2Icon data-icon="inline-start" aria-hidden="true" />
                 Gỡ ảnh
               </Button>
-            </div>
+            </ButtonGroup>
           </div>
         </div>
       ) : (
-        <div
+        <Empty
           tabIndex={isDisabled ? -1 : 0}
           role="group"
           aria-label={`Khu vực tải lên ${label.toLowerCase()}`}
@@ -261,33 +278,28 @@ export function ImageUploadField({
           onDrop={handleDrop}
           onPaste={handleDropzonePaste}
           className={cn(
-            'focus-visible:ring-ring flex flex-col items-center justify-center gap-2.5 rounded-2xl border border-dashed px-4 py-5 text-center transition-colors outline-none focus-visible:ring-2',
+            'focus-visible:ring-ring gap-3 rounded-2xl border px-4 py-5 transition-colors outline-none focus-visible:ring-2',
             isDragging ? 'border-primary bg-accent/50' : 'border-border bg-muted/25',
             isDisabled && 'opacity-70',
           )}
         >
-          <div className="border-border bg-background flex size-9 items-center justify-center rounded-xl border">
-            {isUploading ? (
-              <Spinner className="size-4" />
-            ) : (
-              <ImagePlusIcon className="text-muted-foreground size-4" aria-hidden="true" />
-            )}
-          </div>
-
-          <div className="flex flex-col gap-0.5">
-            <p className="text-xs font-medium sm:text-sm">
+          <EmptyHeader className="gap-1">
+            <EmptyMedia variant="icon" className="mb-1">
+              {isUploading ? <Spinner /> : <ImagePlusIcon aria-hidden="true" />}
+            </EmptyMedia>
+            <EmptyTitle className="text-xs font-medium sm:text-sm">
               {isUploading
                 ? 'Đang kiểm tra và tải hình ảnh lên...'
                 : isDragging
                   ? 'Thả hình ảnh vào đây để đính kèm ngay'
-                  : 'Kéo thả ảnh, chọn file hoặc nhấn Ctrl+V để dán ảnh'}
-            </p>
-            <p className="text-muted-foreground text-xs">
+                  : 'Kéo thả ảnh, chọn file hoặc dán ảnh trực tiếp'}
+            </EmptyTitle>
+            <EmptyDescription className="text-xs">
               Hỗ trợ PNG, JPG, WebP, GIF · tối đa {formatImageByteSize(MAX_IMAGE_UPLOAD_BYTES)}
-            </p>
-          </div>
+            </EmptyDescription>
+          </EmptyHeader>
 
-          <div className="flex flex-wrap items-center justify-center gap-2">
+          <EmptyContent className="flex-row flex-wrap items-center justify-center gap-2">
             <Button
               type="button"
               variant="outline"
@@ -298,18 +310,22 @@ export function ImageUploadField({
               <UploadIcon data-icon="inline-start" aria-hidden="true" />
               Chọn ảnh từ máy
             </Button>
-            <span className="text-muted-foreground hidden items-center gap-1 text-xs sm:inline-flex">
+            <span className="text-muted-foreground hidden items-center gap-1.5 text-xs sm:inline-flex">
               <ClipboardPasteIcon className="size-3.5" aria-hidden="true" />
-              hoặc dán trực tiếp Ctrl+V
+              <span>hoặc dán</span>
+              <KbdGroup>
+                <Kbd>Ctrl</Kbd>
+                <Kbd>V</Kbd>
+              </KbdGroup>
             </span>
-          </div>
-        </div>
+          </EmptyContent>
+        </Empty>
       )}
 
-      {urlEditorOpen ? (
-        <div className="border-border bg-muted/30 flex flex-col gap-2 rounded-xl border p-3">
-          <div className="flex flex-wrap items-center gap-2">
-            <Input
+      <Collapsible open={urlEditorOpen} onOpenChange={setUrlEditorOpen}>
+        <CollapsibleContent className="border-border bg-muted/30 flex flex-col gap-2 rounded-xl border p-3">
+          <InputGroup>
+            <InputGroupInput
               id={urlInputId}
               type="url"
               value={urlDraft}
@@ -327,15 +343,23 @@ export function ImageUploadField({
               disabled={isDisabled}
               aria-label={`Nhập URL cho ${label.toLowerCase()}`}
               aria-invalid={Boolean(urlDraftError)}
-              className="min-w-48 flex-1 font-mono text-xs"
+              className="font-mono text-xs"
             />
-            <Button type="button" size="sm" disabled={isDisabled} onClick={handleApplyUrl}>
-              Áp dụng
-            </Button>
-          </div>
-          {urlDraftError ? <p className="text-destructive text-xs">{urlDraftError}</p> : null}
-        </div>
-      ) : null}
+            <InputGroupAddon align="inline-end">
+              <InputGroupButton
+                type="button"
+                variant="default"
+                size="xs"
+                disabled={isDisabled}
+                onClick={handleApplyUrl}
+              >
+                Áp dụng
+              </InputGroupButton>
+            </InputGroupAddon>
+          </InputGroup>
+          {urlDraftError ? <FieldError className="text-xs">{urlDraftError}</FieldError> : null}
+        </CollapsibleContent>
+      </Collapsible>
 
       {uploadError ? (
         <Alert variant="destructive">

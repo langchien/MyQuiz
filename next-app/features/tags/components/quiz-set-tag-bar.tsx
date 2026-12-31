@@ -4,6 +4,7 @@ import * as React from 'react'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import { TagIcon, XIcon } from 'lucide-react'
+import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Spinner } from '@/components/ui/spinner'
 import { toast } from '@/components/ui/toast'
@@ -205,9 +206,10 @@ export function QuizSetTagBar({
       {tags.map((tag) => {
         const isRemoving = busyTagId === tag.id
         return (
-          <div
+          <Badge
             key={tag.id}
-            className="bg-secondary text-secondary-foreground inline-flex h-6 max-w-52 items-center gap-0.5 rounded-2xl pr-1 pl-2.5 text-xs font-medium"
+            variant="secondary"
+            className="h-6 max-w-52 gap-0.5 pr-1 pl-2.5"
           >
             <Link
               href={`/tags/${tag.id}`}
@@ -225,13 +227,9 @@ export function QuizSetTagBar({
               disabled={busyTagId !== null || isCreating}
               onClick={() => handleRemoveTag(tag)}
             >
-              {isRemoving ? (
-                <Spinner className="size-2.5" />
-              ) : (
-                <XIcon className="size-3" aria-hidden="true" />
-              )}
+              {isRemoving ? <Spinner /> : <XIcon aria-hidden="true" />}
             </Button>
-          </div>
+          </Badge>
         )
       })}
 

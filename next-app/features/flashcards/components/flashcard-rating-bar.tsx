@@ -3,6 +3,7 @@
 import { CheckCircle2Icon, HelpCircleIcon, RotateCcwIcon } from 'lucide-react'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
+import { Kbd, KbdGroup } from '@/components/ui/kbd'
 import type { FlashcardRating } from '../schemas'
 
 export interface FlashcardRatingBarProps {
@@ -21,8 +22,14 @@ export function FlashcardRatingBar({
   return (
     <div className="flex flex-col gap-2.5">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <span className="text-muted-foreground text-xs font-medium">
-          Đánh giá mức độ ghi nhớ của bạn (hoặc bấm phím <span className="font-mono">1 / 2 / 3</span>)
+        <span className="text-muted-foreground flex flex-wrap items-center gap-1.5 text-xs font-medium">
+          <span>Đánh giá mức độ ghi nhớ của bạn (hoặc bấm phím</span>
+          <KbdGroup>
+            <Kbd>1</Kbd>
+            <Kbd>2</Kbd>
+            <Kbd>3</Kbd>
+          </KbdGroup>
+          <span>)</span>
         </span>
         {!updateSrsEnabled ? (
           <Badge variant="outline" className="text-[11px]">
@@ -41,12 +48,10 @@ export function FlashcardRatingBar({
         >
           <div className="flex w-full items-center justify-between gap-2">
             <span className="text-destructive flex items-center gap-1.5 text-sm font-semibold">
-              <RotateCcwIcon className="size-4" aria-hidden="true" />
+              <RotateCcwIcon aria-hidden="true" />
               Chưa nhớ
             </span>
-            <kbd className="border-border bg-muted rounded px-1.5 py-0.5 font-mono text-[11px]">
-              1
-            </kbd>
+            <Kbd>1</Kbd>
           </div>
           <span className="text-muted-foreground text-xs">
             {updateSrsEnabled ? intervalLabels.AGAIN : 'Lặp lại cuối phiên'}
@@ -62,12 +67,10 @@ export function FlashcardRatingBar({
         >
           <div className="flex w-full items-center justify-between gap-2">
             <span className="text-warning flex items-center gap-1.5 text-sm font-semibold">
-              <HelpCircleIcon className="size-4" aria-hidden="true" />
+              <HelpCircleIcon aria-hidden="true" />
               Mơ hồ
             </span>
-            <kbd className="border-border bg-muted rounded px-1.5 py-0.5 font-mono text-[11px]">
-              2
-            </kbd>
+            <Kbd>2</Kbd>
           </div>
           <span className="text-muted-foreground text-xs">
             {updateSrsEnabled ? `Hẹn ôn sau ${intervalLabels.HARD}` : 'Qua thẻ tiếp theo'}
@@ -83,12 +86,10 @@ export function FlashcardRatingBar({
         >
           <div className="flex w-full items-center justify-between gap-2">
             <span className="text-success flex items-center gap-1.5 text-sm font-semibold">
-              <CheckCircle2Icon className="size-4" aria-hidden="true" />
+              <CheckCircle2Icon aria-hidden="true" />
               Đã nhớ
             </span>
-            <kbd className="border-border bg-muted rounded px-1.5 py-0.5 font-mono text-[11px]">
-              3
-            </kbd>
+            <Kbd>3</Kbd>
           </div>
           <span className="text-muted-foreground text-xs">
             {updateSrsEnabled ? `Hẹn ôn sau ${intervalLabels.GOOD}` : 'Qua thẻ tiếp theo'}

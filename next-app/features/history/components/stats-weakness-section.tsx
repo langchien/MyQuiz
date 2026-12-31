@@ -13,9 +13,20 @@ import {
   PlayIcon,
   ShuffleIcon,
 } from 'lucide-react'
+import { Alert, AlertDescription } from '@/components/ui/alert'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
+import { ButtonGroup } from '@/components/ui/button-group'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
+import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/components/ui/collapsible'
+import {
+  Item,
+  ItemActions,
+  ItemContent,
+  ItemDescription,
+  ItemGroup,
+  ItemTitle,
+} from '@/components/ui/item'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { buildMistakesListUrl } from '@/features/mistakes/search-params'
 import { buildCustomPracticeConfigUrl } from '@/features/search/search-params'
@@ -77,12 +88,204 @@ function MiniOutcomeBar({
   )
 }
 
+function WeaknessOutcomeSummary({
+  stat,
+}: {
+  stat: Pick<
+    WeakQuizSetStat,
+    | 'totalAnswered'
+    | 'correctWithoutHintCount'
+    | 'correctWithHintCount'
+    | 'wrongCount'
+    | 'wrongRatePercent'
+    | 'hintRatePercent'
+  >
+}) {
+  return (
+    <div className="flex max-w-md flex-col gap-1 pt-0.5">
+      <MiniOutcomeBar
+        total={stat.totalAnswered}
+        correctWithoutHintCount={stat.correctWithoutHintCount}
+        correctWithHintCount={stat.correctWithHintCount}
+        wrongCount={stat.wrongCount}
+      />
+      <div className="text-muted-foreground flex flex-wrap items-center gap-x-3 gap-y-0.5 text-xs tabular-nums">
+        {stat.totalAnswered > 0 ? (
+          <>
+            <span className="text-destructive font-medium">
+              Sai {stat.wrongRatePercent}% ({stat.wrongCount})
+            </span>
+            <span className="text-warning font-medium">
+              Gợi ý {stat.hintRatePercent}% ({stat.correctWithHintCount})
+            </span>
+            <span>{stat.totalAnswered} lượt</span>
+          </>
+        ) : (
+          <span>Chưa có lượt mới · còn câu trong Kho câu sai</span>
+        )}
+      </div>
+    </div>
+  )
+}
+
+function WeaknessOverflowSection({
+  open,
+  onOpenChange,
+  moreLabel,
+  children,
+}: {
+  open: boolean
+  onOpenChange: (open: boolean) => void
+  moreLabel: string
+  children: React.ReactNode
+}) {
+  return (
+    <Collapsible open={open} onOpenChange={onOpenChange} className="flex flex-col gap-2.5">
+      <CollapsibleContent>
+        <ItemGroup className="gap-2.5">{children}</ItemGroup>
+      </CollapsibleContent>
+      <div className="flex justify-center pt-1">
+        <CollapsibleTrigger render={<Button type="button" variant="ghost" size="sm" />}>
+          {open ? (
+            <>
+              <ChevronUpIcon data-icon="inline-start" aria-hidden="true" />
+              Thu gọn
+            </>
+          ) : (
+            <>
+              <ChevronDownIcon data-icon="inline-start" aria-hidden="true" />
+              {moreLabel}
+            </>
+          )}
+        </CollapsibleTrigger>
+      </div>
+    </Collapsible>
+  )
+}
+
 function PositiveNoWeaknessNotice({ label }: { label: string }) {
   return (
-    <div className="border-success/30 bg-success/10 text-success flex items-center gap-3 rounded-xl border px-4 py-3.5 text-sm">
-      <CheckCircle2Icon className="size-4 shrink-0" aria-hidden="true" />
-      <span>Chưa phát hiện {label} nào có câu sai hoặc dùng gợi ý trong giai đoạn này.</span>
-    </div>
+    <Alert variant="success">
+      <CheckCircle2Icon />
+      <AlertDescription className="text-success">
+        Chưa phát hiện {label} nào có câu sai hoặc dùng gợi ý trong giai đoạn này.
+      </AlertDescription>
+    </Alert>
+  )
+}
+
+function WeakSetRow({ item }: { item: WeakQuizSetStat }) {
+  const mistakesHref = buildMistakesListUrl({
+    status: 'ACTIVE',
+    folderId: item.folderId,
+    query: item.title,
+  })
+
+  return (
+    <Item variant="outline" size="sm" className="bg-card/60 flex-col items-stretch sm:flex-row sm:items-center">
+      <ItemContent className="min-w-0 gap-1.5">
+        <ItemTitle className="w-full flex-wrap">
+          <Link
+            href={`/sets/${item.quizSetId}`}
+            className="text-foreground hover:text-brand truncate font-medium underline-offset-4 hover:underline"
+          >
+            {item.title}
+          </Link>
+          {item.activeMistakeCount > 0 ? (
+            <Badge
+              variant="destructive"
+              render={<Link href={mistakesHref} />}
+              className="tabular-nums"
+            >
+              <BookXIcon data-icon="inline-start" aria-hidden="true" />
+              {item.activeMistakeCount} câu sai
+            </Badge>
+          ) : null}
+        </ItemTitle>
+
+        <ItemDescription className="line-clamp-1 text-xs">{item.folderPath}</ItemDescription>
+
+        <WeaknessOutcomeSummary stat={item} />
+      </ItemContent>
+
+      <ItemActions className="shrink-0">
+        <ButtonGroup>
+          <Button
+            size="sm"
+            variant="secondary"
+            render={<Link href={`/sets/${item.quizSetId}/practice`} />}
+            nativeButton={false}
+          >
+            <PlayIcon data-icon="inline-start" aria-hidden="true" />
+            Làm lại
+          </Button>
+          <Button
+            size="icon-sm"
+            variant="outline"
+            aria-label={`Xem chi tiết bộ đề ${item.title}`}
+            render={<Link href={`/sets/${item.quizSetId}`} />}
+            nativeButton={false}
+          >
+            <ExternalLinkIcon aria-hidden="true" />
+          </Button>
+        </ButtonGroup>
+      </ItemActions>
+    </Item>
+  )
+}
+
+function WeakTagRow({ item }: { item: WeakTagStat }) {
+  const practiceHref = buildCustomPracticeConfigUrl({
+    folderId: null,
+    tagIds: [item.tagId],
+    tagMatchMode: 'any',
+  })
+  const mistakesHref = buildMistakesListUrl({
+    status: 'ACTIVE',
+    tagIds: [item.tagId],
+  })
+
+  return (
+    <Item variant="outline" size="sm" className="bg-card/60 flex-col items-stretch sm:flex-row sm:items-center">
+      <ItemContent className="min-w-0 gap-1.5">
+        <ItemTitle className="w-full flex-wrap">
+          <Link
+            href={`/tags/${item.tagId}`}
+            className="text-foreground hover:text-brand inline-flex items-center gap-1 font-medium underline-offset-4 hover:underline"
+          >
+            <HashIcon className="text-note size-3.5" aria-hidden="true" />
+            <span className="truncate">{item.name}</span>
+          </Link>
+          <Badge variant="outline" className="tabular-nums">
+            {item.quizSetCount} bộ đề
+          </Badge>
+          {item.activeMistakeCount > 0 ? (
+            <Badge
+              variant="destructive"
+              render={<Link href={mistakesHref} />}
+              className="tabular-nums"
+            >
+              <BookXIcon data-icon="inline-start" aria-hidden="true" />
+              {item.activeMistakeCount} câu sai
+            </Badge>
+          ) : null}
+        </ItemTitle>
+
+        <WeaknessOutcomeSummary stat={item} />
+      </ItemContent>
+
+      <ItemActions className="shrink-0">
+        <Button
+          size="sm"
+          variant="secondary"
+          render={<Link href={practiceHref} />}
+          nativeButton={false}
+        >
+          <ShuffleIcon data-icon="inline-start" aria-hidden="true" />
+          Ôn tổng hợp
+        </Button>
+      </ItemActions>
+    </Item>
   )
 }
 
@@ -91,27 +294,23 @@ export function StatsWeaknessSection({ weakQuizSets, weakTags, range }: StatsWea
   const [showAllSets, setShowAllSets] = React.useState(false)
   const [showAllTags, setShowAllTags] = React.useState(false)
 
-  const visibleSets = showAllSets
-    ? weakQuizSets
-    : weakQuizSets.slice(0, DEFAULT_WEAKNESS_DISPLAY_LIMIT)
-  const visibleTags = showAllTags ? weakTags : weakTags.slice(0, DEFAULT_WEAKNESS_DISPLAY_LIMIT)
+  const initialSets = weakQuizSets.slice(0, DEFAULT_WEAKNESS_DISPLAY_LIMIT)
+  const overflowSets = weakQuizSets.slice(DEFAULT_WEAKNESS_DISPLAY_LIMIT)
+  const initialTags = weakTags.slice(0, DEFAULT_WEAKNESS_DISPLAY_LIMIT)
+  const overflowTags = weakTags.slice(DEFAULT_WEAKNESS_DISPLAY_LIMIT)
 
   return (
     <Card>
       <CardHeader className="pb-3">
-        <div className="flex flex-wrap items-start justify-between gap-3">
-          <div className="flex flex-col gap-1">
-            <CardTitle className="flex items-center gap-2 text-base">
-              <AlertTriangleIcon className="text-warning size-4" aria-hidden="true" />
-              <span>Điểm yếu cần ưu tiên ôn</span>
-            </CardTitle>
-            <CardDescription>
-              Xếp theo tỷ lệ chưa vững (sai + dùng gợi ý) giảm dần, ưu tiên các mục còn câu sai đang
-              chờ trong Kho câu sai.
-              {range !== 'all' ? ' Badge Kho câu sai phản ánh trạng thái hiện tại.' : ''}
-            </CardDescription>
-          </div>
-        </div>
+        <CardTitle className="flex items-center gap-2 text-base">
+          <AlertTriangleIcon className="text-warning size-4" aria-hidden="true" />
+          <span>Điểm yếu cần ưu tiên ôn</span>
+        </CardTitle>
+        <CardDescription>
+          Xếp theo tỷ lệ chưa vững (sai + dùng gợi ý) giảm dần, ưu tiên các mục còn câu sai đang chờ
+          trong Kho câu sai.
+          {range !== 'all' ? ' Badge Kho câu sai phản ánh trạng thái hiện tại.' : ''}
+        </CardDescription>
       </CardHeader>
 
       <CardContent className="flex flex-col gap-4">
@@ -139,111 +338,22 @@ export function StatsWeaknessSection({ weakQuizSets, weakTags, range }: StatsWea
               <PositiveNoWeaknessNotice label="bộ đề" />
             ) : (
               <>
-                {visibleSets.map((item) => {
-                  const mistakesHref = buildMistakesListUrl({
-                    status: 'ACTIVE',
-                    folderId: item.folderId,
-                    query: item.title,
-                  })
-                  return (
-                    <div
-                      key={item.quizSetId}
-                      className="border-border bg-card/60 flex flex-col gap-3 rounded-xl border p-3.5 sm:flex-row sm:items-center sm:justify-between"
-                    >
-                      <div className="flex min-w-0 flex-1 flex-col gap-1.5">
-                        <div className="flex flex-wrap items-center gap-2">
-                          <Link
-                            href={`/sets/${item.quizSetId}`}
-                            className="text-foreground hover:text-brand truncate font-medium underline-offset-4 hover:underline"
-                          >
-                            {item.title}
-                          </Link>
-                          {item.activeMistakeCount > 0 ? (
-                            <Button
-                              variant="outline"
-                              size="xs"
-                              className="border-destructive/40 text-destructive hover:bg-destructive/10 h-6 px-2 tabular-nums"
-                              render={<Link href={mistakesHref} />}
-                              nativeButton={false}
-                            >
-                              <BookXIcon data-icon="inline-start" aria-hidden="true" />
-                              {item.activeMistakeCount} câu sai
-                            </Button>
-                          ) : null}
-                        </div>
+                <ItemGroup className="gap-2.5">
+                  {initialSets.map((item) => (
+                    <WeakSetRow key={item.quizSetId} item={item} />
+                  ))}
+                </ItemGroup>
 
-                        <p className="text-muted-foreground truncate text-xs">{item.folderPath}</p>
-
-                        <div className="flex max-w-md flex-col gap-1 pt-0.5">
-                          <MiniOutcomeBar
-                            total={item.totalAnswered}
-                            correctWithoutHintCount={item.correctWithoutHintCount}
-                            correctWithHintCount={item.correctWithHintCount}
-                            wrongCount={item.wrongCount}
-                          />
-                          <div className="text-muted-foreground flex flex-wrap items-center gap-x-3 gap-y-0.5 text-xs tabular-nums">
-                            {item.totalAnswered > 0 ? (
-                              <>
-                                <span className="text-destructive font-medium">
-                                  Sai {item.wrongRatePercent}% ({item.wrongCount})
-                                </span>
-                                <span className="text-warning font-medium">
-                                  Gợi ý {item.hintRatePercent}% ({item.correctWithHintCount})
-                                </span>
-                                <span>{item.totalAnswered} lượt</span>
-                              </>
-                            ) : (
-                              <span>Chưa có lượt mới · còn câu trong Kho câu sai</span>
-                            )}
-                          </div>
-                        </div>
-                      </div>
-
-                      <div className="flex shrink-0 flex-wrap items-center gap-2">
-                        <Button
-                          size="sm"
-                          variant="secondary"
-                          render={<Link href={`/sets/${item.quizSetId}/practice`} />}
-                          nativeButton={false}
-                        >
-                          <PlayIcon data-icon="inline-start" aria-hidden="true" />
-                          Làm lại
-                        </Button>
-                        <Button
-                          size="icon-sm"
-                          variant="ghost"
-                          aria-label={`Xem chi tiết bộ đề ${item.title}`}
-                          render={<Link href={`/sets/${item.quizSetId}`} />}
-                          nativeButton={false}
-                        >
-                          <ExternalLinkIcon aria-hidden="true" />
-                        </Button>
-                      </div>
-                    </div>
-                  )
-                })}
-
-                {weakQuizSets.length > DEFAULT_WEAKNESS_DISPLAY_LIMIT ? (
-                  <div className="flex justify-center pt-1">
-                    <Button
-                      type="button"
-                      variant="ghost"
-                      size="sm"
-                      onClick={() => setShowAllSets((prev) => !prev)}
-                    >
-                      {showAllSets ? (
-                        <>
-                          <ChevronUpIcon data-icon="inline-start" aria-hidden="true" />
-                          Thu gọn
-                        </>
-                      ) : (
-                        <>
-                          <ChevronDownIcon data-icon="inline-start" aria-hidden="true" />
-                          Xem thêm {weakQuizSets.length - DEFAULT_WEAKNESS_DISPLAY_LIMIT} bộ đề
-                        </>
-                      )}
-                    </Button>
-                  </div>
+                {overflowSets.length > 0 ? (
+                  <WeaknessOverflowSection
+                    open={showAllSets}
+                    onOpenChange={setShowAllSets}
+                    moreLabel={`Xem thêm ${overflowSets.length} bộ đề`}
+                  >
+                    {overflowSets.map((item) => (
+                      <WeakSetRow key={item.quizSetId} item={item} />
+                    ))}
+                  </WeaknessOverflowSection>
                 ) : null}
               </>
             )}
@@ -259,109 +369,22 @@ export function StatsWeaknessSection({ weakQuizSets, weakTags, range }: StatsWea
                   Tag liên quan.
                 </p>
 
-                {visibleTags.map((item) => {
-                  const practiceHref = buildCustomPracticeConfigUrl({
-                    folderId: null,
-                    tagIds: [item.tagId],
-                    tagMatchMode: 'any',
-                  })
-                  const mistakesHref = buildMistakesListUrl({
-                    status: 'ACTIVE',
-                    tagIds: [item.tagId],
-                  })
+                <ItemGroup className="gap-2.5">
+                  {initialTags.map((item) => (
+                    <WeakTagRow key={item.tagId} item={item} />
+                  ))}
+                </ItemGroup>
 
-                  return (
-                    <div
-                      key={item.tagId}
-                      className="border-border bg-card/60 flex flex-col gap-3 rounded-xl border p-3.5 sm:flex-row sm:items-center sm:justify-between"
-                    >
-                      <div className="flex min-w-0 flex-1 flex-col gap-1.5">
-                        <div className="flex flex-wrap items-center gap-2">
-                          <Link
-                            href={`/tags/${item.tagId}`}
-                            className="text-foreground hover:text-brand inline-flex items-center gap-1 font-medium underline-offset-4 hover:underline"
-                          >
-                            <HashIcon className="text-note size-3.5" aria-hidden="true" />
-                            <span className="truncate">{item.name}</span>
-                          </Link>
-                          <Badge variant="outline" className="text-[11px] tabular-nums">
-                            {item.quizSetCount} bộ đề
-                          </Badge>
-                          {item.activeMistakeCount > 0 ? (
-                            <Button
-                              variant="outline"
-                              size="xs"
-                              className="border-destructive/40 text-destructive hover:bg-destructive/10 h-6 px-2 tabular-nums"
-                              render={<Link href={mistakesHref} />}
-                              nativeButton={false}
-                            >
-                              <BookXIcon data-icon="inline-start" aria-hidden="true" />
-                              {item.activeMistakeCount} câu sai
-                            </Button>
-                          ) : null}
-                        </div>
-
-                        <div className="flex max-w-md flex-col gap-1 pt-0.5">
-                          <MiniOutcomeBar
-                            total={item.totalAnswered}
-                            correctWithoutHintCount={item.correctWithoutHintCount}
-                            correctWithHintCount={item.correctWithHintCount}
-                            wrongCount={item.wrongCount}
-                          />
-                          <div className="text-muted-foreground flex flex-wrap items-center gap-x-3 gap-y-0.5 text-xs tabular-nums">
-                            {item.totalAnswered > 0 ? (
-                              <>
-                                <span className="text-destructive font-medium">
-                                  Sai {item.wrongRatePercent}% ({item.wrongCount})
-                                </span>
-                                <span className="text-warning font-medium">
-                                  Gợi ý {item.hintRatePercent}% ({item.correctWithHintCount})
-                                </span>
-                                <span>{item.totalAnswered} lượt</span>
-                              </>
-                            ) : (
-                              <span>Chưa có lượt mới · còn câu trong Kho câu sai</span>
-                            )}
-                          </div>
-                        </div>
-                      </div>
-
-                      <div className="flex shrink-0 flex-wrap items-center gap-2">
-                        <Button
-                          size="sm"
-                          variant="secondary"
-                          render={<Link href={practiceHref} />}
-                          nativeButton={false}
-                        >
-                          <ShuffleIcon data-icon="inline-start" aria-hidden="true" />
-                          Ôn tổng hợp
-                        </Button>
-                      </div>
-                    </div>
-                  )
-                })}
-
-                {weakTags.length > DEFAULT_WEAKNESS_DISPLAY_LIMIT ? (
-                  <div className="flex justify-center pt-1">
-                    <Button
-                      type="button"
-                      variant="ghost"
-                      size="sm"
-                      onClick={() => setShowAllTags((prev) => !prev)}
-                    >
-                      {showAllTags ? (
-                        <>
-                          <ChevronUpIcon data-icon="inline-start" aria-hidden="true" />
-                          Thu gọn
-                        </>
-                      ) : (
-                        <>
-                          <ChevronDownIcon data-icon="inline-start" aria-hidden="true" />
-                          Xem thêm {weakTags.length - DEFAULT_WEAKNESS_DISPLAY_LIMIT} Tag
-                        </>
-                      )}
-                    </Button>
-                  </div>
+                {overflowTags.length > 0 ? (
+                  <WeaknessOverflowSection
+                    open={showAllTags}
+                    onOpenChange={setShowAllTags}
+                    moreLabel={`Xem thêm ${overflowTags.length} Tag`}
+                  >
+                    {overflowTags.map((item) => (
+                      <WeakTagRow key={item.tagId} item={item} />
+                    ))}
+                  </WeaknessOverflowSection>
                 ) : null}
               </>
             )}

@@ -6,6 +6,7 @@ import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import {
   Card,
+  CardAction,
   CardContent,
   CardDescription,
   CardFooter,
@@ -30,20 +31,20 @@ export function FlashcardDeckCard({ deck, showFolderPath = false }: FlashcardDec
   return (
     <Card className="hover:border-brand-border flex h-full flex-col justify-between transition-colors">
       <CardHeader className="pb-3">
-        <div className="flex items-start justify-between gap-2">
+        <CardTitle className="min-w-0 text-base">
           <Link
             href={detailHref}
-            className="focus-visible:ring-ring min-w-0 flex-1 rounded-md outline-none focus-visible:ring-2"
+            className="focus-visible:ring-ring flex items-center gap-2 rounded-md outline-none focus-visible:ring-2"
           >
-            <CardTitle className="flex items-center gap-2 text-base">
-              <LayersIcon className="text-note size-4 shrink-0" aria-hidden="true" />
-              <span className="truncate">{deck.title}</span>
-            </CardTitle>
+            <LayersIcon className="text-note size-4 shrink-0" aria-hidden="true" />
+            <span className="truncate">{deck.title}</span>
           </Link>
+        </CardTitle>
 
+        <CardAction>
           {deck.dueCount > 0 ? (
-            <Badge variant="warning" className="shrink-0 gap-1 tabular-nums">
-              <ClockIcon className="size-3" aria-hidden="true" />
+            <Badge variant="warning" className="shrink-0 tabular-nums">
+              <ClockIcon data-icon="inline-start" aria-hidden="true" />
               {deck.dueCount} đến hạn
             </Badge>
           ) : deck.cardCount > 0 ? (
@@ -55,7 +56,7 @@ export function FlashcardDeckCard({ deck, showFolderPath = false }: FlashcardDec
               Trống
             </Badge>
           )}
-        </div>
+        </CardAction>
 
         {deck.description ? (
           <CardDescription className="line-clamp-2">{deck.description}</CardDescription>

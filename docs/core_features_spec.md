@@ -26,7 +26,7 @@ Xây dựng ứng dụng web chạy local phục vụ nhu cầu tự học cá n
 
 ### 2.2. Quản lý Cây Thư mục, Tag & Tìm kiếm nhanh
 *   **Thanh điều hướng 2 phân khu:**
-    *   **Cây thư mục:** Lồng cấp không giới hạn giống hệ thống thư mục trên máy tính. Mỗi bộ đề chỉ thuộc về **một thư mục duy nhất**. Hiển thị tối giản (ưu tiên chỉ hiện tên thư mục và tên bộ đề; chỉ hiển thị thêm chỉ số thật sự cần thiết nếu có).
+    *   **Cây thư mục:** Lồng cấp không giới hạn giống hệ thống thư mục trên máy tính. Mỗi bộ đề chỉ thuộc về **một thư mục duy nhất**. Trên Sidebar chỉ hiển thị gọn tên thư mục (kèm số lượng đệ quy và tooltip tên đầy đủ); danh sách bộ đề/bộ thẻ xem tại trang chi tiết thư mục hoặc tìm nhanh qua `Ctrl+K`.
     *   **Hệ thống Tag:** Cho phép gắn nhiều Tag lên một bộ đề để phân loại chéo (ví dụ: `#kanji-n4`, `#ly-thuyet-mang`, `#on-thi`). Hiển thị danh sách/cây Tag song song để lọc nhanh.
 *   **Thao tác quản lý:** Tạo mới, đổi tên, xóa, di chuyển bộ đề hoặc thư mục sang nhánh khác.
 *   **Tìm kiếm nhanh (Mức cơ bản):** Ô tìm kiếm giúp lọc nhanh và nhảy thẳng tới **tên bộ đề** hoặc **tên Tag** mong muốn.

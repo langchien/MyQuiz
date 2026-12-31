@@ -115,14 +115,14 @@ export function createMistakeTableColumns({
         <Button
           type="button"
           variant="ghost"
-          size="icon-xs"
+          size="icon-sm"
           aria-label={row.getIsExpanded() ? 'Thu gọn chi tiết câu' : 'Mở xem chi tiết câu'}
           aria-expanded={row.getIsExpanded()}
           onClick={() => row.toggleExpanded()}
         >
           <ChevronDownIcon
             className={cn(
-              'size-4 transition-transform duration-150',
+              'transition-transform duration-150',
               row.getIsExpanded() && 'rotate-180',
             )}
             aria-hidden="true"
@@ -167,8 +167,8 @@ export function createMistakeTableColumns({
                 {item.quizSetTitle}
               </Link>
               {hasImage ? (
-                <Badge variant="info" className="gap-1 px-1.5 py-0 text-[11px]">
-                  <ImageIcon className="size-3" aria-hidden="true" />
+                <Badge variant="info" className="px-1.5 py-0 text-[11px]">
+                  <ImageIcon data-icon="inline-start" aria-hidden="true" />
                   Ảnh
                 </Badge>
               ) : null}

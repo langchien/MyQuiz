@@ -1,6 +1,3 @@
-import type { Metadata } from 'next'
-import { cookies } from 'next/headers'
-import { Geist_Mono, Noto_Sans, Noto_Sans_JP } from 'next/font/google'
 import { AppShell } from '@/components/app-shell'
 import { ColorThemeProvider } from '@/components/color-theme-provider'
 import { ThemeProvider } from '@/components/theme-provider'
@@ -11,6 +8,10 @@ import { getSidebarFolderTree } from '@/features/folders/queries'
 import { getActiveMistakeCount } from '@/features/mistakes/queries'
 import { getSidebarTags } from '@/features/tags/queries'
 import { COLOR_THEME_COOKIE, parseColorTheme } from '@/lib/color-theme'
+import { SIDEBAR_WIDTH_COOKIE, parseSidebarWidthCookie } from '@/lib/sidebar-layout'
+import type { Metadata } from 'next'
+import { Geist_Mono, Noto_Sans, Noto_Sans_JP } from 'next/font/google'
+import { cookies } from 'next/headers'
 import './globals.css'
 
 export const dynamic = 'force-dynamic'
@@ -55,6 +56,9 @@ export default async function RootLayout({
   ])
 
   const initialColorTheme = parseColorTheme(cookieStore.get(COLOR_THEME_COOKIE)?.value)
+  const sidebarStateCookie = cookieStore.get('sidebar_state')?.value
+  const initialSidebarOpen = sidebarStateCookie === undefined ? true : sidebarStateCookie === 'true'
+  const initialSidebarWidth = parseSidebarWidthCookie(cookieStore.get(SIDEBAR_WIDTH_COOKIE)?.value)
 
   return (
     <html
@@ -74,6 +78,8 @@ export default async function RootLayout({
             <TooltipProvider>
               <Toaster>
                 <AppShell
+                  initialSidebarOpen={initialSidebarOpen}
+                  initialSidebarWidth={initialSidebarWidth}
                   sidebarData={sidebarData}
                   tagData={tagData}
                   activeMistakeCount={mistakeCount.activeCount}

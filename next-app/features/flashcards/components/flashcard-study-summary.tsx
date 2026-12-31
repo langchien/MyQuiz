@@ -59,43 +59,57 @@ export function FlashcardStudySummary({
         </CardHeader>
 
         <CardContent className="flex flex-col gap-5">
-          <div className="border-border bg-muted/30 flex flex-col items-center gap-1 rounded-2xl border p-5 text-center">
-            <span className="text-muted-foreground text-xs font-medium uppercase">
-              Tỷ lệ nhớ ngay ở lượt đầu
-            </span>
-            <span className="text-4xl font-bold tracking-tight tabular-nums">
-              {stats.rememberedPercent}%
-            </span>
-            <span className="text-muted-foreground text-xs">
-              {stats.firstGoodCount + stats.firstHardCount} / {stats.totalUniqueCards} thẻ không cần
-              lặp lại
-            </span>
-          </div>
+          <Card size="sm" className="bg-muted/30 text-center">
+            <CardHeader className="items-center">
+              <CardDescription className="text-xs font-medium uppercase">
+                Tỷ lệ nhớ ngay ở lượt đầu
+              </CardDescription>
+              <CardTitle className="text-4xl font-bold tracking-tight tabular-nums">
+                {stats.rememberedPercent}%
+              </CardTitle>
+              <CardDescription className="text-xs">
+                {stats.firstGoodCount + stats.firstHardCount} / {stats.totalUniqueCards} thẻ không
+                cần lặp lại
+              </CardDescription>
+            </CardHeader>
+          </Card>
 
           <div className="grid gap-3 sm:grid-cols-3">
-            <div className="border-success/30 bg-success/10 flex flex-col gap-1 rounded-2xl border p-4">
-              <span className="text-success flex items-center gap-1.5 text-xs font-medium">
-                <CheckCircle2Icon className="size-3.5" aria-hidden="true" />
-                Đã nhớ (lượt đầu)
-              </span>
-              <span className="text-2xl font-bold tabular-nums">{stats.firstGoodCount}</span>
-            </div>
+            <Card size="sm" className="border-success/30 bg-success/10">
+              <CardHeader>
+                <CardDescription className="text-success flex items-center gap-1.5 text-xs font-medium">
+                  <CheckCircle2Icon className="size-3.5" aria-hidden="true" />
+                  Đã nhớ (lượt đầu)
+                </CardDescription>
+                <CardTitle className="text-2xl font-bold tabular-nums">
+                  {stats.firstGoodCount}
+                </CardTitle>
+              </CardHeader>
+            </Card>
 
-            <div className="border-warning/30 bg-warning/10 flex flex-col gap-1 rounded-2xl border p-4">
-              <span className="text-warning flex items-center gap-1.5 text-xs font-medium">
-                <HelpCircleIcon className="size-3.5" aria-hidden="true" />
-                Mơ hồ (lượt đầu)
-              </span>
-              <span className="text-2xl font-bold tabular-nums">{stats.firstHardCount}</span>
-            </div>
+            <Card size="sm" className="border-warning/30 bg-warning/10">
+              <CardHeader>
+                <CardDescription className="text-warning flex items-center gap-1.5 text-xs font-medium">
+                  <HelpCircleIcon className="size-3.5" aria-hidden="true" />
+                  Mơ hồ (lượt đầu)
+                </CardDescription>
+                <CardTitle className="text-2xl font-bold tabular-nums">
+                  {stats.firstHardCount}
+                </CardTitle>
+              </CardHeader>
+            </Card>
 
-            <div className="border-destructive/30 bg-destructive/10 flex flex-col gap-1 rounded-2xl border p-4">
-              <span className="text-destructive flex items-center gap-1.5 text-xs font-medium">
-                <RotateCcwIcon className="size-3.5" aria-hidden="true" />
-                Chưa nhớ (đã lặp lại)
-              </span>
-              <span className="text-2xl font-bold tabular-nums">{stats.firstAgainCount}</span>
-            </div>
+            <Card size="sm" className="border-destructive/30 bg-destructive/10">
+              <CardHeader>
+                <CardDescription className="text-destructive flex items-center gap-1.5 text-xs font-medium">
+                  <RotateCcwIcon className="size-3.5" aria-hidden="true" />
+                  Chưa nhớ (đã lặp lại)
+                </CardDescription>
+                <CardTitle className="text-2xl font-bold tabular-nums">
+                  {stats.firstAgainCount}
+                </CardTitle>
+              </CardHeader>
+            </Card>
           </div>
         </CardContent>
 

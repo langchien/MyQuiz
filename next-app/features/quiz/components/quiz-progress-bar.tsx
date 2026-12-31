@@ -3,6 +3,7 @@
 import { useEffect, useRef } from 'react'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
+import { ScrollArea, ScrollBar } from '@/components/ui/scroll-area'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
 import { cn } from '@/lib/utils'
 import { getQuestionOutcome } from '../engine'
@@ -83,59 +84,63 @@ export function QuizProgressBar({
         ) : null}
       </div>
 
-      <div
-        className="flex items-center gap-1 overflow-x-auto px-0.5 py-1.5"
-        role="group"
-        aria-label="Tiến độ các câu hỏi"
-      >
-        {questions.map((question, index) => {
-          const answer = answersByQuestionId[question.id]
-          const outcome = getQuestionOutcome(answer)
-          const isCurrent = index === currentIndex
-          const isLocked = index > highestReachableIndex
-          const tooltipText = isLocked
-            ? `Câu ${index + 1} · Chưa mở khóa`
-            : outcome === 'wrong' && answer?.usedHint
-              ? `Câu ${index + 1} · Sai (có gợi ý)`
-              : `Câu ${index + 1} · ${OUTCOME_LABEL[outcome]}`
+      <ScrollArea className="w-full">
+        <div
+          className="flex items-center gap-1 px-0.5 py-1.5"
+          role="group"
+          aria-label="Tiến độ các câu hỏi"
+        >
+          {questions.map((question, index) => {
+            const answer = answersByQuestionId[question.id]
+            const outcome = getQuestionOutcome(answer)
+            const isCurrent = index === currentIndex
+            const isLocked = index > highestReachableIndex
+            const tooltipText = isLocked
+              ? `Câu ${index + 1} · Chưa mở khóa`
+              : outcome === 'wrong' && answer?.usedHint
+                ? `Câu ${index + 1} · Sai (có gợi ý)`
+                : `Câu ${index + 1} · ${OUTCOME_LABEL[outcome]}`
 
-          return (
-            <Tooltip key={question.id}>
-              <TooltipTrigger
-                render={
-                  <Button
-                    ref={(el) => {
-                      if (el) {
-                        segmentRefs.current.set(index, el)
-                      } else {
-                        segmentRefs.current.delete(index)
-                      }
-                    }}
-                    type="button"
-                    variant="link"
-                    size="xs"
-                    aria-label={tooltipText}
-                    aria-current={isCurrent ? 'step' : undefined}
-                    aria-disabled={isLocked ? 'true' : undefined}
-                    onClick={() => {
-                      if (!isLocked) {
-                        onSelectQuestion(index)
-                      }
-                    }}
-                    className={cn(
-                      'h-2.5 min-w-5 flex-1 rounded-full p-0 no-underline transition-all hover:no-underline',
-                      OUTCOME_STYLE[outcome],
-                      isCurrent && 'ring-primary ring-offset-background ring-2 ring-offset-2',
-                      isLocked && 'cursor-default opacity-50 hover:opacity-50 active:translate-y-0',
-                    )}
-                  />
-                }
-              />
-              <TooltipContent>{tooltipText}</TooltipContent>
-            </Tooltip>
-          )
-        })}
-      </div>
+            return (
+              <Tooltip key={question.id}>
+                <TooltipTrigger
+                  render={
+                    <Button
+                      ref={(el) => {
+                        if (el) {
+                          segmentRefs.current.set(index, el)
+                        } else {
+                          segmentRefs.current.delete(index)
+                        }
+                      }}
+                      type="button"
+                      variant="ghost"
+                      size="xs"
+                      aria-label={tooltipText}
+                      aria-current={isCurrent ? 'step' : undefined}
+                      aria-disabled={isLocked ? 'true' : undefined}
+                      onClick={() => {
+                        if (!isLocked) {
+                          onSelectQuestion(index)
+                        }
+                      }}
+                      className={cn(
+                        'h-2.5 min-w-5 flex-1 rounded-full p-0 transition-all',
+                        OUTCOME_STYLE[outcome],
+                        isCurrent && 'ring-primary ring-offset-background ring-2 ring-offset-2',
+                        isLocked &&
+                          'cursor-default opacity-50 hover:opacity-50 active:translate-y-0',
+                      )}
+                    />
+                  }
+                />
+                <TooltipContent>{tooltipText}</TooltipContent>
+              </Tooltip>
+            )
+          })}
+        </div>
+        <ScrollBar orientation="horizontal" />
+      </ScrollArea>
 
       <div className="text-muted-foreground flex flex-wrap items-center gap-x-4 gap-y-1 text-xs">
         <div className="flex items-center gap-1.5">

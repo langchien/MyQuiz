@@ -1,14 +1,26 @@
 'use client'
 
-import { ChevronDownIcon, ChevronsDownUpIcon, ChevronsUpDownIcon, FilterIcon } from 'lucide-react'
+import { ChevronsDownUpIcon, ChevronsUpDownIcon, FilterIcon } from 'lucide-react'
 import { useMemo, useState } from 'react'
+import {
+  Accordion,
+  AccordionContent,
+  AccordionItem,
+  AccordionTrigger,
+} from '@/components/ui/accordion'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
-import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/components/ui/collapsible'
+import {
+  Card,
+  CardAction,
+  CardContent,
+  CardDescription,
+  CardHeader,
+  CardTitle,
+} from '@/components/ui/card'
 import { Empty, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from '@/components/ui/empty'
+import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group'
 import { getQuestionTypeShortLabel } from '@/lib/question-types'
-import { cn } from '@/lib/utils'
 import { filterSummaryReviewItems } from '../engine'
 import type { PracticeQuestion, QuizSummaryReviewItem, SummaryReviewFilter } from '../schemas'
 import { QuizSummaryReviewDetail } from './quiz-summary-review-detail'
@@ -30,30 +42,22 @@ function summarizeQuestionPreview(content: string): string {
 
 function OutcomeBadge({ item }: { item: QuizSummaryReviewItem }) {
   if (item.outcome === 'correct') {
-    return (
-      <Badge className="bg-success/15 text-success border-success/30 border">Đúng hoàn toàn</Badge>
-    )
+    return <Badge variant="success">Đúng hoàn toàn</Badge>
   }
   if (item.outcome === 'correct_with_hint') {
-    return (
-      <Badge className="bg-warning/15 text-warning border-warning/30 border">Đúng có gợi ý</Badge>
-    )
+    return <Badge variant="warning">Đúng có gợi ý</Badge>
   }
   return (
     <div className="flex flex-wrap items-center gap-1.5">
       <Badge variant="destructive">Làm sai</Badge>
-      {item.answer.usedHint ? (
-        <Badge variant="outline" className="border-warning/40 text-warning">
-          Có gợi ý
-        </Badge>
-      ) : null}
+      {item.answer.usedHint ? <Badge variant="warning">Có gợi ý</Badge> : null}
     </div>
   )
 }
 
 export function QuizSummaryReviewList({ items, onEditQuestion }: QuizSummaryReviewListProps) {
   const [filter, setFilter] = useState<SummaryReviewFilter>('all')
-  const [openQuestionIds, setOpenQuestionIds] = useState<ReadonlySet<string>>(() => new Set())
+  const [openQuestionIds, setOpenQuestionIds] = useState<string[]>([])
 
   const counts = useMemo(() => {
     let wrong = 0
@@ -80,91 +84,79 @@ export function QuizSummaryReviewList({ items, onEditQuestion }: QuizSummaryRevi
 
   const filteredItems = useMemo(() => filterSummaryReviewItems(items, filter), [items, filter])
 
+  const openIdSet = useMemo(() => new Set(openQuestionIds), [openQuestionIds])
   const allFilteredOpen =
-    filteredItems.length > 0 && filteredItems.every((item) => openQuestionIds.has(item.question.id))
-
-  const handleToggleQuestion = (questionId: string, open: boolean) => {
-    setOpenQuestionIds((prev) => {
-      const next = new Set(prev)
-      if (open) next.add(questionId)
-      else next.delete(questionId)
-      return next
-    })
-  }
+    filteredItems.length > 0 && filteredItems.every((item) => openIdSet.has(item.question.id))
 
   const handleToggleAll = () => {
-    setOpenQuestionIds((prev) => {
-      const next = new Set(prev)
-      if (allFilteredOpen) {
-        for (const item of filteredItems) next.delete(item.question.id)
-      } else {
-        for (const item of filteredItems) next.add(item.question.id)
-      }
-      return next
-    })
+    if (allFilteredOpen) {
+      const filteredSet = new Set(filteredItems.map((item) => item.question.id))
+      setOpenQuestionIds((prev) => prev.filter((id) => !filteredSet.has(id)))
+    } else {
+      const nextSet = new Set(openQuestionIds)
+      for (const item of filteredItems) nextSet.add(item.question.id)
+      setOpenQuestionIds([...nextSet])
+    }
   }
 
   return (
     <Card className="mx-auto w-full max-w-3xl">
-      <CardHeader className="flex flex-col gap-4">
-        <div className="flex flex-wrap items-start justify-between gap-3">
-          <div className="flex flex-col gap-1">
-            <CardTitle className="text-lg font-semibold tracking-tight">
-              Xem lại nhanh từng câu
-            </CardTitle>
-            <CardDescription>
-              Mở từng câu để đối chiếu câu trả lời của bạn, đáp án đúng và giải thích.
-            </CardDescription>
-          </div>
+      <CardHeader>
+        <CardTitle className="text-lg font-semibold tracking-tight">
+          Xem lại nhanh từng câu
+        </CardTitle>
+        <CardDescription>
+          Mở từng câu để đối chiếu câu trả lời của bạn, đáp án đúng và giải thích.
+        </CardDescription>
 
-          {filteredItems.length > 0 ? (
+        {filteredItems.length > 0 ? (
+          <CardAction>
             <Button type="button" variant="outline" size="sm" onClick={handleToggleAll}>
               {allFilteredOpen ? (
                 <>
-                  <ChevronsDownUpIcon data-icon="inline-start" />
+                  <ChevronsDownUpIcon data-icon="inline-start" aria-hidden="true" />
                   Thu gọn tất cả
                 </>
               ) : (
                 <>
-                  <ChevronsUpDownIcon data-icon="inline-start" />
+                  <ChevronsUpDownIcon data-icon="inline-start" aria-hidden="true" />
                   Mở tất cả
                 </>
               )}
             </Button>
-          ) : null}
-        </div>
+          </CardAction>
+        ) : null}
+      </CardHeader>
 
-        <div className="flex flex-wrap items-center gap-2">
+      <CardContent className="flex flex-col gap-4">
+        <ToggleGroup
+          value={[filter]}
+          onValueChange={(values) => {
+            const next = values[0] as SummaryReviewFilter | undefined
+            if (next) setFilter(next)
+          }}
+          variant="outline"
+          size="sm"
+          spacing={2}
+          aria-label="Lọc danh sách câu hỏi xem lại"
+          className="flex-wrap"
+        >
           {filterOptions.map((option) => {
             const isActive = filter === option.value
             return (
-              <Button
-                key={option.value}
-                type="button"
-                size="sm"
-                variant={isActive ? 'default' : 'outline'}
-                aria-pressed={isActive}
-                onClick={() => setFilter(option.value)}
-                className="tabular-nums"
-              >
+              <ToggleGroupItem key={option.value} value={option.value} className="gap-1.5 tabular-nums">
                 <span>{option.label}</span>
-                <span
-                  className={cn(
-                    'rounded-full px-1.5 text-[11px] font-semibold',
-                    isActive
-                      ? 'bg-primary-foreground/20 text-primary-foreground'
-                      : 'bg-muted text-muted-foreground',
-                  )}
+                <Badge
+                  variant={isActive ? 'brand' : 'secondary'}
+                  className="h-4 px-1.5 text-[11px] tabular-nums"
                 >
                   {option.count}
-                </span>
-              </Button>
+                </Badge>
+              </ToggleGroupItem>
             )
           })}
-        </div>
-      </CardHeader>
+        </ToggleGroup>
 
-      <CardContent className="flex flex-col gap-2.5">
         {filteredItems.length === 0 ? (
           <Empty className="border-border border py-10">
             <EmptyHeader>
@@ -178,61 +170,47 @@ export function QuizSummaryReviewList({ items, onEditQuestion }: QuizSummaryRevi
             </EmptyHeader>
           </Empty>
         ) : (
-          filteredItems.map((item) => {
-            const isOpen = openQuestionIds.has(item.question.id)
-            const previewText = summarizeQuestionPreview(item.question.content)
-            return (
-              <Collapsible
-                key={item.question.id}
-                open={isOpen}
-                onOpenChange={(open) => handleToggleQuestion(item.question.id, open)}
-                className="border-border bg-card overflow-hidden rounded-2xl border"
-              >
-                <CollapsibleTrigger
-                  render={
-                    <Button
-                      type="button"
-                      variant="ghost"
-                      className="h-auto w-full items-start justify-between gap-3 rounded-none px-4 py-3 text-left whitespace-normal"
-                    />
-                  }
-                >
-                  <div className="flex min-w-0 flex-1 flex-col gap-1.5">
-                    <div className="flex flex-wrap items-center gap-2">
-                      <span className="text-muted-foreground text-xs font-semibold tabular-nums">
-                        Câu {item.questionNumber}
-                      </span>
-                      <Badge variant="outline" className="text-[11px]">
-                        {getQuestionTypeShortLabel(item.question.type)}
-                      </Badge>
-                      <OutcomeBadge item={item} />
-                      {item.question.sourceQuizSetTitle ? (
-                        <Badge
-                          variant="secondary"
-                          className="max-w-48 truncate"
-                          title={item.question.sourceQuizSetTitle}
-                        >
-                          {item.question.sourceQuizSetTitle}
+          <Accordion
+            multiple
+            value={openQuestionIds}
+            onValueChange={(values) => setOpenQuestionIds(values.map(String))}
+          >
+            {filteredItems.map((item) => {
+              const previewText = summarizeQuestionPreview(item.question.content)
+              return (
+                <AccordionItem key={item.question.id} value={item.question.id}>
+                  <AccordionTrigger className="hover:no-underline">
+                    <div className="flex min-w-0 flex-1 flex-col gap-1.5">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <span className="text-muted-foreground text-xs font-semibold tabular-nums">
+                          Câu {item.questionNumber}
+                        </span>
+                        <Badge variant="outline">
+                          {getQuestionTypeShortLabel(item.question.type)}
                         </Badge>
-                      ) : null}
+                        <OutcomeBadge item={item} />
+                        {item.question.sourceQuizSetTitle ? (
+                          <Badge
+                            variant="secondary"
+                            className="max-w-48 truncate"
+                            title={item.question.sourceQuizSetTitle}
+                          >
+                            {item.question.sourceQuizSetTitle}
+                          </Badge>
+                        ) : null}
+                      </div>
+                      <p className="text-foreground line-clamp-2 text-sm font-medium">
+                        {previewText || `Câu hỏi ${item.questionNumber}`}
+                      </p>
                     </div>
-                    <p className="text-foreground line-clamp-2 text-sm font-medium">
-                      {previewText || `Câu hỏi ${item.questionNumber}`}
-                    </p>
-                  </div>
-                  <ChevronDownIcon
-                    className={cn(
-                      'text-muted-foreground mt-1 size-4 shrink-0 transition-transform',
-                      isOpen && 'rotate-180',
-                    )}
-                  />
-                </CollapsibleTrigger>
-                <CollapsibleContent>
-                  <QuizSummaryReviewDetail item={item} onEditQuestion={onEditQuestion} />
-                </CollapsibleContent>
-              </Collapsible>
-            )
-          })
+                  </AccordionTrigger>
+                  <AccordionContent>
+                    <QuizSummaryReviewDetail item={item} onEditQuestion={onEditQuestion} />
+                  </AccordionContent>
+                </AccordionItem>
+              )
+            })}
+          </Accordion>
         )}
       </CardContent>
     </Card>

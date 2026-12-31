@@ -13,6 +13,7 @@ import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import {
   DropdownMenu,
+  DropdownMenuCheckboxItem,
   DropdownMenuContent,
   DropdownMenuGroup,
   DropdownMenuItem,
@@ -20,6 +21,7 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu'
+import { Kbd, KbdGroup } from '@/components/ui/kbd'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
 import type { FlashcardStudyMode } from '../schemas'
 
@@ -101,8 +103,10 @@ export function FlashcardStudyHeader({
                 <DropdownMenuContent align="end" className="w-72">
                   <DropdownMenuGroup>
                     <DropdownMenuLabel>Tùy chọn phiên học</DropdownMenuLabel>
-                    <DropdownMenuSeparator />
-                    <DropdownMenuItem onClick={onToggleShuffle}>
+                    <DropdownMenuCheckboxItem
+                      checked={shuffleCards}
+                      onCheckedChange={onToggleShuffle}
+                    >
                       <ShuffleIcon aria-hidden="true" />
                       <div className="flex min-w-0 flex-1 flex-col">
                         <span>Đảo thứ tự thẻ</span>
@@ -110,9 +114,12 @@ export function FlashcardStudyHeader({
                           {shuffleCards ? 'Đang bật' : 'Đang tắt'} · Khởi động lại phiên
                         </span>
                       </div>
-                    </DropdownMenuItem>
+                    </DropdownMenuCheckboxItem>
                     {mode === 'free' ? (
-                      <DropdownMenuItem onClick={onToggleUpdateSrs}>
+                      <DropdownMenuCheckboxItem
+                        checked={updateSrsEnabled}
+                        onCheckedChange={onToggleUpdateSrs}
+                      >
                         <SlidersHorizontalIcon aria-hidden="true" />
                         <div className="flex min-w-0 flex-1 flex-col">
                           <span>Cập nhật lịch SRS khi ôn tự do</span>
@@ -122,8 +129,11 @@ export function FlashcardStudyHeader({
                               : 'Đang tắt (chỉ ôn thử)'}
                           </span>
                         </div>
-                      </DropdownMenuItem>
+                      </DropdownMenuCheckboxItem>
                     ) : null}
+                  </DropdownMenuGroup>
+                  <DropdownMenuSeparator />
+                  <DropdownMenuGroup>
                     <DropdownMenuItem onClick={onRestart}>
                       <RotateCcwIcon aria-hidden="true" />
                       <span>Học lại phiên từ đầu</span>
@@ -146,15 +156,39 @@ export function FlashcardStudyHeader({
                   <KeyboardIcon aria-hidden="true" />
                 </TooltipTrigger>
                 <TooltipContent side="bottom" align="end" className="max-w-xs">
-                  <div className="flex flex-col gap-1">
+                  <div className="flex flex-col gap-1.5">
                     <p className="font-medium">Phím tắt học Flashcard</p>
-                    <div className="flex flex-col gap-0.5 text-[11px] opacity-90">
-                      <span>Space / Enter: Lật thẻ</span>
-                      <span>H: Mở / ẩn gợi ý (khi có)</span>
-                      <span>C: Xem / ẩn các phương án (khi có)</span>
-                      <span>1: Chưa nhớ (lặp lại cuối phiên)</span>
-                      <span>2: Mơ hồ · 3: Đã nhớ</span>
-                      <span>E: Sửa nhanh thẻ độc lập</span>
+                    <div className="flex flex-col gap-1 text-[11px] opacity-90">
+                      <span className="flex items-center gap-1.5">
+                        <KbdGroup>
+                          <Kbd>Space</Kbd>
+                          <Kbd>Enter</Kbd>
+                        </KbdGroup>
+                        <span>Lật thẻ</span>
+                      </span>
+                      <span className="flex items-center gap-1.5">
+                        <Kbd>H</Kbd>
+                        <span>Mở / ẩn gợi ý (khi có)</span>
+                      </span>
+                      <span className="flex items-center gap-1.5">
+                        <Kbd>C</Kbd>
+                        <span>Xem / ẩn các phương án (khi có)</span>
+                      </span>
+                      <span className="flex items-center gap-1.5">
+                        <Kbd>1</Kbd>
+                        <span>Chưa nhớ (lặp lại cuối phiên)</span>
+                      </span>
+                      <span className="flex items-center gap-1.5">
+                        <KbdGroup>
+                          <Kbd>2</Kbd>
+                          <Kbd>3</Kbd>
+                        </KbdGroup>
+                        <span>Mơ hồ · Đã nhớ</span>
+                      </span>
+                      <span className="flex items-center gap-1.5">
+                        <Kbd>E</Kbd>
+                        <span>Sửa nhanh thẻ độc lập</span>
+                      </span>
                     </div>
                   </div>
                 </TooltipContent>

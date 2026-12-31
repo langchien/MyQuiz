@@ -20,8 +20,18 @@ import {
   CardHeader,
   CardTitle,
 } from '@/components/ui/card'
+import {
+  Empty,
+  EmptyContent,
+  EmptyDescription,
+  EmptyHeader,
+  EmptyMedia,
+  EmptyTitle,
+} from '@/components/ui/empty'
 import { Field, FieldDescription, FieldGroup, FieldLabel } from '@/components/ui/field'
 import { Input } from '@/components/ui/input'
+import { Kbd, KbdGroup } from '@/components/ui/kbd'
+import { Spinner } from '@/components/ui/spinner'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { Textarea } from '@/components/ui/textarea'
 import { cn } from '@/lib/utils'
@@ -163,8 +173,8 @@ export function JsonInputStep({
                   <FieldLabel htmlFor={textareaId}>Nội dung JSON bộ đề</FieldLabel>
                   <div className="flex flex-wrap items-center gap-1.5">
                     {sourceFileName ? (
-                      <Badge variant="secondary" className="gap-1">
-                        <FileJsonIcon aria-hidden="true" />
+                      <Badge variant="secondary">
+                        <FileJsonIcon data-icon="inline-start" aria-hidden="true" />
                         {sourceFileName}
                       </Badge>
                     ) : null}
@@ -199,7 +209,11 @@ export function JsonInputStep({
                   Tự động nhận diện bộ đề Trắc nghiệm (4 dạng bài), bộ thẻ Flashcard và nhánh thư
                   mục. Bạn có thể dán nguyên phản hồi của Gemini kể cả khi có khung mã{' '}
                   <span className="font-mono">```json</span>, rồi bấm{' '}
-                  <span className="font-mono">Ctrl+Enter</span> để xem trước nhanh.
+                  <KbdGroup className="align-middle">
+                    <Kbd>Ctrl</Kbd>
+                    <Kbd>Enter</Kbd>
+                  </KbdGroup>{' '}
+                  để xem trước nhanh.
                 </FieldDescription>
               </Field>
             </FieldGroup>
@@ -215,7 +229,7 @@ export function JsonInputStep({
               onChange={handleFileInputChange}
             />
 
-            <div
+            <Empty
               onDragOver={(event) => {
                 event.preventDefault()
                 setIsDragging(true)
@@ -223,46 +237,49 @@ export function JsonInputStep({
               onDragLeave={() => setIsDragging(false)}
               onDrop={handleDrop}
               className={cn(
-                'flex flex-col items-center justify-center gap-3 rounded-2xl border border-dashed p-8 text-center transition-colors sm:p-10',
+                'gap-3 rounded-2xl border p-8 transition-colors sm:p-10',
                 isDragging ? 'border-primary bg-accent/50' : 'border-border bg-muted/30',
               )}
             >
-              <div className="bg-background border-border flex size-12 items-center justify-center rounded-2xl border">
-                <FileJsonIcon className="text-muted-foreground size-6" aria-hidden="true" />
-              </div>
-
-              <div className="flex flex-col gap-1">
-                <p className="text-sm font-medium">
+              <EmptyHeader className="gap-1">
+                <EmptyMedia variant="icon">
+                  <FileJsonIcon aria-hidden="true" />
+                </EmptyMedia>
+                <EmptyTitle className="text-sm font-medium">
                   {isDragging
                     ? 'Thả tệp .json vào đây để đọc ngay'
                     : 'Kéo thả tệp .json vào đây hoặc bấm nút chọn tệp'}
-                </p>
-                <p className="text-muted-foreground text-xs">
+                </EmptyTitle>
+                <EmptyDescription className="text-xs">
                   Chấp nhận tệp <span className="font-mono">.json</span> chuẩn UTF-8: bộ đề Trắc
                   nghiệm / bộ thẻ Flashcard lẻ (≤ 2 MB) hoặc nhánh thư mục xuất từ GeminiQuiz (≤ 10
                   MB).
-                </p>
-              </div>
+                </EmptyDescription>
+              </EmptyHeader>
 
-              <div className="flex flex-wrap items-center justify-center gap-2">
+              <EmptyContent className="gap-2">
                 <Button
                   type="button"
                   variant="outline"
                   disabled={isReadingFile}
                   onClick={() => fileInputRef.current?.click()}
                 >
-                  <UploadIcon data-icon="inline-start" aria-hidden="true" />
+                  {isReadingFile ? (
+                    <Spinner data-icon="inline-start" />
+                  ) : (
+                    <UploadIcon data-icon="inline-start" aria-hidden="true" />
+                  )}
                   {isReadingFile ? 'Đang đọc tệp...' : 'Chọn file .json từ máy'}
                 </Button>
-              </div>
 
-              {sourceFileName ? (
-                <Badge variant="secondary" className="gap-1">
-                  <FileJsonIcon aria-hidden="true" />
-                  Đã tải: {sourceFileName}
-                </Badge>
-              ) : null}
-            </div>
+                {sourceFileName ? (
+                  <Badge variant="secondary">
+                    <FileJsonIcon data-icon="inline-start" aria-hidden="true" />
+                    Đã tải: {sourceFileName}
+                  </Badge>
+                ) : null}
+              </EmptyContent>
+            </Empty>
 
             {fileError ? (
               <Alert variant="destructive">
@@ -275,7 +292,7 @@ export function JsonInputStep({
         </Tabs>
       </CardContent>
 
-      <CardFooter className="flex flex-wrap items-center justify-between gap-2 border-t pt-4">
+      <CardFooter className="flex flex-wrap items-center justify-between gap-2 border-t">
         <Button
           type="button"
           variant="ghost"

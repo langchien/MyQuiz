@@ -11,7 +11,15 @@ import {
   XCircleIcon,
 } from 'lucide-react'
 import { Badge } from '@/components/ui/badge'
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
+import {
+  Card,
+  CardAction,
+  CardContent,
+  CardDescription,
+  CardHeader,
+  CardTitle,
+} from '@/components/ui/card'
+import { Item, ItemActions, ItemContent, ItemMedia, ItemTitle } from '@/components/ui/item'
 import type { StatsOverviewSummary, StatsTimeRange } from '../schemas'
 
 export interface StatsOverviewCardsProps {
@@ -51,13 +59,13 @@ export function StatsOverviewCards({ overview, range }: StatsOverviewCardsProps)
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
         <Card>
           <CardHeader className="pb-2">
-            <div className="flex items-center justify-between gap-2">
-              <CardDescription>Phiên đã hoàn thành</CardDescription>
+            <CardDescription>Phiên đã hoàn thành</CardDescription>
+            <CardTitle className="text-2xl tabular-nums">{overview.totalAttempts}</CardTitle>
+            <CardAction>
               <span className="bg-info/12 text-info flex size-8 shrink-0 items-center justify-center rounded-xl">
                 <ClipboardCheckIcon className="size-4" aria-hidden="true" />
               </span>
-            </div>
-            <CardTitle className="text-2xl tabular-nums">{overview.totalAttempts}</CardTitle>
+            </CardAction>
           </CardHeader>
           <CardContent className="text-muted-foreground text-xs">
             {buildSourceBreakdownLabel(overview)}
@@ -66,15 +74,15 @@ export function StatsOverviewCards({ overview, range }: StatsOverviewCardsProps)
 
         <Card>
           <CardHeader className="pb-2">
-            <div className="flex items-center justify-between gap-2">
-              <CardDescription>Tổng câu đã luyện</CardDescription>
-              <span className="bg-brand-soft text-brand flex size-8 shrink-0 items-center justify-center rounded-xl">
-                <LayersIcon className="size-4" aria-hidden="true" />
-              </span>
-            </div>
+            <CardDescription>Tổng câu đã luyện</CardDescription>
             <CardTitle className="text-2xl tabular-nums">
               {overview.totalQuestionsAnswered}
             </CardTitle>
+            <CardAction>
+              <span className="bg-brand-soft text-brand flex size-8 shrink-0 items-center justify-center rounded-xl">
+                <LayersIcon className="size-4" aria-hidden="true" />
+              </span>
+            </CardAction>
           </CardHeader>
           <CardContent className="text-muted-foreground text-xs tabular-nums">
             {overview.totalAttempts > 0
@@ -85,15 +93,15 @@ export function StatsOverviewCards({ overview, range }: StatsOverviewCardsProps)
 
         <Card>
           <CardHeader className="pb-2">
-            <div className="flex items-center justify-between gap-2">
-              <CardDescription>Tự làm đúng (không gợi ý)</CardDescription>
-              <span className="bg-success/12 text-success flex size-8 shrink-0 items-center justify-center rounded-xl">
-                <CheckCircle2Icon className="size-4" aria-hidden="true" />
-              </span>
-            </div>
+            <CardDescription>Tự làm đúng (không gợi ý)</CardDescription>
             <CardTitle className="text-2xl tabular-nums">
               {overview.independentAccuracyPercent}%
             </CardTitle>
+            <CardAction>
+              <span className="bg-success/12 text-success flex size-8 shrink-0 items-center justify-center rounded-xl">
+                <CheckCircle2Icon className="size-4" aria-hidden="true" />
+              </span>
+            </CardAction>
           </CardHeader>
           <CardContent className="text-muted-foreground text-xs tabular-nums">
             Tổng đúng (gồm gợi ý): {overview.accuracyPercent}% ({totalCorrect}/
@@ -107,8 +115,9 @@ export function StatsOverviewCards({ overview, range }: StatsOverviewCardsProps)
         >
           <Card className="group-hover:border-brand-border group-hover:bg-brand-soft/35 h-full transition-colors">
             <CardHeader className="pb-2">
-              <div className="flex items-center justify-between gap-2">
-                <CardDescription>Kho câu sai hiện tại</CardDescription>
+              <CardDescription>Kho câu sai hiện tại</CardDescription>
+              <CardTitle className="text-2xl tabular-nums">{overview.activeMistakeCount}</CardTitle>
+              <CardAction>
                 <span
                   className={
                     overview.activeMistakeCount > 0
@@ -118,8 +127,7 @@ export function StatsOverviewCards({ overview, range }: StatsOverviewCardsProps)
                 >
                   <BookXIcon className="size-4" aria-hidden="true" />
                 </span>
-              </div>
-              <CardTitle className="text-2xl tabular-nums">{overview.activeMistakeCount}</CardTitle>
+              </CardAction>
             </CardHeader>
             <CardContent className="text-muted-foreground flex items-center justify-between gap-2 text-xs tabular-nums">
               <span>
@@ -139,18 +147,16 @@ export function StatsOverviewCards({ overview, range }: StatsOverviewCardsProps)
       {overview.totalQuestionsAnswered > 0 ? (
         <Card>
           <CardHeader className="pb-2">
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <div>
-                <CardTitle className="text-base">Phân bố 3 nhóm kết quả</CardTitle>
-                <CardDescription>
-                  Tách bạch rõ câu tự làm đúng, câu cần mở gợi ý và câu làm sai (
-                  {getRangeHintLabel(range)}).
-                </CardDescription>
-              </div>
+            <CardTitle className="text-base">Phân bố 3 nhóm kết quả</CardTitle>
+            <CardDescription>
+              Tách bạch rõ câu tự làm đúng, câu cần mở gợi ý và câu làm sai (
+              {getRangeHintLabel(range)}).
+            </CardDescription>
+            <CardAction>
               <Badge variant="secondary" className="tabular-nums">
                 {overview.totalQuestionsAnswered} lượt trả lời
               </Badge>
-            </div>
+            </CardAction>
           </CardHeader>
           <CardContent className="flex flex-col gap-4">
             <div
@@ -191,40 +197,58 @@ export function StatsOverviewCards({ overview, range }: StatsOverviewCardsProps)
             </div>
 
             <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
-              <div className="border-success/30 bg-success/10 flex items-center justify-between gap-2 rounded-xl border px-4 py-3">
-                <div className="text-success flex items-center gap-2 text-xs font-medium">
-                  <CheckCircle2Icon className="size-4 shrink-0" aria-hidden="true" />
-                  <span>Đúng hoàn toàn</span>
-                </div>
-                <div className="text-success flex items-baseline gap-1.5 tabular-nums">
+              <Item
+                variant="outline"
+                size="sm"
+                className="border-success/30 bg-success/10 rounded-xl px-4 py-3"
+              >
+                <ItemMedia variant="icon" className="text-success">
+                  <CheckCircle2Icon aria-hidden="true" />
+                </ItemMedia>
+                <ItemContent>
+                  <ItemTitle className="text-success text-xs font-medium">Đúng hoàn toàn</ItemTitle>
+                </ItemContent>
+                <ItemActions className="text-success items-baseline gap-1.5 tabular-nums">
                   <span className="text-lg font-bold">{overview.correctWithoutHintCount}</span>
                   <span className="text-xs font-medium">
                     ({overview.independentAccuracyPercent}%)
                   </span>
-                </div>
-              </div>
+                </ItemActions>
+              </Item>
 
-              <div className="border-warning/30 bg-warning/10 flex items-center justify-between gap-2 rounded-xl border px-4 py-3">
-                <div className="text-warning flex items-center gap-2 text-xs font-medium">
-                  <LightbulbIcon className="size-4 shrink-0" aria-hidden="true" />
-                  <span>Đúng nhờ gợi ý</span>
-                </div>
-                <div className="text-warning flex items-baseline gap-1.5 tabular-nums">
+              <Item
+                variant="outline"
+                size="sm"
+                className="border-warning/30 bg-warning/10 rounded-xl px-4 py-3"
+              >
+                <ItemMedia variant="icon" className="text-warning">
+                  <LightbulbIcon aria-hidden="true" />
+                </ItemMedia>
+                <ItemContent>
+                  <ItemTitle className="text-warning text-xs font-medium">Đúng nhờ gợi ý</ItemTitle>
+                </ItemContent>
+                <ItemActions className="text-warning items-baseline gap-1.5 tabular-nums">
                   <span className="text-lg font-bold">{overview.correctWithHintCount}</span>
                   <span className="text-xs font-medium">({overview.hintRatePercent}%)</span>
-                </div>
-              </div>
+                </ItemActions>
+              </Item>
 
-              <div className="border-destructive/30 bg-destructive/10 flex items-center justify-between gap-2 rounded-xl border px-4 py-3">
-                <div className="text-destructive flex items-center gap-2 text-xs font-medium">
-                  <XCircleIcon className="size-4 shrink-0" aria-hidden="true" />
-                  <span>Làm sai</span>
-                </div>
-                <div className="text-destructive flex items-baseline gap-1.5 tabular-nums">
+              <Item
+                variant="outline"
+                size="sm"
+                className="border-destructive/30 bg-destructive/10 rounded-xl px-4 py-3"
+              >
+                <ItemMedia variant="icon" className="text-destructive">
+                  <XCircleIcon aria-hidden="true" />
+                </ItemMedia>
+                <ItemContent>
+                  <ItemTitle className="text-destructive text-xs font-medium">Làm sai</ItemTitle>
+                </ItemContent>
+                <ItemActions className="text-destructive items-baseline gap-1.5 tabular-nums">
                   <span className="text-lg font-bold">{overview.wrongCount}</span>
                   <span className="text-xs font-medium">({overview.wrongRatePercent}%)</span>
-                </div>
-              </div>
+                </ItemActions>
+              </Item>
             </div>
           </CardContent>
         </Card>

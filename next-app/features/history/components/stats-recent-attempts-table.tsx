@@ -11,16 +11,37 @@ import {
   ArrowDownIcon,
   ArrowUpDownIcon,
   ArrowUpIcon,
-  ChevronLeftIcon,
-  ChevronRightIcon,
+  FilterXIcon,
   HistoryIcon,
   SearchIcon,
   XIcon,
 } from 'lucide-react'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
-import { Input } from '@/components/ui/input'
+import {
+  Card,
+  CardAction,
+  CardContent,
+  CardDescription,
+  CardHeader,
+  CardTitle,
+} from '@/components/ui/card'
+import { Empty, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from '@/components/ui/empty'
+import {
+  InputGroup,
+  InputGroupAddon,
+  InputGroupButton,
+  InputGroupInput,
+} from '@/components/ui/input-group'
+import {
+  Pagination,
+  PaginationContent,
+  PaginationEllipsis,
+  PaginationItem,
+  PaginationLink,
+  PaginationNext,
+  PaginationPrevious,
+} from '@/components/ui/pagination'
 import {
   Select,
   SelectContent,
@@ -37,6 +58,7 @@ import {
   TableHeader,
   TableRow,
 } from '@/components/ui/table'
+import { cn } from '@/lib/utils'
 import type { RecentAttemptItem, StatsSourceFilter } from '../schemas'
 import { filterRecentAttempts } from '../stats-logic'
 import {
@@ -57,6 +79,27 @@ const PAGE_SIZE_ITEMS = [
   { value: '50', label: '50 / trang' },
 ]
 
+function buildPageSlots(currentPage: number, totalPages: number): Array<number | 'ellipsis'> {
+  if (totalPages <= 5) return Array.from({ length: totalPages }, (_, idx) => idx)
+  const slots: Array<number | 'ellipsis'> = [0]
+  if (currentPage > 2) slots.push('ellipsis')
+  for (let i = Math.max(1, currentPage - 1); i <= Math.min(totalPages - 2, currentPage + 1); i += 1) {
+    slots.push(i)
+  }
+  if (currentPage < totalPages - 3) slots.push('ellipsis')
+  slots.push(totalPages - 1)
+  return slots
+}
+
+function isStatsSourceFilter(value: string | null): value is StatsSourceFilter {
+  return (
+    value === 'ALL' ||
+    value === 'QUIZ_SET' ||
+    value === 'CUSTOM_PRACTICE' ||
+    value === 'MISTAKE_REVIEW'
+  )
+}
+
 export interface StatsRecentAttemptsTableProps {
   attempts: readonly RecentAttemptItem[]
   totalAttemptsInRange: number
@@ -75,16 +118,12 @@ export function StatsRecentAttemptsTable({
   const [sourceFilter, setSourceFilter] = React.useState<StatsSourceFilter>(initialSourceFilter)
   const [query, setQuery] = React.useState(initialQuery)
   const [sorting, setSorting] = React.useState<SortingState>([{ id: 'completedAt', desc: true }])
-  const [pagination, setPagination] = React.useState<PaginationState>({
-    pageIndex: 0,
-    pageSize: 10,
-  })
+  const [pagination, setPagination] = React.useState<PaginationState>({ pageIndex: 0, pageSize: 10 })
 
   const filteredData = React.useMemo(
     () => filterRecentAttempts(attempts, { source: sourceFilter, query }),
     [attempts, sourceFilter, query],
   )
-
   const columns = React.useMemo(() => createRecentAttemptColumns(), [])
 
   const handleSortingChange = React.useCallback((updater: Updater<SortingState>) => {
@@ -100,10 +139,7 @@ export function StatsRecentAttemptsTable({
     columns,
     getRowId: (row) => row.id,
     autoResetPageIndex: true,
-    state: {
-      sorting,
-      pagination,
-    },
+    state: { sorting, pagination },
     onSortingChange: handleSortingChange,
     onPaginationChange: setPagination,
   })
@@ -113,56 +149,60 @@ export function StatsRecentAttemptsTable({
   const currentPageSize = table.state.pagination.pageSize
   const visibleRows = table.getRowModel().rows
   const hasFilters = sourceFilter !== 'ALL' || query.trim().length > 0
+  const canPrev = table.getCanPreviousPage()
+  const canNext = table.getCanNextPage()
+  const pageSlots = buildPageSlots(currentPageIndex, pageCount)
 
   return (
     <Card>
       <CardHeader className="pb-3">
-        <div className="flex flex-wrap items-start justify-between gap-3">
-          <div className="flex flex-col gap-1">
-            <CardTitle className="flex items-center gap-2 text-base">
-              <HistoryIcon className="text-muted-foreground size-4" aria-hidden="true" />
-              <span>Lịch sử các phiên làm bài gần đây</span>
-            </CardTitle>
-            <CardDescription className="tabular-nums">
-              {truncated
-                ? `Hiển thị ${attempts.length} phiên gần nhất trong tổng số ${totalAttemptsInRange} phiên.`
-                : `Tổng cộng ${attempts.length} phiên hoàn thành trong giai đoạn đang xem.`}
-            </CardDescription>
-          </div>
+        <CardTitle className="flex items-center gap-2 text-base">
+          <HistoryIcon className="text-muted-foreground size-4" aria-hidden="true" />
+          <span>Lịch sử các phiên làm bài gần đây</span>
+        </CardTitle>
+        <CardDescription className="tabular-nums">
+          {truncated
+            ? `Hiển thị ${attempts.length} phiên gần nhất trong tổng số ${totalAttemptsInRange} phiên.`
+            : `Tổng cộng ${attempts.length} phiên hoàn thành trong giai đoạn đang xem.`}
+        </CardDescription>
+        <CardAction>
           <Badge variant="secondary" className="tabular-nums">
             {filteredData.length} phiên khớp lọc
           </Badge>
-        </div>
+        </CardAction>
       </CardHeader>
 
       <CardContent className="flex flex-col gap-4">
         <div className="flex flex-wrap items-center gap-2.5">
-          <div className="relative min-w-52 flex-1">
-            <SearchIcon
-              className="text-muted-foreground pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2"
-              aria-hidden="true"
-            />
-            <Input
+          <InputGroup className="min-w-52 flex-1">
+            <InputGroupAddon align="inline-start">
+              <SearchIcon aria-hidden="true" />
+            </InputGroupAddon>
+            <InputGroupInput
               value={query}
               onChange={(event) => setQuery(event.target.value)}
               placeholder="Tìm theo tên bộ đề hoặc nguồn phiên..."
               aria-label="Tìm lịch sử phiên làm bài"
-              className="pl-9"
             />
-          </div>
+            {query.length > 0 ? (
+              <InputGroupAddon align="inline-end">
+                <InputGroupButton
+                  type="button"
+                  size="icon-xs"
+                  aria-label="Xóa từ khóa tìm kiếm"
+                  onClick={() => setQuery('')}
+                >
+                  <XIcon aria-hidden="true" />
+                </InputGroupButton>
+              </InputGroupAddon>
+            ) : null}
+          </InputGroup>
 
           <Select
             items={SOURCE_FILTER_ITEMS}
             value={sourceFilter}
             onValueChange={(value) => {
-              if (
-                value === 'ALL' ||
-                value === 'QUIZ_SET' ||
-                value === 'CUSTOM_PRACTICE' ||
-                value === 'MISTAKE_REVIEW'
-              ) {
-                setSourceFilter(value)
-              }
+              if (isStatsSourceFilter(value)) setSourceFilter(value)
             }}
           >
             <SelectTrigger className="w-44" aria-label="Lọc theo loại phiên">
@@ -196,9 +236,17 @@ export function StatsRecentAttemptsTable({
         </div>
 
         {filteredData.length === 0 ? (
-          <div className="border-border text-muted-foreground rounded-xl border border-dashed px-4 py-8 text-center text-sm">
-            Không có phiên làm bài nào khớp với bộ lọc hiện tại.
-          </div>
+          <Empty className="border-border border py-8">
+            <EmptyHeader>
+              <EmptyMedia variant="icon">
+                <FilterXIcon aria-hidden="true" />
+              </EmptyMedia>
+              <EmptyTitle className="text-base">Không có phiên khớp bộ lọc</EmptyTitle>
+              <EmptyDescription>
+                Không có phiên làm bài nào khớp với bộ lọc hiện tại.
+              </EmptyDescription>
+            </EmptyHeader>
+          </Empty>
         ) : (
           <>
             <div className="border-border overflow-hidden rounded-xl border">
@@ -286,28 +334,61 @@ export function StatsRecentAttemptsTable({
                   </SelectContent>
                 </Select>
 
-                <div className="flex items-center gap-1">
-                  <Button
-                    type="button"
-                    variant="outline"
-                    size="sm"
-                    disabled={!table.getCanPreviousPage()}
-                    onClick={() => table.previousPage()}
-                  >
-                    <ChevronLeftIcon data-icon="inline-start" aria-hidden="true" />
-                    Trước
-                  </Button>
-                  <Button
-                    type="button"
-                    variant="outline"
-                    size="sm"
-                    disabled={!table.getCanNextPage()}
-                    onClick={() => table.nextPage()}
-                  >
-                    Sau
-                    <ChevronRightIcon data-icon="inline-end" aria-hidden="true" />
-                  </Button>
-                </div>
+                <Pagination className="mx-0 w-auto">
+                  <PaginationContent>
+                    <PaginationItem>
+                      <PaginationPrevious
+                        href="#"
+                        text="Trước"
+                        aria-label="Trang trước"
+                        aria-disabled={!canPrev}
+                        tabIndex={canPrev ? undefined : -1}
+                        className={cn(!canPrev && 'pointer-events-none opacity-50')}
+                        onClick={(event) => {
+                          event.preventDefault()
+                          if (canPrev) table.previousPage()
+                        }}
+                      />
+                    </PaginationItem>
+
+                    {pageSlots.map((slot, idx) =>
+                      slot === 'ellipsis' ? (
+                        <PaginationItem key={`ellipsis-${idx}`}>
+                          <PaginationEllipsis />
+                        </PaginationItem>
+                      ) : (
+                        <PaginationItem key={slot} className="hidden sm:block">
+                          <PaginationLink
+                            href="#"
+                            isActive={slot === currentPageIndex}
+                            className="tabular-nums"
+                            onClick={(event) => {
+                              event.preventDefault()
+                              table.setPageIndex(slot)
+                            }}
+                          >
+                            {slot + 1}
+                          </PaginationLink>
+                        </PaginationItem>
+                      ),
+                    )}
+
+                    <PaginationItem>
+                      <PaginationNext
+                        href="#"
+                        text="Sau"
+                        aria-label="Trang sau"
+                        aria-disabled={!canNext}
+                        tabIndex={canNext ? undefined : -1}
+                        className={cn(!canNext && 'pointer-events-none opacity-50')}
+                        onClick={(event) => {
+                          event.preventDefault()
+                          if (canNext) table.nextPage()
+                        }}
+                      />
+                    </PaginationItem>
+                  </PaginationContent>
+                </Pagination>
               </div>
             </div>
           </>

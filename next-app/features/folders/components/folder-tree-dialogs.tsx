@@ -1,17 +1,10 @@
 'use client'
 
 import { useRouter } from 'next/navigation'
-import {
-  CreateFlashcardDeckDialog,
-  DeleteFlashcardDeckDialog,
-  MoveFlashcardDeckDialog,
-  type DeleteFlashcardDeckTarget,
-  type MoveFlashcardDeckTarget,
-} from '@/features/flashcards/public-client'
+import { CreateFlashcardDeckDialog } from '@/features/flashcards/public-client'
 import type { SidebarTagItem } from '@/features/tags/public-client'
 import type { DeleteFolderResult, FolderTreeNode } from '../schemas'
 import { DeleteFolderDialog, type DeleteFolderTarget } from './delete-folder-dialog'
-import { DeleteQuizSetDialog, type DeleteQuizSetTarget } from './delete-quiz-set-dialog'
 import { FolderFormDialog } from './folder-form-dialog'
 import { MoveItemDialog, type MoveItemTarget } from './move-item-dialog'
 
@@ -25,10 +18,7 @@ export type FolderSidebarDialogState =
       subtreeQuizSetIds: string[]
       subtreeDeckIds: string[]
     }
-  | { kind: 'delete-quiz-set'; target: DeleteQuizSetTarget }
   | { kind: 'create-deck'; folderId: string }
-  | { kind: 'move-deck'; target: MoveFlashcardDeckTarget }
-  | { kind: 'delete-deck'; target: DeleteFlashcardDeckTarget }
   | null
 
 export interface FolderTreeDialogsProps {
@@ -36,8 +26,6 @@ export interface FolderTreeDialogsProps {
   onClose: () => void
   tree: FolderTreeNode[]
   availableTags: readonly SidebarTagItem[]
-  activeQuizSetId: string | null
-  activeFlashcardDeckId: string | null
   onExpandFolder: (folderId: string | null) => void
   onFolderDeleted: (
     result: DeleteFolderResult,
@@ -50,8 +38,6 @@ export function FolderTreeDialogs({
   onClose,
   tree,
   availableTags,
-  activeQuizSetId,
-  activeFlashcardDeckId,
   onExpandFolder,
   onFolderDeleted,
 }: FolderTreeDialogsProps) {
@@ -96,18 +82,6 @@ export function FolderTreeDialogs({
         onDeleted={onFolderDeleted}
       />
 
-      <DeleteQuizSetDialog
-        open={dialogState?.kind === 'delete-quiz-set'}
-        onOpenChange={(open) => {
-          if (!open) onClose()
-        }}
-        target={dialogState?.kind === 'delete-quiz-set' ? dialogState.target : null}
-        onDeleted={(deleted) => {
-          if (activeQuizSetId === deleted.id) router.push(`/folders/${deleted.folderId}`)
-          router.refresh()
-        }}
-      />
-
       <CreateFlashcardDeckDialog
         open={dialogState?.kind === 'create-deck'}
         onOpenChange={(open) => {
@@ -116,33 +90,6 @@ export function FolderTreeDialogs({
         tree={tree}
         availableTags={availableTags}
         defaultFolderId={dialogState?.kind === 'create-deck' ? dialogState.folderId : null}
-      />
-
-      <MoveFlashcardDeckDialog
-        open={dialogState?.kind === 'move-deck'}
-        onOpenChange={(open) => {
-          if (!open) onClose()
-        }}
-        tree={tree}
-        target={dialogState?.kind === 'move-deck' ? dialogState.target : null}
-        onMoved={(destinationFolderId) => {
-          onExpandFolder(destinationFolderId)
-          router.refresh()
-        }}
-      />
-
-      <DeleteFlashcardDeckDialog
-        open={dialogState?.kind === 'delete-deck'}
-        onOpenChange={(open) => {
-          if (!open) onClose()
-        }}
-        target={dialogState?.kind === 'delete-deck' ? dialogState.target : null}
-        onDeleted={(deleted) => {
-          if (activeFlashcardDeckId === deleted.id) {
-            router.push(`/flashcards/folders/${deleted.folderId}`)
-          }
-          router.refresh()
-        }}
       />
     </>
   )

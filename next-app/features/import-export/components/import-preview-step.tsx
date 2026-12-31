@@ -9,11 +9,18 @@ import {
   SparklesIcon,
   TriangleAlertIcon,
 } from 'lucide-react'
-import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert'
+import { Alert, AlertAction, AlertDescription, AlertTitle } from '@/components/ui/alert'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
-import { Field, FieldDescription, FieldError, FieldGroup, FieldLabel } from '@/components/ui/field'
+import {
+  Field,
+  FieldDescription,
+  FieldError,
+  FieldGroup,
+  FieldLabel,
+  FieldTitle,
+} from '@/components/ui/field'
 import { Input } from '@/components/ui/input'
 import {
   Select,
@@ -137,8 +144,8 @@ export function ImportPreviewStep({
           {sourceFileName ? <Badge variant="secondary">{sourceFileName}</Badge> : null}
 
           {report.extraction.strippedCodeFence ? (
-            <Badge variant="outline" className="gap-1">
-              <SparklesIcon aria-hidden="true" />
+            <Badge variant="outline">
+              <SparklesIcon data-icon="inline-start" aria-hidden="true" />
               Đã tự bóc khung mã Markdown
             </Badge>
           ) : null}
@@ -187,13 +194,13 @@ export function ImportPreviewStep({
 
         <CardContent className="flex flex-col gap-4">
           {folderOptions.length === 0 ? (
-            <Alert className="border-warning/40 bg-warning/10">
-              <TriangleAlertIcon className="text-warning" />
+            <Alert variant="warning">
+              <TriangleAlertIcon />
               <AlertTitle>Kho đề chưa có thư mục nào</AlertTitle>
-              <AlertDescription className="flex flex-wrap items-center justify-between gap-2">
-                <span>
-                  Mỗi bộ đề cần thuộc về một thư mục. Hãy tạo nhanh thư mục đầu tiên ngay tại đây.
-                </span>
+              <AlertDescription>
+                Mỗi bộ đề cần thuộc về một thư mục. Hãy tạo nhanh thư mục đầu tiên ngay tại đây.
+              </AlertDescription>
+              <AlertAction>
                 <Button
                   type="button"
                   size="sm"
@@ -204,12 +211,12 @@ export function ImportPreviewStep({
                   <FolderPlusIcon data-icon="inline-start" aria-hidden="true" />
                   Tạo thư mục đầu tiên
                 </Button>
-              </AlertDescription>
+              </AlertAction>
             </Alert>
           ) : null}
 
           <FieldGroup>
-            <Field data-invalid={!selectedFolderId}>
+            <Field data-invalid={!selectedFolderId} data-disabled={isPending || folderOptions.length === 0}>
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <FieldLabel htmlFor={folderSelectId}>Thư mục đích</FieldLabel>
                 <Button
@@ -250,7 +257,7 @@ export function ImportPreviewStep({
               <FieldDescription>Mỗi bộ đề thuộc duy nhất một thư mục.</FieldDescription>
             </Field>
 
-            <Field data-invalid={valid && titleEmpty}>
+            <Field data-invalid={valid && titleEmpty} data-disabled={isPending || !valid}>
               <FieldLabel htmlFor={titleInputId}>Tên bộ đề</FieldLabel>
               <Input
                 id={titleInputId}
@@ -276,7 +283,7 @@ export function ImportPreviewStep({
               )}
             </Field>
 
-            <Field>
+            <Field data-disabled={isPending || !valid}>
               <FieldLabel htmlFor={descriptionInputId}>Mô tả (tùy chọn)</FieldLabel>
               <Textarea
                 id={descriptionInputId}
@@ -290,8 +297,8 @@ export function ImportPreviewStep({
               />
             </Field>
 
-            <Field>
-              <FieldLabel>Thẻ phân loại (Tag — tùy chọn)</FieldLabel>
+            <Field data-disabled={isPending || !valid}>
+              <FieldTitle>Thẻ phân loại (Tag — tùy chọn)</FieldTitle>
               <TagPickerField
                 availableTags={availableTags}
                 selectedTagIds={selectedTagIds}

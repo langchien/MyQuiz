@@ -13,8 +13,14 @@ import {
   PopoverTrigger,
 } from '@/components/ui/popover'
 import { Separator } from '@/components/ui/separator'
+import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
-import { COLOR_THEME_OPTIONS, DEFAULT_COLOR_THEME, getColorThemeOption } from '@/lib/color-theme'
+import {
+  COLOR_THEME_OPTIONS,
+  DEFAULT_COLOR_THEME,
+  getColorThemeOption,
+  isColorThemeId,
+} from '@/lib/color-theme'
 import { cn } from '@/lib/utils'
 
 export function ColorThemePicker() {
@@ -22,6 +28,13 @@ export function ColorThemePicker() {
   const [open, setOpen] = React.useState(false)
   const activeOption = getColorThemeOption(colorTheme)
   const isDefault = colorTheme === DEFAULT_COLOR_THEME
+
+  const handleThemeChange = (values: string[]) => {
+    const next = values[0]
+    if (next && isColorThemeId(next)) {
+      setColorTheme(next)
+    }
+  }
 
   return (
     <Popover open={open} onOpenChange={setOpen}>
@@ -58,22 +71,26 @@ export function ColorThemePicker() {
           </PopoverDescription>
         </PopoverHeader>
 
-        <div role="group" aria-label="Chọn bảng màu chủ đạo" className="grid grid-cols-2 gap-1.5">
+        <ToggleGroup
+          value={[colorTheme]}
+          onValueChange={handleThemeChange}
+          variant="outline"
+          size="sm"
+          spacing={2}
+          aria-label="Chọn bảng màu chủ đạo"
+          className="grid w-full grid-cols-2 gap-1.5"
+        >
           {COLOR_THEME_OPTIONS.map((option) => {
             const isActive = option.id === colorTheme
             return (
-              <Button
+              <ToggleGroupItem
                 key={option.id}
-                type="button"
-                variant="outline"
-                size="sm"
-                aria-pressed={isActive}
+                value={option.id}
                 title={option.description}
-                onClick={() => setColorTheme(option.id)}
                 className={cn(
-                  'h-8 justify-between gap-1.5 rounded-xl px-2.5 text-xs font-medium',
+                  'h-8 w-full justify-between gap-1.5 rounded-xl px-2.5 text-xs font-medium',
                   isActive
-                    ? 'border-brand-border bg-brand-soft text-brand hover:bg-brand-soft/80'
+                    ? 'border-brand-border bg-brand-soft text-brand hover:bg-brand-soft/80 aria-pressed:bg-brand-soft'
                     : 'hover:border-brand-border/70',
                 )}
               >
@@ -86,12 +103,12 @@ export function ColorThemePicker() {
                   <span className="truncate">{option.label}</span>
                 </span>
                 {isActive ? (
-                  <CheckIcon className="text-brand size-3.5 shrink-0" aria-hidden="true" />
+                  <CheckIcon className="text-brand shrink-0" data-icon="inline-end" aria-hidden="true" />
                 ) : null}
-              </Button>
+              </ToggleGroupItem>
             )
           })}
-        </div>
+        </ToggleGroup>
 
         <Separator />
 

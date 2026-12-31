@@ -103,16 +103,15 @@ export function FlashcardDeckTagBar({ deckId, tags, availableTags }: FlashcardDe
     <div className="flex flex-wrap items-center gap-2">
       {tags.length > 0 ? (
         tags.map((tag) => (
-          <Link
+          <Badge
             key={tag.id}
-            href={`/flashcards/tags/${tag.id}`}
-            className="focus-visible:ring-ring rounded-full outline-none focus-visible:ring-2"
+            variant="secondary"
+            render={<Link href={`/flashcards/tags/${tag.id}`} />}
+            className="hover:bg-accent transition-colors"
           >
-            <Badge variant="secondary" className="hover:bg-accent gap-1 transition-colors">
-              <HashIcon className="size-3" aria-hidden="true" />
-              {tag.name}
-            </Badge>
-          </Link>
+            <HashIcon data-icon="inline-start" aria-hidden="true" />
+            {tag.name}
+          </Badge>
         ))
       ) : (
         <span className="text-muted-foreground text-xs">Chưa gắn Tag nào</span>

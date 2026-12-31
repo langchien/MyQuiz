@@ -217,35 +217,41 @@ export function QuizSummaryView({
           </div>
 
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
-            <div className="border-success/30 bg-success/10 flex flex-col gap-1 rounded-2xl border p-4 text-center">
-              <div className="text-success flex items-center justify-center gap-1.5 text-xs font-medium">
-                <CheckCircle2Icon className="size-4" />
-                <span>Đúng hoàn toàn</span>
-              </div>
-              <p className="text-success text-2xl font-bold tabular-nums">
-                {summary.correctWithoutHintCount}
-              </p>
-            </div>
+            <Card size="sm" className="border-success/30 bg-success/10 border text-center shadow-none ring-0">
+              <CardHeader className="items-center justify-items-center gap-1">
+                <CardDescription className="text-success flex items-center justify-center gap-1.5 text-xs font-medium">
+                  <CheckCircle2Icon className="size-4" aria-hidden="true" />
+                  <span>Đúng hoàn toàn</span>
+                </CardDescription>
+                <CardTitle className="text-success text-2xl font-bold tabular-nums">
+                  {summary.correctWithoutHintCount}
+                </CardTitle>
+              </CardHeader>
+            </Card>
 
-            <div className="border-warning/30 bg-warning/10 flex flex-col gap-1 rounded-2xl border p-4 text-center">
-              <div className="text-warning flex items-center justify-center gap-1.5 text-xs font-medium">
-                <LightbulbIcon className="size-4" />
-                <span>Đúng có gợi ý</span>
-              </div>
-              <p className="text-warning text-2xl font-bold tabular-nums">
-                {summary.correctWithHintCount}
-              </p>
-            </div>
+            <Card size="sm" className="border-warning/30 bg-warning/10 border text-center shadow-none ring-0">
+              <CardHeader className="items-center justify-items-center gap-1">
+                <CardDescription className="text-warning flex items-center justify-center gap-1.5 text-xs font-medium">
+                  <LightbulbIcon className="size-4" aria-hidden="true" />
+                  <span>Đúng có gợi ý</span>
+                </CardDescription>
+                <CardTitle className="text-warning text-2xl font-bold tabular-nums">
+                  {summary.correctWithHintCount}
+                </CardTitle>
+              </CardHeader>
+            </Card>
 
-            <div className="border-destructive/30 bg-destructive/10 flex flex-col gap-1 rounded-2xl border p-4 text-center">
-              <div className="text-destructive flex items-center justify-center gap-1.5 text-xs font-medium">
-                <XCircleIcon className="size-4" />
-                <span>Làm sai</span>
-              </div>
-              <p className="text-destructive text-2xl font-bold tabular-nums">
-                {summary.wrongCount}
-              </p>
-            </div>
+            <Card size="sm" className="border-destructive/30 bg-destructive/10 border text-center shadow-none ring-0">
+              <CardHeader className="items-center justify-items-center gap-1">
+                <CardDescription className="text-destructive flex items-center justify-center gap-1.5 text-xs font-medium">
+                  <XCircleIcon className="size-4" aria-hidden="true" />
+                  <span>Làm sai</span>
+                </CardDescription>
+                <CardTitle className="text-destructive text-2xl font-bold tabular-nums">
+                  {summary.wrongCount}
+                </CardTitle>
+              </CardHeader>
+            </Card>
           </div>
 
           {saveStatus === 'saving' ? (
@@ -278,14 +284,13 @@ export function QuizSummaryView({
 
           {mistakeReviewFeedback ? (
             <Alert
+              variant={mistakeReviewFeedback.tone === 'success' ? 'success' : 'default'}
               className={
-                mistakeReviewFeedback.tone === 'success'
-                  ? 'border-success/40 bg-success/10'
-                  : 'border-border bg-muted/40'
+                mistakeReviewFeedback.tone !== 'success' ? 'border-border bg-muted/40' : undefined
               }
             >
               {mistakeReviewFeedback.tone === 'success' ? (
-                <CheckCircle2Icon className="text-success" />
+                <CheckCircle2Icon />
               ) : (
                 <LightbulbIcon className="text-warning" />
               )}

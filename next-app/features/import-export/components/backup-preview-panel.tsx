@@ -15,6 +15,15 @@ import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/components/ui/collapsible'
+import { Separator } from '@/components/ui/separator'
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from '@/components/ui/table'
 import type { FullBackupValidationResult } from '@/lib/export-json-schema'
 import { formatImageByteSize } from '@/lib/image-upload-config'
 import { cn } from '@/lib/utils'
@@ -96,8 +105,8 @@ export function BackupPreviewPanel({
     <div className="flex flex-col gap-4">
       <div className="flex flex-wrap items-center gap-2">
         {sourceFileName ? (
-          <Badge variant="secondary" className="gap-1">
-            <FileJsonIcon className="size-3.5" aria-hidden="true" />
+          <Badge variant="secondary">
+            <FileJsonIcon data-icon="inline-start" aria-hidden="true" />
             {sourceFileName}
           </Badge>
         ) : null}
@@ -113,21 +122,21 @@ export function BackupPreviewPanel({
         ) : null}
 
         {validation.assetSummary && validation.assetSummary.embeddedAssets > 0 ? (
-          <Badge variant="outline" className="gap-1">
-            <ImageIcon className="size-3.5" aria-hidden="true" />
+          <Badge variant="outline">
+            <ImageIcon data-icon="inline-start" aria-hidden="true" />
             Kèm {validation.assetSummary.embeddedAssets} ảnh (
             {formatImageByteSize(validation.assetSummary.embeddedBytes)})
           </Badge>
         ) : null}
 
         {validation.valid ? (
-          <Badge variant="secondary" className="text-success gap-1">
-            <ShieldCheckIcon className="size-3.5" aria-hidden="true" />
+          <Badge variant="success">
+            <ShieldCheckIcon data-icon="inline-start" aria-hidden="true" />
             Hợp lệ — Toàn vẹn khóa ngoại
           </Badge>
         ) : (
-          <Badge variant="destructive" className="gap-1">
-            <AlertCircleIcon className="size-3.5" aria-hidden="true" />
+          <Badge variant="destructive">
+            <AlertCircleIcon data-icon="inline-start" aria-hidden="true" />
             {validation.totalErrorCount} lỗi dữ liệu
           </Badge>
         )}
@@ -156,8 +165,9 @@ export function BackupPreviewPanel({
             </ul>
             {overflowErrors.length > 0 ? (
               <Collapsible open={showAllErrors} onOpenChange={setShowAllErrors}>
-                <CollapsibleContent>
-                  <ul className="border-destructive/20 mt-1 flex flex-col gap-1 border-t pt-1 text-xs">
+                <CollapsibleContent className="flex flex-col gap-1 pt-1">
+                  <Separator className="bg-destructive/20" />
+                  <ul className="flex flex-col gap-1 pt-1 text-xs">
                     {overflowErrors.map((issue, idx) => (
                       <li key={`${issue.code}-more-${idx}`} className="leading-relaxed">
                         {issue.path ? (
@@ -200,28 +210,29 @@ export function BackupPreviewPanel({
             </CardDescription>
           </CardHeader>
           <CardContent>
-            <div className="border-border overflow-hidden rounded-xl border text-sm">
-              <div className="bg-muted/60 text-muted-foreground grid grid-cols-3 gap-2 px-3 py-2 text-xs font-medium">
-                <span>Hạng mục</span>
-                <span className="text-right">Trong tệp Backup</span>
-                <span className="text-right">Kho hiện tại</span>
-              </div>
-              <div className="divide-border divide-y">
-                {comparisonRows.map((row) => (
-                  <div
-                    key={row.label}
-                    className="bg-background grid grid-cols-3 items-center gap-2 px-3 py-2 text-xs sm:text-sm"
-                  >
-                    <span className="font-medium">{row.label}</span>
-                    <span className="text-right font-mono tabular-nums">
-                      {row.backup.toLocaleString('vi-VN')}
-                    </span>
-                    <span className="text-muted-foreground text-right font-mono tabular-nums">
-                      {row.current.toLocaleString('vi-VN')}
-                    </span>
-                  </div>
-                ))}
-              </div>
+            <div className="border-border bg-background overflow-hidden rounded-xl border">
+              <Table>
+                <TableHeader className="bg-muted/60">
+                  <TableRow>
+                    <TableHead className="text-xs">Hạng mục</TableHead>
+                    <TableHead className="text-right text-xs">Trong tệp Backup</TableHead>
+                    <TableHead className="text-right text-xs">Kho hiện tại</TableHead>
+                  </TableRow>
+                </TableHeader>
+                <TableBody>
+                  {comparisonRows.map((row) => (
+                    <TableRow key={row.label}>
+                      <TableCell className="text-xs font-medium sm:text-sm">{row.label}</TableCell>
+                      <TableCell className="text-right font-mono text-xs tabular-nums sm:text-sm">
+                        {row.backup.toLocaleString('vi-VN')}
+                      </TableCell>
+                      <TableCell className="text-muted-foreground text-right font-mono text-xs tabular-nums sm:text-sm">
+                        {row.current.toLocaleString('vi-VN')}
+                      </TableCell>
+                    </TableRow>
+                  ))}
+                </TableBody>
+              </Table>
             </div>
           </CardContent>
         </Card>
@@ -230,8 +241,8 @@ export function BackupPreviewPanel({
       {validation.valid &&
       validation.assetSummary &&
       validation.assetSummary.missingEmbeddedAssets > 0 ? (
-        <Alert className="border-warning/40 bg-warning/10">
-          <InfoIcon className="text-warning" />
+        <Alert variant="warning">
+          <InfoIcon />
           <AlertTitle className="text-xs font-medium">
             Có {validation.assetSummary.missingEmbeddedAssets} đường dẫn ảnh cục bộ không được nhúng
             trong tệp sao lưu
@@ -245,8 +256,8 @@ export function BackupPreviewPanel({
       ) : null}
 
       {restoreResult ? (
-        <Alert className="border-success/40 bg-success/10">
-          <CheckCircle2Icon className="text-success" />
+        <Alert variant="success">
+          <CheckCircle2Icon />
           <AlertTitle>
             Khôi phục thành công (
             {restoreResult.mode === 'replace' ? 'Thay thế toàn bộ' : 'Gộp an toàn'})

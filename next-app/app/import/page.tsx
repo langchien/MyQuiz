@@ -4,6 +4,7 @@ import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert'
 import {
   Breadcrumb,
   BreadcrumbItem,
+  BreadcrumbLink,
   BreadcrumbList,
   BreadcrumbPage,
   BreadcrumbSeparator,
@@ -45,27 +46,29 @@ export default async function ImportPage({
         <Breadcrumb>
           <BreadcrumbList>
             <BreadcrumbItem>
-              <Link
-                href={initialPromptDomain === 'flashcards' ? '/flashcards' : '/'}
-                className="hover:text-foreground transition-colors"
+              <BreadcrumbLink
+                render={<Link href={initialPromptDomain === 'flashcards' ? '/flashcards' : '/'} />}
               >
                 {initialPromptDomain === 'flashcards' ? 'Flashcard' : 'Kho đề'}
-              </Link>
+              </BreadcrumbLink>
             </BreadcrumbItem>
             {requestedFolder ? (
               <>
                 <BreadcrumbSeparator />
                 <BreadcrumbItem>
-                  <Link
-                    href={
-                      initialPromptDomain === 'flashcards'
-                        ? `/flashcards/folders/${requestedFolder.id}`
-                        : `/folders/${requestedFolder.id}`
+                  <BreadcrumbLink
+                    render={
+                      <Link
+                        href={
+                          initialPromptDomain === 'flashcards'
+                            ? `/flashcards/folders/${requestedFolder.id}`
+                            : `/folders/${requestedFolder.id}`
+                        }
+                      />
                     }
-                    className="hover:text-foreground transition-colors"
                   >
                     {requestedFolder.name}
-                  </Link>
+                  </BreadcrumbLink>
                 </BreadcrumbItem>
               </>
             ) : null}

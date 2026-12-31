@@ -1,3 +1,4 @@
+import * as React from 'react'
 import Link from 'next/link'
 import { notFound } from 'next/navigation'
 import {
@@ -14,12 +15,20 @@ import { Badge } from '@/components/ui/badge'
 import {
   Breadcrumb,
   BreadcrumbItem,
+  BreadcrumbLink,
   BreadcrumbList,
   BreadcrumbPage,
   BreadcrumbSeparator,
 } from '@/components/ui/breadcrumb'
 import { Button } from '@/components/ui/button'
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
+import {
+  Card,
+  CardAction,
+  CardContent,
+  CardDescription,
+  CardHeader,
+  CardTitle,
+} from '@/components/ui/card'
 import {
   Empty,
   EmptyContent,
@@ -28,6 +37,7 @@ import {
   EmptyMedia,
   EmptyTitle,
 } from '@/components/ui/empty'
+import { Item, ItemContent, ItemTitle } from '@/components/ui/item'
 import { Separator } from '@/components/ui/separator'
 import { ZoomableImage } from '@/components/zoomable-image'
 import { FlashcardDeckDetailActions } from '@/features/flashcards/components/flashcard-deck-detail-actions'
@@ -35,6 +45,7 @@ import { FlashcardDeckTagBar } from '@/features/flashcards/components/flashcard-
 import { getFlashcardDeckDetail } from '@/features/flashcards/queries'
 import { getSidebarFolderTree } from '@/features/folders/queries'
 import { getSidebarTags } from '@/features/tags/queries'
+import { getFlashcardStatusBadgeVariant } from '@/lib/semantic-badges'
 
 export const dynamic = 'force-dynamic'
 
@@ -72,22 +83,17 @@ export default async function FlashcardDeckDetailPage({
         <Breadcrumb>
           <BreadcrumbList>
             <BreadcrumbItem>
-              <Link href="/flashcards" className="hover:text-foreground transition-colors">
-                Flashcard
-              </Link>
+              <BreadcrumbLink render={<Link href="/flashcards" />}>Flashcard</BreadcrumbLink>
             </BreadcrumbItem>
             {detail.ancestors.map((ancestor) => (
-              <span key={ancestor.id} className="contents">
+              <React.Fragment key={ancestor.id}>
                 <BreadcrumbSeparator />
                 <BreadcrumbItem>
-                  <Link
-                    href={`/flashcards/folders/${ancestor.id}`}
-                    className="hover:text-foreground transition-colors"
-                  >
+                  <BreadcrumbLink render={<Link href={`/flashcards/folders/${ancestor.id}`} />}>
                     {ancestor.name}
-                  </Link>
+                  </BreadcrumbLink>
                 </BreadcrumbItem>
-              </span>
+              </React.Fragment>
             ))}
             <BreadcrumbSeparator />
             <BreadcrumbItem>
@@ -204,73 +210,70 @@ export default async function FlashcardDeckDetailPage({
             {detail.cards.map((card, index) => (
               <Card key={card.id}>
                 <CardHeader className="pb-2">
-                  <div className="flex flex-wrap items-center justify-between gap-2">
-                    <div className="flex flex-wrap items-center gap-2">
-                      <Badge variant="outline" className="font-mono text-xs tabular-nums">
-                        Thẻ {index + 1}
-                      </Badge>
-                      <Badge
-                        variant={card.progress.status === 'MASTERED' ? 'secondary' : 'outline'}
-                        className={
-                          card.progress.status === 'MASTERED' ? 'text-success text-xs' : 'text-xs'
-                        }
-                      >
-                        {STATUS_LABELS[card.progress.status]}
-                      </Badge>
-                      {card.progress.isDue ? (
-                        <Badge variant="secondary" className="text-warning text-xs">
-                          Đến hạn
-                        </Badge>
-                      ) : card.progress.dueAt ? (
-                        <span className="text-muted-foreground text-xs">
-                          Ôn lại: {dateFormatter.format(new Date(card.progress.dueAt))}
-                        </span>
-                      ) : null}
-                    </div>
+                  <div className="flex flex-wrap items-center gap-2">
+                    <Badge variant="outline" className="font-mono tabular-nums">
+                      Thẻ {index + 1}
+                    </Badge>
+                    <Badge variant={getFlashcardStatusBadgeVariant(card.progress.status)}>
+                      {STATUS_LABELS[card.progress.status]}
+                    </Badge>
+                    {card.progress.isDue ? (
+                      <Badge variant="warning">Đến hạn</Badge>
+                    ) : card.progress.dueAt ? (
+                      <span className="text-muted-foreground text-xs">
+                        Ôn lại: {dateFormatter.format(new Date(card.progress.dueAt))}
+                      </span>
+                    ) : null}
+                  </div>
 
-                    <div className="flex items-center gap-1.5">
+                  {card.hint || card.frontImageUrl || card.backImageUrl ? (
+                    <CardAction className="flex items-center gap-1.5">
                       {card.hint ? (
-                        <Badge variant="outline" className="gap-1 text-xs">
-                          <LightbulbIcon className="size-3" aria-hidden="true" />
+                        <Badge variant="outline">
+                          <LightbulbIcon data-icon="inline-start" aria-hidden="true" />
                           Gợi ý
                         </Badge>
                       ) : null}
                       {card.frontImageUrl || card.backImageUrl ? (
-                        <Badge variant="outline" className="gap-1 text-xs">
-                          <ImageIcon className="size-3" aria-hidden="true" />
+                        <Badge variant="outline">
+                          <ImageIcon data-icon="inline-start" aria-hidden="true" />
                           Ảnh
                         </Badge>
                       ) : null}
-                    </div>
-                  </div>
+                    </CardAction>
+                  ) : null}
                 </CardHeader>
                 <CardContent className="grid gap-4 sm:grid-cols-2">
-                  <div className="border-border bg-muted/20 flex flex-col gap-2 rounded-xl border p-3.5">
-                    <span className="text-muted-foreground text-[11px] font-medium uppercase">
-                      Mặt trước
-                    </span>
-                    <MarkdownContent content={card.front} compact />
-                    {card.frontImageUrl ? (
-                      <ZoomableImage
-                        src={card.frontImageUrl}
-                        alt={`Ảnh mặt trước thẻ ${index + 1}`}
-                        size="thumbnail"
-                      />
-                    ) : null}
-                  </div>
-                  <div className="border-border bg-muted/20 flex flex-col gap-2 rounded-xl border p-3.5">
-                    <span className="text-muted-foreground text-[11px] font-medium uppercase">
-                      Mặt sau
-                    </span>
-                    <MarkdownContent content={card.back} compact />
-                    {card.backImageUrl ? (
-                      <ZoomableImage
-                        src={card.backImageUrl}
-                        alt={`Ảnh mặt sau thẻ ${index + 1}`}
-                        size="thumbnail"
-                      />
-                    ) : null}
-                  </div>
+                  <Item variant="muted" size="sm" className="border-border items-start border">
+                    <ItemContent className="gap-2">
+                      <ItemTitle className="text-muted-foreground text-[11px] uppercase">
+                        Mặt trước
+                      </ItemTitle>
+                      <MarkdownContent content={card.front} compact />
+                      {card.frontImageUrl ? (
+                        <ZoomableImage
+                          src={card.frontImageUrl}
+                          alt={`Ảnh mặt trước thẻ ${index + 1}`}
+                          size="thumbnail"
+                        />
+                      ) : null}
+                    </ItemContent>
+                  </Item>
+                  <Item variant="muted" size="sm" className="border-border items-start border">
+                    <ItemContent className="gap-2">
+                      <ItemTitle className="text-muted-foreground text-[11px] uppercase">
+                        Mặt sau
+                      </ItemTitle>
+                      <MarkdownContent content={card.back} compact />
+                      {card.backImageUrl ? (
+                        <ZoomableImage
+                          src={card.backImageUrl}
+                          alt={`Ảnh mặt sau thẻ ${index + 1}`}
+                          size="thumbnail"
+                        />
+                      ) : null}
+                    </ItemContent>
+                  </Item>
                 </CardContent>
               </Card>
             ))}

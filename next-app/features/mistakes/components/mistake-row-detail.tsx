@@ -10,8 +10,11 @@ import {
   RotateCcwIcon,
 } from 'lucide-react'
 import { MarkdownContent } from '@/components/markdown-content'
+import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
+import { Card, CardAction, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
+import { Item, ItemActions, ItemContent, ItemGroup, ItemMedia } from '@/components/ui/item'
 import { Separator } from '@/components/ui/separator'
 import { Spinner } from '@/components/ui/spinner'
 import { ZoomableImage } from '@/components/zoomable-image'
@@ -105,124 +108,127 @@ export function MistakeRowDetail({
         </div>
       </div>
 
-      <div className="border-border bg-card flex flex-col gap-3 rounded-xl border p-4">
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <span className="text-muted-foreground text-xs font-medium tracking-wide uppercase">
+      <Card size="sm" className="shadow-none">
+        <CardHeader>
+          <CardTitle className="text-muted-foreground text-xs font-medium tracking-wide uppercase">
             Nội dung câu hỏi
-          </span>
-          <Badge variant="outline" className="text-xs">
-            {getQuestionTypeShortLabel(question.type)}
-          </Badge>
-        </div>
-        <MarkdownContent content={question.content} className="text-sm leading-relaxed" />
-        <ZoomableImage src={question.imageUrl} alt="Hình ảnh minh họa câu hỏi" size="compact" />
-      </div>
+          </CardTitle>
+          <CardAction>
+            <Badge variant="outline">{getQuestionTypeShortLabel(question.type)}</Badge>
+          </CardAction>
+        </CardHeader>
+        <CardContent className="flex flex-col gap-3">
+          <MarkdownContent content={question.content} className="text-sm leading-relaxed" />
+          <ZoomableImage src={question.imageUrl} alt="Hình ảnh minh họa câu hỏi" size="compact" />
+        </CardContent>
+      </Card>
 
       {question.type === 'FILL_BLANK' ? (
-        <div className="flex flex-col gap-2">
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <span className="text-muted-foreground text-xs font-medium tracking-wide uppercase">
-              Đáp án được chấp nhận
-            </span>
-            <Badge variant="outline" className="gap-1 text-xs">
-              <CaseSensitiveIcon className="size-3.5" aria-hidden="true" />
+        <Alert variant="success">
+          <CheckCircle2Icon />
+          <AlertTitle className="flex flex-wrap items-center justify-between gap-2 text-xs font-medium tracking-wide uppercase">
+            <span>Đáp án được chấp nhận</span>
+            <Badge variant="outline">
+              <CaseSensitiveIcon data-icon="inline-start" aria-hidden="true" />
               {question.caseSensitive ? 'Phân biệt HOA / thường' : 'Không phân biệt HOA / thường'}
             </Badge>
-          </div>
-          <div className="border-success/40 bg-success/10 flex flex-wrap items-center gap-2 rounded-xl border px-3.5 py-3">
+          </AlertTitle>
+          <AlertDescription className="flex flex-wrap items-center gap-2 pt-2">
             {question.options
               .filter((option) => option.isCorrect)
               .map((option, index) => (
                 <Badge
                   key={option.id}
-                  variant={index === 0 ? 'default' : 'outline'}
-                  className={cn(
-                    'font-mono text-xs',
-                    index === 0 && 'bg-success text-success-foreground border-transparent',
-                  )}
+                  variant={index === 0 ? 'success' : 'outline'}
+                  className="font-mono"
                 >
                   {option.text}
                 </Badge>
               ))}
-          </div>
-        </div>
+          </AlertDescription>
+        </Alert>
       ) : (
         <div className="flex flex-col gap-2">
           <span className="text-muted-foreground text-xs font-medium tracking-wide uppercase">
             Các phương án &amp; giải thích
           </span>
-          <div className="flex flex-col gap-2">
+          <ItemGroup className="gap-2">
             {question.options.map((option, index) => (
-              <div
+              <Item
                 key={option.id}
+                variant="outline"
+                size="xs"
                 className={cn(
-                  'flex flex-col gap-1.5 rounded-xl border px-3.5 py-2.5 text-sm',
-                  option.isCorrect
-                    ? 'border-success/40 bg-success/10'
-                    : 'border-border bg-background',
+                  'flex-col items-stretch gap-2 rounded-xl px-3.5 py-2.5 text-sm',
+                  option.isCorrect ? 'border-success/40 bg-success/10' : 'bg-background',
                 )}
               >
                 <div className="flex items-start gap-2.5">
-                  <Badge
-                    variant={option.isCorrect ? 'default' : 'outline'}
-                    className={cn(
-                      'mt-0.5 shrink-0 font-mono',
-                      option.isCorrect && 'bg-success text-success-foreground border-transparent',
-                    )}
-                  >
-                    {getOptionLetter(index)}
-                  </Badge>
-                  <div className="min-w-0 flex-1">
-                    <MarkdownContent content={option.text} className="text-sm" />
-                  </div>
-                  {option.isCorrect ? (
+                  <ItemMedia className="mt-0.5">
                     <Badge
-                      variant="secondary"
-                      className="bg-success/15 text-success shrink-0 text-xs"
+                      variant={option.isCorrect ? 'success' : 'outline'}
+                      className="font-mono"
                     >
-                      Đáp án đúng
+                      {getOptionLetter(index)}
                     </Badge>
+                  </ItemMedia>
+                  <ItemContent className="min-w-0">
+                    <MarkdownContent content={option.text} className="text-sm" />
+                  </ItemContent>
+                  {option.isCorrect ? (
+                    <ItemActions className="shrink-0">
+                      <Badge variant="success">Đáp án đúng</Badge>
+                    </ItemActions>
                   ) : null}
                 </div>
 
                 {option.explanation && option.explanation.trim().length > 0 ? (
-                  <div className="border-border/60 text-muted-foreground mt-1 border-t pt-1.5 text-xs leading-relaxed">
-                    <MarkdownContent content={option.explanation} className="text-xs" />
-                  </div>
+                  <>
+                    <Separator />
+                    <div className="text-muted-foreground text-xs leading-relaxed">
+                      <MarkdownContent content={option.explanation} className="text-xs" />
+                    </div>
+                  </>
                 ) : null}
-              </div>
+              </Item>
             ))}
-          </div>
+          </ItemGroup>
         </div>
       )}
 
       {hasHint || hasGeneralExplanation || hasExplanationImage ? (
         <div className="grid gap-3 md:grid-cols-2">
           {hasHint ? (
-            <div className="border-warning/30 bg-warning/10 flex flex-col gap-1.5 rounded-xl border p-3.5">
-              <div className="text-warning flex items-center gap-1.5 text-xs font-medium">
-                <LightbulbIcon className="size-3.5" aria-hidden="true" />
-                <span>Gợi ý</span>
-              </div>
-              <MarkdownContent content={question.hint!} className="text-xs leading-relaxed" />
-            </div>
+            <Alert variant="warning">
+              <LightbulbIcon />
+              <AlertTitle className="text-xs font-medium">Gợi ý</AlertTitle>
+              <AlertDescription className="text-foreground pt-1 text-xs leading-relaxed">
+                <MarkdownContent content={question.hint!} className="text-xs leading-relaxed" />
+              </AlertDescription>
+            </Alert>
           ) : null}
 
           {hasGeneralExplanation || hasExplanationImage ? (
-            <div className="border-border bg-card flex flex-col gap-2.5 rounded-xl border p-3.5">
-              <span className="text-muted-foreground text-xs font-medium">Giải thích chung</span>
-              {hasGeneralExplanation ? (
-                <MarkdownContent
-                  content={question.explanation!}
-                  className="text-xs leading-relaxed"
+            <Card size="sm" className="shadow-none">
+              <CardHeader className="pb-1">
+                <CardTitle className="text-muted-foreground text-xs font-medium">
+                  Giải thích chung
+                </CardTitle>
+              </CardHeader>
+              <CardContent className="flex flex-col gap-2.5">
+                {hasGeneralExplanation ? (
+                  <MarkdownContent
+                    content={question.explanation!}
+                    className="text-xs leading-relaxed"
+                  />
+                ) : null}
+                <ZoomableImage
+                  src={question.explanationImageUrl}
+                  alt="Hình ảnh minh họa giải thích"
+                  size="compact"
                 />
-              ) : null}
-              <ZoomableImage
-                src={question.explanationImageUrl}
-                alt="Hình ảnh minh họa giải thích"
-                size="compact"
-              />
-            </div>
+              </CardContent>
+            </Card>
           ) : null}
         </div>
       ) : null}

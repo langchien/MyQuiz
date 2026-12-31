@@ -5,8 +5,10 @@ import { AlertTriangleIcon, ArrowDownIcon, ArrowUpIcon, PlusIcon, Trash2Icon } f
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
+import { ButtonGroup } from '@/components/ui/button-group'
 import { Checkbox } from '@/components/ui/checkbox'
 import { Field, FieldError, FieldLabel, FieldLegend, FieldSet } from '@/components/ui/field'
+import { Item, ItemActions, ItemContent, ItemGroup, ItemHeader } from '@/components/ui/item'
 import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group'
 import { Textarea } from '@/components/ui/textarea'
 import { cn } from '@/lib/utils'
@@ -71,14 +73,16 @@ export function QuestionOptionsEditor({
     const expId = `${baseId}-exp-${option.clientKey}`
 
     return (
-      <div
+      <Item
         key={option.clientKey}
+        variant="outline"
+        size="sm"
         className={cn(
-          'flex flex-col gap-3 rounded-2xl border p-3.5 transition-colors',
-          option.isCorrect ? 'border-success/50 bg-success/5' : 'border-border bg-card/60',
+          'flex-col items-stretch gap-3',
+          option.isCorrect ? 'border-success/50 bg-success/5' : 'bg-card/60',
         )}
       >
-        <div className="flex flex-wrap items-center justify-between gap-2">
+        <ItemHeader className="flex-wrap">
           <div className="flex items-center gap-2.5">
             {isMultiple ? (
               <Checkbox
@@ -98,16 +102,12 @@ export function QuestionOptionsEditor({
             )}
 
             <FieldLabel htmlFor={controlId} className="cursor-pointer items-center gap-2">
-              <span
-                className={cn(
-                  'flex size-6 items-center justify-center rounded-lg border font-mono text-xs font-semibold',
-                  option.isCorrect
-                    ? 'border-success/40 bg-success text-success-foreground'
-                    : 'border-border bg-muted text-muted-foreground',
-                )}
+              <Badge
+                variant={option.isCorrect ? 'success' : 'outline'}
+                className="size-6 justify-center rounded-lg px-0 font-mono"
               >
                 {letter}
-              </span>
+              </Badge>
               <span
                 className={cn(
                   'text-xs font-medium',
@@ -120,44 +120,46 @@ export function QuestionOptionsEditor({
           </div>
 
           {!isTrueFalse ? (
-            <div className="flex items-center gap-1">
-              <Button
-                type="button"
-                variant="ghost"
-                size="icon-xs"
-                disabled={disabled || index === 0}
-                onClick={() => onMoveOption(index, index - 1)}
-                aria-label={`Di chuyển phương án ${letter} lên trên`}
-              >
-                <ArrowUpIcon aria-hidden="true" />
-              </Button>
-              <Button
-                type="button"
-                variant="ghost"
-                size="icon-xs"
-                disabled={disabled || index === options.length - 1}
-                onClick={() => onMoveOption(index, index + 1)}
-                aria-label={`Di chuyển phương án ${letter} xuống dưới`}
-              >
-                <ArrowDownIcon aria-hidden="true" />
-              </Button>
-              <Button
-                type="button"
-                variant="ghost"
-                size="icon-xs"
-                disabled={disabled || !canRemove}
-                onClick={() => onRemoveOption(option.clientKey)}
-                aria-label={`Xóa phương án ${letter}`}
-                className="text-muted-foreground hover:bg-destructive/10 hover:text-destructive"
-              >
-                <Trash2Icon aria-hidden="true" />
-              </Button>
-            </div>
+            <ItemActions>
+              <ButtonGroup>
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="icon-xs"
+                  disabled={disabled || index === 0}
+                  onClick={() => onMoveOption(index, index - 1)}
+                  aria-label={`Di chuyển phương án ${letter} lên trên`}
+                >
+                  <ArrowUpIcon aria-hidden="true" />
+                </Button>
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="icon-xs"
+                  disabled={disabled || index === options.length - 1}
+                  onClick={() => onMoveOption(index, index + 1)}
+                  aria-label={`Di chuyển phương án ${letter} xuống dưới`}
+                >
+                  <ArrowDownIcon aria-hidden="true" />
+                </Button>
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="icon-xs"
+                  disabled={disabled || !canRemove}
+                  onClick={() => onRemoveOption(option.clientKey)}
+                  aria-label={`Xóa phương án ${letter}`}
+                  className="text-muted-foreground hover:bg-destructive/10 hover:text-destructive"
+                >
+                  <Trash2Icon aria-hidden="true" />
+                </Button>
+              </ButtonGroup>
+            </ItemActions>
           ) : null}
-        </div>
+        </ItemHeader>
 
-        <div className="flex flex-col gap-2.5">
-          <Field data-invalid={Boolean(rowErrors?.text)}>
+        <ItemContent className="gap-2.5">
+          <Field data-invalid={Boolean(rowErrors?.text)} data-disabled={disabled}>
             <FieldLabel htmlFor={textId} className="sr-only">
               Nội dung phương án {letter}
             </FieldLabel>
@@ -174,7 +176,7 @@ export function QuestionOptionsEditor({
             {rowErrors?.text ? <FieldError>{rowErrors.text}</FieldError> : null}
           </Field>
 
-          <Field data-invalid={Boolean(rowErrors?.explanation)}>
+          <Field data-invalid={Boolean(rowErrors?.explanation)} data-disabled={disabled}>
             <FieldLabel htmlFor={expId} className="sr-only">
               Giải thích riêng cho phương án {letter}
             </FieldLabel>
@@ -190,8 +192,8 @@ export function QuestionOptionsEditor({
             />
             {rowErrors?.explanation ? <FieldError>{rowErrors.explanation}</FieldError> : null}
           </Field>
-        </div>
-      </div>
+        </ItemContent>
+      </Item>
     )
   }
 
@@ -209,12 +211,8 @@ export function QuestionOptionsEditor({
           ) : null}
           {isMultiple ? (
             <Badge
-              variant={correctCount >= MIN_MULTIPLE_CHOICE_CORRECT ? 'secondary' : 'outline'}
-              className={cn(
-                'tabular-nums',
-                correctCount >= MIN_MULTIPLE_CHOICE_CORRECT &&
-                  'bg-success/15 text-success border-success/30 border',
-              )}
+              variant={correctCount >= MIN_MULTIPLE_CHOICE_CORRECT ? 'success' : 'outline'}
+              className="tabular-nums"
             >
               {correctCount} đáp án đúng (cần ≥ {MIN_MULTIPLE_CHOICE_CORRECT})
             </Badge>
@@ -236,8 +234,8 @@ export function QuestionOptionsEditor({
       </div>
 
       {deletedCorrectWarning ? (
-        <Alert className="border-warning/40 bg-warning/10">
-          <AlertTriangleIcon className="text-warning" />
+        <Alert variant="warning">
+          <AlertTriangleIcon />
           <AlertTitle>Cần kiểm tra lại đáp án đúng</AlertTitle>
           <AlertDescription className="text-foreground">
             Bạn vừa xóa một phương án từng được đánh dấu là đáp án đúng. Hãy đảm bảo đã chọn đủ đáp
@@ -249,9 +247,9 @@ export function QuestionOptionsEditor({
       {optionsError ? <FieldError>{optionsError}</FieldError> : null}
 
       {isMultiple ? (
-        <div className="flex flex-col gap-3">
+        <ItemGroup className="gap-3">
           {options.map((option, index) => renderOptionCard(option, index))}
-        </div>
+        </ItemGroup>
       ) : (
         <RadioGroup
           value={correctOptionKey}

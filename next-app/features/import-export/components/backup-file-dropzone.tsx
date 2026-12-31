@@ -3,7 +3,16 @@
 import * as React from 'react'
 import { FileJsonIcon, Trash2Icon, UploadIcon } from 'lucide-react'
 import { Button } from '@/components/ui/button'
+import {
+  Empty,
+  EmptyContent,
+  EmptyDescription,
+  EmptyHeader,
+  EmptyMedia,
+  EmptyTitle,
+} from '@/components/ui/empty'
 import { Input } from '@/components/ui/input'
+import { Spinner } from '@/components/ui/spinner'
 import { cn } from '@/lib/utils'
 import { MAX_BACKUP_RESTORE_BYTES } from '../export-schemas'
 
@@ -50,7 +59,7 @@ export function BackupFileDropzone({
         onChange={handleFileChange}
       />
 
-      <div
+      <Empty
         onDragOver={(event) => {
           event.preventDefault()
           setIsDragging(true)
@@ -58,34 +67,37 @@ export function BackupFileDropzone({
         onDragLeave={() => setIsDragging(false)}
         onDrop={handleDrop}
         className={cn(
-          'flex flex-col items-center justify-center gap-3 rounded-2xl border border-dashed p-6 text-center transition-colors sm:p-8',
+          'gap-3 rounded-2xl border p-6 transition-colors sm:p-8',
           isDragging ? 'border-primary bg-accent/50' : 'border-border bg-muted/30',
         )}
       >
-        <div className="bg-background border-border flex size-11 items-center justify-center rounded-2xl border">
-          <FileJsonIcon className="text-muted-foreground size-5" aria-hidden="true" />
-        </div>
-
-        <div className="flex flex-col gap-1">
-          <p className="text-sm font-medium">
+        <EmptyHeader className="gap-1">
+          <EmptyMedia variant="icon">
+            <FileJsonIcon aria-hidden="true" />
+          </EmptyMedia>
+          <EmptyTitle className="text-sm font-medium">
             {isDragging
               ? 'Thả tệp sao lưu .json vào đây để kiểm tra'
               : 'Kéo thả tệp sao lưu .json vào đây hoặc bấm nút chọn tệp'}
-          </p>
-          <p className="text-muted-foreground text-xs">
+          </EmptyTitle>
+          <EmptyDescription className="text-xs">
             Hỗ trợ tệp bản sao lưu toàn bộ (exportType: full_backup), dung lượng tối đa{' '}
             {(MAX_BACKUP_RESTORE_BYTES / (1024 * 1024)).toFixed(0)} MB.
-          </p>
-        </div>
+          </EmptyDescription>
+        </EmptyHeader>
 
-        <div className="flex flex-wrap items-center justify-center gap-2">
+        <EmptyContent className="flex-row flex-wrap items-center justify-center gap-2">
           <Button
             type="button"
             variant="outline"
             disabled={isReadingFile || disabled}
             onClick={() => fileInputRef.current?.click()}
           >
-            <UploadIcon data-icon="inline-start" aria-hidden="true" />
+            {isReadingFile ? (
+              <Spinner data-icon="inline-start" />
+            ) : (
+              <UploadIcon data-icon="inline-start" aria-hidden="true" />
+            )}
             {isReadingFile ? 'Đang kiểm tra tệp...' : 'Chọn tệp sao lưu .json'}
           </Button>
 
@@ -95,8 +107,8 @@ export function BackupFileDropzone({
               Bỏ chọn
             </Button>
           ) : null}
-        </div>
-      </div>
+        </EmptyContent>
+      </Empty>
     </>
   )
 }

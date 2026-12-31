@@ -5,6 +5,7 @@ import { Badge } from '@/components/ui/badge'
 import {
   Breadcrumb,
   BreadcrumbItem,
+  BreadcrumbLink,
   BreadcrumbList,
   BreadcrumbPage,
   BreadcrumbSeparator,
@@ -42,9 +43,7 @@ export default async function FlashcardTagDetailPage({
         <Breadcrumb>
           <BreadcrumbList>
             <BreadcrumbItem>
-              <Link href="/flashcards" className="hover:text-foreground transition-colors">
-                Flashcard
-              </Link>
+              <BreadcrumbLink render={<Link href="/flashcards" />}>Flashcard</BreadcrumbLink>
             </BreadcrumbItem>
             <BreadcrumbSeparator />
             <BreadcrumbItem>

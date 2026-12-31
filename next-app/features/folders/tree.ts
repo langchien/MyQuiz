@@ -297,6 +297,22 @@ export function computeSubtreeStats(node: FolderTreeNode): FolderSubtreeStats {
   }
 }
 
+/**
+ * Đếm tổng số mục lá thuộc toàn nhánh thư mục theo chế độ Sidebar:
+ * - `'quiz'`: tổng bộ đề trắc nghiệm.
+ * - `'flashcards'`: tổng bộ thẻ độc lập + bộ đề trắc nghiệm đã bật Flashcard.
+ */
+export function countSubtreeItemsForMode(
+  node: FolderTreeNode,
+  mode: 'quiz' | 'flashcards',
+): number {
+  let total = mode === 'flashcards' ? node.flashcardDecks.length : node.quizSets.length
+  for (const child of node.children) {
+    total += countSubtreeItemsForMode(child, mode)
+  }
+  return total
+}
+
 export interface FlattenFolderOptionsConfig {
   excludeSubtreeOfId?: string
   excludeIds?: ReadonlySet<string>

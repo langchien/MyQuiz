@@ -2,7 +2,7 @@
 
 import * as React from 'react'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
-import { Field, FieldDescription, FieldGroup, FieldLabel } from '@/components/ui/field'
+import { Field, FieldDescription, FieldGroup, FieldLabel, FieldTitle } from '@/components/ui/field'
 import {
   Select,
   SelectContent,
@@ -35,6 +35,7 @@ export function CustomPracticeFilterCard({
 }: CustomPracticeFilterCardProps) {
   const folderSelectId = React.useId()
   const tagFilterId = React.useId()
+  const matchModeLabelId = React.useId()
 
   const folderItems = React.useMemo(
     () => [
@@ -98,8 +99,8 @@ export function CustomPracticeFilterCard({
             />
           </Field>
 
-          <Field>
-            <FieldLabel>Cách ghép nhiều Tag</FieldLabel>
+          <Field data-disabled={filter.tagIds.length < 2}>
+            <FieldTitle id={matchModeLabelId}>Cách ghép nhiều Tag</FieldTitle>
             <ToggleGroup
               value={[filter.tagMatchMode]}
               onValueChange={(values) => {
@@ -109,7 +110,7 @@ export function CustomPracticeFilterCard({
               disabled={filter.tagIds.length < 2}
               variant="outline"
               size="sm"
-              aria-label="Cách ghép nhiều Tag"
+              aria-labelledby={matchModeLabelId}
             >
               <ToggleGroupItem value="any">Khớp bất kỳ Tag nào (OR)</ToggleGroupItem>
               <ToggleGroupItem value="all">Chứa tất cả Tag (AND)</ToggleGroupItem>

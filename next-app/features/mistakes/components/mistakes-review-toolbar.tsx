@@ -4,7 +4,7 @@ import * as React from 'react'
 import { PlayIcon } from 'lucide-react'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
-import { Label } from '@/components/ui/label'
+import { Field, FieldLabel } from '@/components/ui/field'
 import {
   Select,
   SelectContent,
@@ -14,7 +14,7 @@ import {
   SelectValue,
 } from '@/components/ui/select'
 import { Switch } from '@/components/ui/switch'
-import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs'
+import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group'
 import { MISTAKE_LIMIT_PRESETS, type MistakeStatus } from '../schemas'
 
 const LIMIT_ITEMS: ReadonlyArray<{ value: string; label: string }> = [
@@ -51,22 +51,29 @@ export function MistakesReviewToolbar({
 
   return (
     <div className="flex flex-wrap items-center justify-between gap-3">
-      <Tabs value={status} onValueChange={onStatusTabChange}>
-        <TabsList>
-          <TabsTrigger value="ACTIVE" className="gap-1.5">
-            <span>Đang cần ôn</span>
-            <Badge variant="secondary" className="px-1.5 tabular-nums">
-              {activeCount}
-            </Badge>
-          </TabsTrigger>
-          <TabsTrigger value="RESOLVED" className="gap-1.5">
-            <span>Đã thuộc</span>
-            <Badge variant="secondary" className="px-1.5 tabular-nums">
-              {resolvedCount}
-            </Badge>
-          </TabsTrigger>
-        </TabsList>
-      </Tabs>
+      <ToggleGroup
+        value={[status]}
+        onValueChange={(values) => {
+          const next = values[0]
+          if (next) onStatusTabChange(next)
+        }}
+        variant="outline"
+        size="sm"
+        aria-label="Lọc trạng thái Kho câu sai"
+      >
+        <ToggleGroupItem value="ACTIVE" className="gap-1.5">
+          <span>Đang cần ôn</span>
+          <Badge variant="secondary" className="h-4 px-1.5 text-[11px] tabular-nums">
+            {activeCount}
+          </Badge>
+        </ToggleGroupItem>
+        <ToggleGroupItem value="RESOLVED" className="gap-1.5">
+          <span>Đã thuộc</span>
+          <Badge variant="secondary" className="h-4 px-1.5 text-[11px] tabular-nums">
+            {resolvedCount}
+          </Badge>
+        </ToggleGroupItem>
+      </ToggleGroup>
 
       {status === 'ACTIVE' ? (
         <div className="flex flex-wrap items-center gap-3">
@@ -89,16 +96,16 @@ export function MistakesReviewToolbar({
             </SelectContent>
           </Select>
 
-          <div className="flex items-center gap-2">
+          <Field orientation="horizontal" className="w-auto gap-2">
             <Switch
               id={shuffleSwitchId}
               checked={shuffleQuestions}
               onCheckedChange={onShuffleQuestionsChange}
             />
-            <Label htmlFor={shuffleSwitchId} className="cursor-pointer text-xs">
+            <FieldLabel htmlFor={shuffleSwitchId} className="cursor-pointer text-xs">
               Đảo câu hỏi
-            </Label>
-          </div>
+            </FieldLabel>
+          </Field>
 
           <Button
             type="button"

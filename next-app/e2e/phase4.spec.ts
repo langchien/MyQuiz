@@ -33,7 +33,11 @@ const MULTI_TYPE_QUIZ_JSON = {
       question: 'P4-Q3 (Đúng/Sai): 401 và 403 có ý nghĩa giống hệt nhau.',
       options: [
         { text: 'Đúng', isCorrect: false, explanation: 'Sai.' },
-        { text: 'Sai', isCorrect: true, explanation: 'Đúng, 401 là xác thực còn 403 là phân quyền.' },
+        {
+          text: 'Sai',
+          isCorrect: true,
+          explanation: 'Đúng, 401 là xác thực còn 403 là phân quyền.',
+        },
       ],
     },
     {
@@ -122,7 +126,10 @@ test.describe('E2E Giai đoạn 4 (M13 & M14): 4 dạng bài & Phân khu Flashca
 
     // Q3: TRUE_FALSE
     await expect(page.getByText('Câu 3 / 4')).toBeVisible()
-    await page.getByRole('button', { name: /^B\s+Sai$|^A\s+Sai$|Sai/ }).first().click()
+    await page
+      .getByRole('button', { name: /^B\s+Sai$|^A\s+Sai$|Sai/ })
+      .first()
+      .click()
     await expect(page.getByText('Đúng hoàn toàn', { exact: true })).toBeVisible()
     await page.getByRole('button', { name: 'Câu tiếp theo' }).click()
 
@@ -148,13 +155,13 @@ test.describe('E2E Giai đoạn 4 (M13 & M14): 4 dạng bài & Phân khu Flashca
     await folderDialog.getByRole('button', { name: 'Tạo thư mục' }).click()
     await expect(page).toHaveURL(/\/folders\/[0-9a-f-]+$/i)
 
-    // Chuyển bộ chuyển phân khu Sidebar sang "Flashcard"
-    await page.locator('aside').getByRole('button', { name: 'Flashcard', exact: true }).click()
+    // Chuyển sang phân khu Flashcard từ Sidebar
+    await page.locator('aside').getByRole('link', { name: 'Tổng quan Flashcard' }).click()
     await expect(page).toHaveURL(/\/flashcards$/i)
     await expect(page.getByRole('heading', { name: 'Kho Flashcard cá nhân' })).toBeVisible()
 
     // 2. Import JSON bộ thẻ Flashcard qua /import?type=flashcards
-    await page.locator('aside').getByRole('button', { name: 'Import JSON' }).click()
+    await page.locator('aside').getByRole('link', { name: 'Import JSON' }).click()
     await expect(page).toHaveURL(/\/import\?type=flashcards/i)
 
     await page.getByLabel('Nội dung JSON bộ đề').fill(JSON.stringify(FLASHCARD_DECK_JSON, null, 2))
@@ -289,10 +296,15 @@ test.describe('E2E Giai đoạn 4 (M13 & M14): 4 dạng bài & Phân khu Flashca
     await expect(page).toHaveURL(/\/sets\/[0-9a-f-]+$/i)
     const setUrl = page.url()
 
-    // 2. Mặc định chưa bật Flashcard -> chuyển sang /flashcards phải thấy 0 bộ thẻ
+    // 2. Mặc định chưa bật Flashcard -> chuyển sang /flashcards phải thấy 0 bộ thẻ; Sidebar chỉ hiện thư mục (ẩn mục lá)
     await page.goto('/flashcards')
     await expect(page.locator('main').getByText('E2E Phase4 — Đủ 4 dạng bài M13')).toBeHidden()
     await expect(page.locator('aside').getByText('E2E Phase4 — Đủ 4 dạng bài M13')).toBeHidden()
+    const hybridFolderItem = page
+      .locator('aside li')
+      .filter({ hasText: 'Kho Hybrid E2E' })
+    await expect(hybridFolderItem.getByRole('link', { name: 'Kho Hybrid E2E' })).toBeVisible()
+    await expect(hybridFolderItem.locator('[data-slot="sidebar-menu-badge"]')).toHaveCount(0)
 
     // 3. Quay lại /sets/[id] và bật công tắc "Học dạng Flashcard (SRS)"
     await page.goto(setUrl)
@@ -302,11 +314,15 @@ test.describe('E2E Giai đoạn 4 (M13 & M14): 4 dạng bài & Phân khu Flashca
     await expect(flashcardSwitch).toHaveAttribute('aria-checked', 'true')
     await expect(page.getByRole('button', { name: 'Học Flashcard (4)' })).toBeVisible()
 
-    // Kiểm tra bộ đề đã xuất hiện cả trong main (/flashcards) lẫn Sidebar chế độ Flashcard
+    // Kiểm tra bộ đề đã xuất hiện trong main (/flashcards & /flashcards/folders/[id]) và Sidebar hiển thị badge 1 (ẩn mục lá)
     await page.goto('/flashcards')
     await expect(page.locator('main').getByText('E2E Phase4 — Đủ 4 dạng bài M13')).toBeVisible()
     await expect(page.locator('main').getByText('Từ Trắc nghiệm')).toBeVisible()
-    await expect(page.locator('aside').getByText('E2E Phase4 — Đủ 4 dạng bài M13')).toBeVisible()
+    await expect(page.locator('aside').getByText('E2E Phase4 — Đủ 4 dạng bài M13')).toBeHidden()
+    await expect(hybridFolderItem.locator('[data-slot="sidebar-menu-badge"]')).toHaveText('1')
+    await hybridFolderItem.getByRole('link', { name: 'Kho Hybrid E2E' }).click()
+    await expect(page).toHaveURL(/\/flashcards\/folders\/[0-9a-f-]+$/i)
+    await expect(page.locator('main').getByText('E2E Phase4 — Đủ 4 dạng bài M13')).toBeVisible()
 
     // 4. Vào học Flashcard trực tiếp từ trang bộ thẻ -> kiểm tra mặt trước ẩn phương án + nút Xem các phương án (C)
     await page.goto(setUrl)
@@ -361,10 +377,14 @@ test.describe('E2E Giai đoạn 4 (M13 & M14): 4 dạng bài & Phân khu Flashca
     const switchAgain = page.getByRole('switch', { name: 'Học dạng Flashcard (SRS)' })
     await switchAgain.click()
     await expect(switchAgain).toHaveAttribute('aria-checked', 'false')
+    await expect(page.getByText('Đã tắt chế độ Flashcard cho bộ đề')).toBeVisible({
+      timeout: 10_000,
+    })
 
     await page.goto('/flashcards')
     await expect(page.locator('main').getByText('E2E Phase4 — Đủ 4 dạng bài M13')).toBeHidden()
     await expect(page.locator('aside').getByText('E2E Phase4 — Đủ 4 dạng bài M13')).toBeHidden()
+    await expect(hybridFolderItem.locator('[data-slot="sidebar-menu-badge"]')).toHaveCount(0)
 
     await page.goto(setUrl)
     await page.getByRole('switch', { name: 'Học dạng Flashcard (SRS)' }).click()

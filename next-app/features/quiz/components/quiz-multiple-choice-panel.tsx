@@ -3,13 +3,18 @@
 import {
   AlertCircleIcon,
   CheckCircle2Icon,
-  CheckIcon,
   CheckSquareIcon,
+  SquareIcon,
   XCircleIcon,
 } from 'lucide-react'
 import { MarkdownContent } from '@/components/markdown-content'
+import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
+import { Item, ItemActions, ItemContent, ItemGroup, ItemMedia } from '@/components/ui/item'
+import { Kbd } from '@/components/ui/kbd'
+import { Separator } from '@/components/ui/separator'
+import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group'
 import { cn } from '@/lib/utils'
 import { getOptionLetter, type QuestionFeedbackModel } from '../engine'
 import type { AnswerRecord, PracticeQuestion } from '../schemas'
@@ -48,6 +53,17 @@ export function QuizMultipleChoicePanel({
     const pendingSet = new Set(pendingOptionIds)
     const selectedCount = pendingOptionIds.length
 
+    const handleToggleGroupChange = (nextValues: string[]) => {
+      const nextSet = new Set(nextValues)
+      for (const option of question.options) {
+        const wasSelected = pendingSet.has(option.id)
+        const isNowSelected = nextSet.has(option.id)
+        if (wasSelected !== isNowSelected) {
+          onToggleOption(option.id)
+        }
+      }
+    }
+
     return (
       <div className="flex flex-col gap-3">
         <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
@@ -59,55 +75,55 @@ export function QuizMultipleChoicePanel({
           </Badge>
         </div>
 
-        <div className="flex flex-col gap-2.5">
+        <ToggleGroup
+          multiple
+          orientation="vertical"
+          spacing={2}
+          variant="outline"
+          value={[...pendingOptionIds]}
+          onValueChange={handleToggleGroupChange}
+          aria-label="Chọn nhiều phương án đúng"
+          className="flex w-full flex-col gap-2.5"
+        >
           {question.options.map((option, index) => {
             const letter = getOptionLetter(index)
             const isSelected = pendingSet.has(option.id)
 
             return (
-              <Button
+              <ToggleGroupItem
                 key={option.id}
-                type="button"
-                variant="outline"
-                aria-pressed={isSelected}
-                onClick={() => onToggleOption(option.id)}
+                value={option.id}
                 className={cn(
                   'h-auto min-h-12 w-full justify-start gap-3 rounded-2xl px-4 py-3 text-left whitespace-normal transition-colors',
                   isSelected
-                    ? 'border-brand-border bg-brand-soft hover:bg-brand-soft/80'
+                    ? 'border-brand-border bg-brand-soft hover:bg-brand-soft/80 aria-pressed:bg-brand-soft'
                     : 'hover:border-brand-border hover:bg-brand-soft/35',
                 )}
               >
-                <span
-                  aria-hidden="true"
-                  className={cn(
-                    'flex size-5 shrink-0 items-center justify-center rounded-md border transition-colors',
-                    isSelected
-                      ? 'border-primary bg-primary text-primary-foreground'
-                      : 'border-border bg-background',
-                  )}
-                >
-                  {isSelected ? <CheckIcon className="size-3.5" /> : null}
-                </span>
+                {isSelected ? (
+                  <CheckSquareIcon className="text-primary shrink-0" aria-hidden="true" />
+                ) : (
+                  <SquareIcon className="text-muted-foreground shrink-0" aria-hidden="true" />
+                )}
 
-                <span
+                <Kbd
                   className={cn(
-                    'flex size-7 shrink-0 items-center justify-center rounded-lg border font-mono text-xs font-semibold',
+                    'size-7 shrink-0 rounded-lg border font-mono text-xs font-semibold',
                     isSelected
                       ? 'border-brand-border bg-brand-soft text-brand'
                       : 'border-border bg-muted text-foreground',
                   )}
                 >
                   {letter}
-                </span>
+                </Kbd>
 
                 <div className="min-w-0 flex-1">
                   <MarkdownContent content={option.text} compact />
                 </div>
-              </Button>
+              </ToggleGroupItem>
             )
           })}
-        </div>
+        </ToggleGroup>
 
         <div className="flex items-center justify-end pt-1">
           <Button type="button" disabled={selectedCount === 0} onClick={onSubmit}>
@@ -124,22 +140,22 @@ export function QuizMultipleChoicePanel({
   return (
     <div className="flex flex-col gap-3">
       {feedback ? (
-        <div
+        <Alert
+          variant={feedback.isCorrect ? 'success' : 'destructive'}
           className={cn(
-            'flex flex-wrap items-center justify-between gap-2 rounded-xl border px-3.5 py-2 text-xs font-medium',
-            feedback.isCorrect
-              ? 'border-success/40 bg-success/10 text-success'
-              : 'border-destructive/40 bg-destructive/10 text-destructive',
+            'py-2.5',
+            !feedback.isCorrect && 'border-destructive/40 bg-destructive/10',
           )}
         >
-          <span>{buildResultSummaryText(feedback)}</span>
-          <span className="text-muted-foreground font-normal">
+          {feedback.isCorrect ? <CheckCircle2Icon /> : <XCircleIcon />}
+          <AlertTitle className="text-xs font-medium">{buildResultSummaryText(feedback)}</AlertTitle>
+          <AlertDescription className="text-xs">
             {feedback.isCorrect ? 'Khớp hoàn toàn' : 'Cần chọn đủ và chính xác mọi đáp án đúng'}
-          </span>
-        </div>
+          </AlertDescription>
+        </Alert>
       ) : null}
 
-      <div className="flex flex-col gap-2.5">
+      <ItemGroup className="gap-2.5">
         {optionFeedbacks.map((item) => {
           const isCorrectSelected = item.status === 'correct_selected'
           const isWrongSelected = item.status === 'wrong_selected'
@@ -160,30 +176,37 @@ export function QuizMultipleChoicePanel({
           }
 
           return (
-            <div
+            <Item
               key={item.option.id}
+              variant={isNeutral ? 'muted' : 'outline'}
+              size="sm"
               className={cn(
-                'flex flex-col gap-2.5 rounded-2xl border px-4 py-3 transition-colors',
+                'flex-col items-stretch gap-2.5 px-4 py-3',
                 isCorrectSelected && 'border-success/60 bg-success/10',
                 isWrongSelected && 'border-destructive/60 bg-destructive/10',
                 isMissedCorrect && 'border-warning/60 bg-warning/10 border-dashed',
-                isNeutral && 'border-border bg-muted/20 opacity-75',
+                isNeutral && 'border-border opacity-75',
               )}
             >
               <div className="flex items-start gap-3">
-                <span
-                  className={cn(
-                    'flex size-7 shrink-0 items-center justify-center rounded-lg font-mono text-xs font-semibold',
-                    isCorrectSelected && 'bg-success text-success-foreground',
-                    isWrongSelected && 'bg-destructive text-destructive-foreground',
-                    isMissedCorrect && 'bg-warning text-warning-foreground',
-                    isNeutral && 'border-border bg-muted text-muted-foreground border',
-                  )}
-                >
-                  {item.letter}
-                </span>
+                <ItemMedia>
+                  <Badge
+                    variant={
+                      isCorrectSelected
+                        ? 'success'
+                        : isWrongSelected
+                          ? 'destructive'
+                          : isMissedCorrect
+                            ? 'warning'
+                            : 'outline'
+                    }
+                    className="size-7 justify-center rounded-lg px-0 font-mono text-xs font-semibold"
+                  >
+                    {item.letter}
+                  </Badge>
+                </ItemMedia>
 
-                <div className="flex min-w-0 flex-1 flex-col gap-1.5">
+                <ItemContent className="min-w-0 gap-1.5">
                   <div className="flex flex-wrap items-center gap-2">
                     {isCorrectSelected ? (
                       <Badge variant="success">
@@ -206,58 +229,53 @@ export function QuizMultipleChoicePanel({
                   </div>
 
                   <MarkdownContent content={item.option.text} compact />
-                </div>
+                </ItemContent>
 
-                {isCorrectSelected ? (
-                  <CheckCircle2Icon
-                    className="text-success mt-0.5 size-5 shrink-0"
-                    aria-hidden="true"
-                  />
-                ) : null}
-                {isWrongSelected ? (
-                  <XCircleIcon
-                    className="text-destructive mt-0.5 size-5 shrink-0"
-                    aria-hidden="true"
-                  />
-                ) : null}
-                {isMissedCorrect ? (
-                  <AlertCircleIcon
-                    className="text-warning mt-0.5 size-5 shrink-0"
-                    aria-hidden="true"
-                  />
-                ) : null}
+                <ItemActions className="shrink-0">
+                  {isCorrectSelected ? (
+                    <CheckCircle2Icon className="text-success mt-0.5 size-5" aria-hidden="true" />
+                  ) : null}
+                  {isWrongSelected ? (
+                    <XCircleIcon className="text-destructive mt-0.5 size-5" aria-hidden="true" />
+                  ) : null}
+                  {isMissedCorrect ? (
+                    <AlertCircleIcon className="text-warning mt-0.5 size-5" aria-hidden="true" />
+                  ) : null}
+                </ItemActions>
               </div>
 
               {explanationHeading ? (
-                <div
-                  className={cn(
-                    'border-t pt-2.5 pl-10 text-sm',
-                    isCorrectSelected && 'border-success/25',
-                    isWrongSelected && 'border-destructive/25',
-                    isMissedCorrect && 'border-warning/30',
-                  )}
-                >
-                  <p
+                <>
+                  <Separator
                     className={cn(
-                      'mb-1 text-xs font-semibold',
-                      isCorrectSelected && 'text-success',
-                      isWrongSelected && 'text-destructive',
-                      isMissedCorrect && 'text-warning',
+                      isCorrectSelected && 'bg-success/25',
+                      isWrongSelected && 'bg-destructive/25',
+                      isMissedCorrect && 'bg-warning/30',
                     )}
-                  >
-                    {explanationHeading}
-                  </p>
-                  {item.explanationText ? (
-                    <MarkdownContent content={item.explanationText} compact />
-                  ) : (
-                    <p className="text-muted-foreground text-xs italic">{explanationFallback}</p>
-                  )}
-                </div>
+                  />
+                  <div className="pl-10 text-sm">
+                    <p
+                      className={cn(
+                        'mb-1 text-xs font-semibold',
+                        isCorrectSelected && 'text-success',
+                        isWrongSelected && 'text-destructive',
+                        isMissedCorrect && 'text-warning',
+                      )}
+                    >
+                      {explanationHeading}
+                    </p>
+                    {item.explanationText ? (
+                      <MarkdownContent content={item.explanationText} compact />
+                    ) : (
+                      <p className="text-muted-foreground text-xs italic">{explanationFallback}</p>
+                    )}
+                  </div>
+                </>
               ) : null}
-            </div>
+            </Item>
           )
         })}
-      </div>
+      </ItemGroup>
     </div>
   )
 }

@@ -10,6 +10,9 @@ import {
 import { MarkdownContent } from '@/components/markdown-content'
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert'
 import { Badge } from '@/components/ui/badge'
+import { Card, CardAction, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
+import { Item, ItemActions, ItemContent, ItemGroup, ItemMedia } from '@/components/ui/item'
+import { Separator } from '@/components/ui/separator'
 import { ZoomableImage } from '@/components/zoomable-image'
 import { getQuestionTypeShortLabel, MIN_MULTIPLE_CHOICE_CORRECT } from '@/lib/question-types'
 import { cn } from '@/lib/utils'
@@ -55,33 +58,35 @@ export function QuestionMarkdownPreview({
 
   return (
     <div className="flex flex-col gap-4">
-      <div className="border-border bg-card flex flex-col gap-3 rounded-2xl border p-4">
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <div className="flex items-center gap-2">
-            <span className="text-muted-foreground text-xs font-semibold tracking-wide uppercase">
-              Nội dung câu hỏi
-            </span>
+      <Card size="sm">
+        <CardHeader>
+          <CardTitle className="flex flex-wrap items-center gap-2 text-xs font-semibold tracking-wide uppercase">
+            <span className="text-muted-foreground">Nội dung câu hỏi</span>
             <Badge variant="secondary">{getQuestionTypeShortLabel(draft.type)}</Badge>
-          </div>
-          <Badge variant="outline">
-            {isFillBlank
-              ? `${draft.options.length} đáp án chấp nhận`
-              : `${draft.options.length} phương án`}
-          </Badge>
-        </div>
+          </CardTitle>
+          <CardAction>
+            <Badge variant="outline">
+              {isFillBlank
+                ? `${draft.options.length} đáp án chấp nhận`
+                : `${draft.options.length} phương án`}
+            </Badge>
+          </CardAction>
+        </CardHeader>
 
-        {hasContent ? (
-          <MarkdownContent content={draft.content} />
-        ) : (
-          <p className="text-muted-foreground text-sm italic">Chưa nhập nội dung câu hỏi.</p>
-        )}
+        <CardContent className="flex flex-col gap-3">
+          {hasContent ? (
+            <MarkdownContent content={draft.content} />
+          ) : (
+            <p className="text-muted-foreground text-sm italic">Chưa nhập nội dung câu hỏi.</p>
+          )}
 
-        <ZoomableImage src={imageUrl} alt="Hình ảnh minh họa câu hỏi" size="compact" />
-      </div>
+          <ZoomableImage src={imageUrl} alt="Hình ảnh minh họa câu hỏi" size="compact" />
+        </CardContent>
+      </Card>
 
       {hasHint ? (
-        <Alert className="border-warning/40 bg-warning/10">
-          <LightbulbIcon className="text-warning" />
+        <Alert variant="warning">
+          <LightbulbIcon />
           <AlertTitle>Gợi ý</AlertTitle>
           <AlertDescription className="text-foreground pt-1">
             <MarkdownContent content={draft.hint} compact />
@@ -98,60 +103,55 @@ export function QuestionMarkdownPreview({
       ) : null}
 
       {isFillBlank ? (
-        <div className="border-success/40 bg-success/10 flex flex-col gap-2.5 rounded-2xl border p-4">
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <span className="text-success flex items-center gap-1.5 text-xs font-semibold">
-              <CheckCircle2Icon className="size-4" aria-hidden="true" />
-              Đáp án được chấp nhận
-            </span>
-            <Badge variant="outline" className="gap-1 text-xs">
-              <CaseSensitiveIcon className="size-3.5" aria-hidden="true" />
+        <Alert variant="success">
+          <CheckCircle2Icon />
+          <AlertTitle className="flex flex-wrap items-center justify-between gap-2">
+            <span>Đáp án được chấp nhận</span>
+            <Badge variant="outline">
+              <CaseSensitiveIcon data-icon="inline-start" aria-hidden="true" />
               {draft.caseSensitive ? 'Phân biệt HOA / thường' : 'Không phân biệt HOA / thường'}
             </Badge>
-          </div>
-          <div className="flex flex-wrap items-center gap-2">
+          </AlertTitle>
+          <AlertDescription className="flex flex-wrap items-center gap-2 pt-2">
             {draft.options.map((opt, idx) => (
               <Badge
                 key={opt.clientKey}
-                variant={idx === 0 ? 'default' : 'outline'}
-                className={cn(
-                  'font-mono text-xs',
-                  idx === 0 && 'bg-success text-success-foreground border-transparent',
-                )}
+                variant={idx === 0 ? 'success' : 'outline'}
+                className="font-mono"
               >
                 {opt.text.trim() || `(Trống #${idx + 1})`}
               </Badge>
             ))}
-          </div>
-        </div>
+          </AlertDescription>
+        </Alert>
       ) : (
-        <div className="flex flex-col gap-2.5">
+        <ItemGroup className="gap-2.5">
           {draft.options.map((option, index) => {
             const letter = getOptionLetter(index)
             const hasText = option.text.trim().length > 0
             const hasOptExplanation = option.explanation.trim().length > 0
 
             return (
-              <div
+              <Item
                 key={option.clientKey}
+                variant="outline"
+                size="sm"
                 className={cn(
-                  'flex flex-col gap-2 rounded-2xl border p-3.5 transition-colors',
-                  option.isCorrect ? 'border-success/50 bg-success/10' : 'border-border bg-card',
+                  'flex-col items-stretch gap-2',
+                  option.isCorrect ? 'border-success/50 bg-success/10' : 'bg-card',
                 )}
               >
                 <div className="flex items-start gap-3">
-                  <span
-                    className={cn(
-                      'mt-0.5 flex size-6 shrink-0 items-center justify-center rounded-lg border font-mono text-xs font-semibold',
-                      option.isCorrect
-                        ? 'border-success/40 bg-success text-success-foreground'
-                        : 'border-border bg-muted text-muted-foreground',
-                    )}
-                  >
-                    {letter}
-                  </span>
+                  <ItemMedia className="mt-0.5">
+                    <Badge
+                      variant={option.isCorrect ? 'success' : 'outline'}
+                      className="size-6 justify-center rounded-lg px-0 font-mono"
+                    >
+                      {letter}
+                    </Badge>
+                  </ItemMedia>
 
-                  <div className="min-w-0 flex-1">
+                  <ItemContent className="min-w-0">
                     {hasText ? (
                       <MarkdownContent content={option.text} compact />
                     ) : (
@@ -159,28 +159,33 @@ export function QuestionMarkdownPreview({
                         Chưa nhập nội dung phương án {letter}.
                       </p>
                     )}
-                  </div>
+                  </ItemContent>
 
                   {option.isCorrect ? (
-                    <Badge className="bg-success/15 text-success border-success/30 shrink-0 border">
-                      <CheckCircle2Icon data-icon="inline-start" aria-hidden="true" />
-                      Đáp án đúng
-                    </Badge>
+                    <ItemActions className="shrink-0">
+                      <Badge variant="success">
+                        <CheckCircle2Icon data-icon="inline-start" aria-hidden="true" />
+                        Đáp án đúng
+                      </Badge>
+                    </ItemActions>
                   ) : null}
                 </div>
 
                 {hasOptExplanation ? (
-                  <div className="border-border/70 border-t pt-2 pl-9">
-                    <p className="text-muted-foreground mb-1 text-xs font-medium">
-                      Giải thích phương án {letter}
-                    </p>
-                    <MarkdownContent content={option.explanation} compact />
-                  </div>
+                  <>
+                    <Separator />
+                    <div className="pl-9">
+                      <p className="text-muted-foreground mb-1 text-xs font-medium">
+                        Giải thích phương án {letter}
+                      </p>
+                      <MarkdownContent content={option.explanation} compact />
+                    </div>
+                  </>
                 ) : null}
-              </div>
+              </Item>
             )
           })}
-        </div>
+        </ItemGroup>
       )}
 
       {hasExplanation || explanationImageUrl ? (

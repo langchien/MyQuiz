@@ -3,7 +3,15 @@
 import * as React from 'react'
 import { AlertCircleIcon, EyeIcon, PencilIcon } from 'lucide-react'
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert'
-import { Field, FieldDescription, FieldError, FieldGroup, FieldLabel } from '@/components/ui/field'
+import {
+  Field,
+  FieldDescription,
+  FieldError,
+  FieldGroup,
+  FieldLabel,
+  FieldTitle,
+} from '@/components/ui/field'
+import { Kbd, KbdGroup } from '@/components/ui/kbd'
 import { Separator } from '@/components/ui/separator'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { Textarea } from '@/components/ui/textarea'
@@ -74,6 +82,7 @@ export function QuestionEditorForm({
   onRemoveOption,
   onSubmit,
 }: QuestionEditorFormProps) {
+  const typeLabelId = React.useId()
   const contentId = React.useId()
   const hintId = React.useId()
   const explanationId = React.useId()
@@ -157,8 +166,8 @@ export function QuestionEditorForm({
 
         <TabsContent value="edit" className="flex flex-col gap-6">
           <FieldGroup>
-            <Field>
-              <FieldLabel>Dạng câu hỏi</FieldLabel>
+            <Field data-disabled={disabled}>
+              <FieldTitle id={typeLabelId}>Dạng câu hỏi</FieldTitle>
               <ToggleGroup
                 value={[draft.type]}
                 disabled={disabled}
@@ -171,7 +180,7 @@ export function QuestionEditorForm({
                 variant="outline"
                 size="sm"
                 className="flex flex-wrap"
-                aria-label="Chọn dạng câu hỏi"
+                aria-labelledby={typeLabelId}
               >
                 {SUPPORTED_QUESTION_TYPES.map((type) => (
                   <ToggleGroupItem key={type} value={type}>
@@ -205,8 +214,11 @@ export function QuestionEditorForm({
               />
               <FieldDescription>
                 Hỗ trợ Markdown (**in đậm**, `inline code`, khối code, bảng). Bạn cũng có thể nhấn{' '}
-                <span className="font-mono">Ctrl+V</span> ảnh chụp màn hình trực tiếp tại đây để
-                đính kèm ảnh câu hỏi.
+                <KbdGroup className="align-middle">
+                  <Kbd>Ctrl</Kbd>
+                  <Kbd>V</Kbd>
+                </KbdGroup>{' '}
+                ảnh chụp màn hình trực tiếp tại đây để đính kèm ảnh câu hỏi.
               </FieldDescription>
               {errors.content ? <FieldError>{errors.content}</FieldError> : null}
             </Field>
@@ -350,8 +362,12 @@ export function QuestionEditorForm({
                 className="min-h-24"
               />
               <FieldDescription>
-                Bạn cũng có thể nhấn <span className="font-mono">Ctrl+V</span> ảnh trực tiếp tại đây
-                để gắn ảnh minh họa cho phần giải thích.
+                Bạn cũng có thể nhấn{' '}
+                <KbdGroup className="align-middle">
+                  <Kbd>Ctrl</Kbd>
+                  <Kbd>V</Kbd>
+                </KbdGroup>{' '}
+                ảnh trực tiếp tại đây để gắn ảnh minh họa cho phần giải thích.
               </FieldDescription>
               {errors.explanation ? <FieldError>{errors.explanation}</FieldError> : null}
             </Field>

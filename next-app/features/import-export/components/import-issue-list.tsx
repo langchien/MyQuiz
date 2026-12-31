@@ -6,6 +6,8 @@ import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/components/ui/collapsible'
+import { Item, ItemActions, ItemContent, ItemGroup, ItemSeparator } from '@/components/ui/item'
+import { Separator } from '@/components/ui/separator'
 import type { QuizImportIssue } from '@/lib/quiz-json-schema'
 import { cn } from '@/lib/utils'
 
@@ -40,27 +42,26 @@ function IssueRow({
   onJumpToQuestion?: (questionNumber: number) => void
 }) {
   return (
-    <li className="flex flex-col gap-1.5 py-1.5">
+    <Item size="xs" className="flex-col items-stretch gap-1.5 rounded-none border-0 px-0 py-1.5">
       <div className="flex flex-wrap items-start justify-between gap-2">
-        <div className="flex min-w-0 flex-1 flex-wrap items-baseline gap-2">
-          <Badge
-            variant={variant === 'error' ? 'destructive' : 'outline'}
-            className={cn('shrink-0', variant === 'warning' && 'border-warning/50 text-warning')}
-          >
+        <ItemContent className="min-w-0 flex-row flex-wrap items-baseline gap-2">
+          <Badge variant={variant === 'error' ? 'destructive' : 'warning'} className="shrink-0">
             {formatIssueBadge(issue)}
           </Badge>
           <span className="text-foreground text-sm leading-relaxed">{issue.message}</span>
-        </div>
+        </ItemContent>
 
         {issue.questionNumber !== undefined && onJumpToQuestion ? (
-          <Button
-            type="button"
-            variant="ghost"
-            size="xs"
-            onClick={() => onJumpToQuestion(issue.questionNumber!)}
-          >
-            Xem câu {issue.questionNumber}
-          </Button>
+          <ItemActions className="shrink-0">
+            <Button
+              type="button"
+              variant="ghost"
+              size="xs"
+              onClick={() => onJumpToQuestion(issue.questionNumber!)}
+            >
+              Xem câu {issue.questionNumber}
+            </Button>
+          </ItemActions>
         ) : null}
       </div>
 
@@ -70,7 +71,7 @@ function IssueRow({
           {issue.location.snippet}
         </pre>
       ) : null}
-    </li>
+    </Item>
   )
 }
 
@@ -95,23 +96,23 @@ export function ImportIssueList({ errors, warnings, onJumpToQuestion }: ImportIs
               Hãy quay lại bước chỉnh JSON để sửa các lỗi dưới đây (hoặc yêu cầu Gemini xuất lại)
               trước khi lưu bộ đề.
             </p>
-            <ul className="divide-destructive/15 divide-y">
+            <ItemGroup className="gap-0">
               {errors.map((issue, idx) => (
-                <IssueRow
+                <React.Fragment
                   key={`${issue.code}-${issue.questionNumber ?? 'root'}-${issue.optionNumber ?? 0}-${idx}`}
-                  issue={issue}
-                  variant="error"
-                  onJumpToQuestion={onJumpToQuestion}
-                />
+                >
+                  {idx > 0 ? <ItemSeparator className="bg-destructive/15 my-0" /> : null}
+                  <IssueRow issue={issue} variant="error" onJumpToQuestion={onJumpToQuestion} />
+                </React.Fragment>
               ))}
-            </ul>
+            </ItemGroup>
           </AlertDescription>
         </Alert>
       ) : null}
 
       {warnings.length > 0 ? (
-        <Alert className="border-warning/40 bg-warning/10">
-          <TriangleAlertIcon className="text-warning" />
+        <Alert variant="warning">
+          <TriangleAlertIcon />
           <AlertTitle>
             {warnings.length} cảnh báo thiếu trường tùy chọn (vẫn cho phép lưu)
           </AlertTitle>
@@ -121,30 +122,35 @@ export function ImportIssueList({ errors, warnings, onJumpToQuestion }: ImportIs
               khi lưu.
             </p>
 
-            <ul className="divide-border divide-y">
+            <ItemGroup className="gap-0">
               {visibleWarnings.map((issue, idx) => (
-                <IssueRow
+                <React.Fragment
                   key={`${issue.code}-${issue.questionNumber ?? 'root'}-${issue.optionNumber ?? 0}-${idx}`}
-                  issue={issue}
-                  variant="warning"
-                  onJumpToQuestion={onJumpToQuestion}
-                />
+                >
+                  {idx > 0 ? <ItemSeparator className="my-0" /> : null}
+                  <IssueRow issue={issue} variant="warning" onJumpToQuestion={onJumpToQuestion} />
+                </React.Fragment>
               ))}
-            </ul>
+            </ItemGroup>
 
             {overflowWarnings.length > 0 ? (
               <Collapsible open={showAllWarnings} onOpenChange={setShowAllWarnings}>
-                <CollapsibleContent>
-                  <ul className="divide-border border-border divide-y border-t">
+                <CollapsibleContent className="flex flex-col gap-0">
+                  <Separator />
+                  <ItemGroup className="gap-0">
                     {overflowWarnings.map((issue, idx) => (
-                      <IssueRow
+                      <React.Fragment
                         key={`${issue.code}-${issue.questionNumber ?? 'root'}-${issue.optionNumber ?? 0}-more-${idx}`}
-                        issue={issue}
-                        variant="warning"
-                        onJumpToQuestion={onJumpToQuestion}
-                      />
+                      >
+                        {idx > 0 ? <ItemSeparator className="my-0" /> : null}
+                        <IssueRow
+                          issue={issue}
+                          variant="warning"
+                          onJumpToQuestion={onJumpToQuestion}
+                        />
+                      </React.Fragment>
                     ))}
-                  </ul>
+                  </ItemGroup>
                 </CollapsibleContent>
                 <CollapsibleTrigger
                   render={<Button type="button" variant="ghost" size="xs" className="mt-1" />}

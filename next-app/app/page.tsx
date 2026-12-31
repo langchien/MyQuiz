@@ -15,6 +15,7 @@ import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import {
   Card,
+  CardAction,
   CardContent,
   CardDescription,
   CardFooter,
@@ -90,13 +91,13 @@ export default async function HomePage() {
           <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
             <Card>
               <CardHeader className="pb-2">
-                <div className="flex items-center justify-between gap-2">
-                  <CardDescription>Tổng số thư mục</CardDescription>
+                <CardDescription>Tổng số thư mục</CardDescription>
+                <CardTitle className="text-2xl tabular-nums">{sidebarData.totalFolders}</CardTitle>
+                <CardAction>
                   <span className="bg-folder/12 text-folder flex size-8 shrink-0 items-center justify-center rounded-xl">
                     <FolderTreeIcon className="size-4" aria-hidden="true" />
                   </span>
-                </div>
-                <CardTitle className="text-2xl tabular-nums">{sidebarData.totalFolders}</CardTitle>
+                </CardAction>
               </CardHeader>
               <CardContent className="text-muted-foreground text-xs">
                 Gồm {sidebarData.tree.length} thư mục gốc, hỗ trợ lồng cấp không giới hạn.
@@ -105,13 +106,13 @@ export default async function HomePage() {
 
             <Card>
               <CardHeader className="pb-2">
-                <div className="flex items-center justify-between gap-2">
-                  <CardDescription>Tổng số bộ đề</CardDescription>
+                <CardDescription>Tổng số bộ đề</CardDescription>
+                <CardTitle className="text-2xl tabular-nums">{sidebarData.totalQuizSets}</CardTitle>
+                <CardAction>
                   <span className="bg-brand-soft text-brand flex size-8 shrink-0 items-center justify-center rounded-xl">
                     <FileTextIcon className="size-4" aria-hidden="true" />
                   </span>
-                </div>
-                <CardTitle className="text-2xl tabular-nums">{sidebarData.totalQuizSets}</CardTitle>
+                </CardAction>
               </CardHeader>
               <CardContent className="text-muted-foreground text-xs">
                 Mỗi bộ đề nằm gọn trong một thư mục duy nhất, hỗ trợ Import JSON từ Gemini.
@@ -120,13 +121,13 @@ export default async function HomePage() {
 
             <Card>
               <CardHeader className="pb-2">
-                <div className="flex items-center justify-between gap-2">
-                  <CardDescription>Tổng số Tag</CardDescription>
+                <CardDescription>Tổng số Tag</CardDescription>
+                <CardTitle className="text-2xl tabular-nums">{tagData.totalTags}</CardTitle>
+                <CardAction>
                   <span className="bg-note/12 text-note flex size-8 shrink-0 items-center justify-center rounded-xl">
                     <TagIcon className="size-4" aria-hidden="true" />
                   </span>
-                </div>
-                <CardTitle className="text-2xl tabular-nums">{tagData.totalTags}</CardTitle>
+                </CardAction>
               </CardHeader>
               <CardContent className="text-muted-foreground text-xs">
                 Phân loại chéo nhiều-nhiều theo chủ đề, cấp độ hoặc mục tiêu ôn thi.
@@ -139,8 +140,11 @@ export default async function HomePage() {
             >
               <Card className="group-hover:border-brand-border group-hover:bg-brand-soft/35 h-full transition-colors">
                 <CardHeader className="pb-2">
-                  <div className="flex items-center justify-between gap-2">
-                    <CardDescription>Kho câu sai</CardDescription>
+                  <CardDescription>Kho câu sai</CardDescription>
+                  <CardTitle className="text-2xl tabular-nums">
+                    {mistakeCount.activeCount}
+                  </CardTitle>
+                  <CardAction>
                     <span
                       className={
                         mistakeCount.activeCount > 0
@@ -150,10 +154,7 @@ export default async function HomePage() {
                     >
                       <BookXIcon className="size-4" aria-hidden="true" />
                     </span>
-                  </div>
-                  <CardTitle className="text-2xl tabular-nums">
-                    {mistakeCount.activeCount}
-                  </CardTitle>
+                  </CardAction>
                 </CardHeader>
                 <CardContent className="text-muted-foreground flex items-center justify-between gap-2 text-xs">
                   <span>
